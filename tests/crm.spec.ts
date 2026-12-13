@@ -109,7 +109,7 @@ test('lead follow-up appears in tasks and demo role can be changed back',async({
  await page.getByLabel('Follow-up date').fill('2027-01-05')
  await page.getByRole('button',{name:'Schedule follow-up'}).click()
  await expect(page.getByText(/Scheduled follow-up for/)).toBeVisible()
- await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Activities',exact:true}).click()
+ await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Work',exact:true}).click()
  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Tasks',exact:true}).click()
  await expect(page.getByText('Follow up with Ananya Rao',{exact:true})).toBeVisible()
  await expect(page.getByText('Confirm next appointment',{exact:true})).toBeVisible()

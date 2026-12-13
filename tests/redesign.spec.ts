@@ -44,7 +44,7 @@ test('labeled sidebar collapses and preserves workspace and organisation switchi
  const nav=page.getByRole('navigation',{name:'Main navigation'})
  await expect(nav.getByRole('button',{name:'Overview',exact:true})).toHaveAttribute('aria-current','page')
  await expect(nav.getByRole('button',{name:'Research studio'})).toBeHidden()
- await nav.getByRole('button',{name:'Knowledge & AI',exact:true}).click()
+ await nav.getByRole('button',{name:'Automation & AI',exact:true}).click()
  await expect(nav.getByRole('button',{name:'Research studio'})).toBeVisible()
  await page.getByRole('button',{name:'Collapse navigation'}).click()
  await expect(nav.getByRole('button',{name:'Research studio'})).toBeHidden()

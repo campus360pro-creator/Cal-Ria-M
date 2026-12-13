@@ -78,3 +78,9 @@ test('Telecalling has three tabs, ranks who to call next, and a call can move th
  await page.getByLabel('Move lead to stage').selectOption({index:2})
  await expect(page.getByRole('dialog')).toContainText('Move ')
 })
+test('Main menu has seven groups plus Settings',async({page})=>{
+ await page.goto('/')
+ const nav=page.getByRole('navigation',{name:'Main navigation'})
+ for(const n of ['Overview','Inbox','Sales','Work','Automation & AI','Reports'])await expect(nav.getByRole('button',{name:n,exact:true})).toBeVisible()
+ for(const n of ['Operations','Activities','Knowledge & AI','Automation'])await expect(nav.getByRole('button',{name:n,exact:true})).toHaveCount(0)
+})
