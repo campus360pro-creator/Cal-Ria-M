@@ -107,7 +107,7 @@
 .overview-metrics>div { min-width:0; }
 .overview-metrics dt { @apply text-body-2-medium; color:var(--muted); }
 .overview-metrics dd { @apply text-title-3-semibold; overflow-wrap:anywhere; margin:0; }
-.overview-metrics small { display:block; @apply text-caption-1-regular; color:var(--muted); }
+.overview-metrics dd.metric-detail { display:block; @apply text-caption-1-regular; color:var(--muted); }
 .overview-queue { background:var(--workspace-emphasis); }
 .overview-queue .dashboard-tile-grid { display:grid; grid-template-columns:1fr; padding:4px 14px 10px; gap:0; }
 .overview-queue .dashboard-tile-grid button { display:grid; grid-template-columns:minmax(0,1fr) auto 15px; align-items:center; gap:8px; background:transparent; border:0; border-bottom:1px solid var(--border); border-radius:0; padding:10px 0; }

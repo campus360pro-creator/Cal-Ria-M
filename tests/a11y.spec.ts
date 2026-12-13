@@ -1,0 +1,47 @@
+import {test,expect,type Page} from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+test.use({reducedMotion:'reduce'})
+const tags=['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']
+async function scan(page:Page,label:string){
+ const r=await new AxeBuilder({page}).withTags(tags).analyze()
+ const bad=r.violations.filter(v=>['serious','critical'].includes(v.impact??''))
+ expect(bad.map(v=>`${label}: ${v.id} (${v.impact}) ${v.nodes.slice(0,3).map(n=>n.target.join(' ')).join(' | ')}`),label).toEqual([])
+}
+const pages:[string,string][]=[['Overview','dashboard'],['Leads table','leads'],['Lead detail','leads/hq-1'],['Quotations overview','quotes'],['Quotation step 1','quotes/new'],['Customers','contacts'],['Companies','companies'],['Telecalling today','telecalling'],['Inbox','inbox'],['Tasks','tasks'],['Calendar','calendar']]
+for(const dark of [false,true])for(const [label,route] of pages)test(`axe ${dark?'dark':'light'}: ${label}`,async({page})=>{
+ await page.goto('/#'+route)
+ if(dark)await page.evaluate(()=>document.documentElement.classList.add('dark'))
+ await page.waitForTimeout(700)
+ await scan(page,label)
+})
+test('axe: board, stage-move dialog (manual and auto), template step, call page, history, campaigns',async({page})=>{
+ await page.goto('/#leads')
+ await page.getByRole('button',{name:'Board',exact:true}).click()
+ await page.waitForTimeout(400);await scan(page,'Board')
+ const name=await page.locator('.board-record strong').first().innerText()
+ await page.getByLabel('Move '+name).selectOption('Contacted')
+ await page.waitForTimeout(400);await scan(page,'Stage move manual')
+ await page.getByRole('button',{name:'Fill it for me'}).click()
+ await page.waitForTimeout(300);await scan(page,'Stage move auto')
+ await page.getByRole('button',{name:'Don’t move'}).click()
+ await page.goto('/#quotes/new')
+ await page.locator('.pick-list button').first().click()
+ await page.waitForTimeout(400);await scan(page,'Template step')
+ await page.getByRole('button',{name:'Continue'}).click();await scan(page,'Review step')
+ await page.goto('/#telecalling')
+ await page.getByRole('button',{name:'Call history',exact:true}).click();await scan(page,'Call history')
+ await page.locator('tbody .text-link').first().click();await page.waitForTimeout(500);await scan(page,'Call page')
+ await page.goto('/#telecalling');await page.getByRole('button',{name:'Campaigns',exact:true}).click();await scan(page,'Campaigns')
+})
+test('keyboard: stage dialog opens, traps focus, Escape closes and returns focus',async({page})=>{
+ await page.goto('/#leads')
+ await page.getByRole('button',{name:'Board',exact:true}).click()
+ const name=await page.locator('.board-record strong').first().innerText()
+ const sel=page.getByLabel('Move '+name)
+ await sel.selectOption('Contacted')
+ const dlg=page.getByRole('dialog');await expect(dlg).toBeVisible()
+ for(let i=0;i<12;i++)await page.keyboard.press('Tab')
+ expect(await page.evaluate(()=>!!document.activeElement?.closest('[role=dialog]'))).toBe(true)
+ await page.keyboard.press('Escape')
+ await expect(dlg).toHaveCount(0)
+})

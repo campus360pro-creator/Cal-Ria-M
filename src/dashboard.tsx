@@ -75,7 +75,7 @@ export function Dashboard({go,openLead,create,onAI}:{go:(page:string,id?:string)
   <div className="overview-focus">
     <section className="panel performance">
      <div className="section-heading"><div><h2>Sales performance</h2><p>{metric==='Leads'?'New and qualified records over time':'Record value compared with the preceding period'}</p></div><select aria-label="Chart metric" value={metric} onChange={e=>setMetric(e.target.value)}><option>Leads</option><option>Value</option></select></div>
-     {widgetNames.some(show)&&<section aria-label="Key metrics"><dl className="overview-metrics">{cards.filter((_,index)=>show(widgetNames[index])).map(card=><div key={card.label}><dt>{card.label}</dt><dd>{card.value}</dd><small>{card.detail}</small></div>)}</dl></section>}
+     {widgetNames.some(show)&&<section aria-label="Key metrics"><dl className="overview-metrics">{cards.filter((_,index)=>show(widgetNames[index])).map(card=><div key={card.label}><dt>{card.label}</dt><dd>{card.value}</dd><dd className="metric-detail">{card.detail}</dd></div>)}</dl></section>}
      <div className="dashboard-chart-body">
       {metric==='Leads'
        ? <OrdersChartCard title="New records" data={series.map(({date,count,qualified})=>({label:date,current:count,previous:qualified}))} seriesLabels={['New records','Qualified']} comparePeriods={false} className="crm-chart"/>
