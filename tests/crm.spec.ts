@@ -106,7 +106,6 @@ test('CSV import preview, saved filter and export',async({page})=>{
 })
 test('lead follow-up appears in tasks and demo role can be changed back',async({page})=>{
  await page.goto('/#leads/hq-0')
- await page.getByRole('tab',{name:'Follow-ups',exact:true}).click()
  await page.getByLabel('Follow-up date').fill('2027-01-05')
  await page.getByRole('button',{name:'Schedule follow-up'}).click()
  await expect(page.getByText(/Scheduled follow-up for/)).toBeVisible()
