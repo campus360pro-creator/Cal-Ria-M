@@ -37,7 +37,7 @@ const Modules = dynamic(()=>import('./modules').then(m=>m.Modules),{loading})
 const navigation=[
  {name:'Overview',icon:LayoutDashboard,items:[['dashboard','Overview',LayoutDashboard]]},
  {name:'Inbox',icon:Inbox,items:[['inbox','Inbox',Inbox]]},
- {name:'Sales',icon:Users,items:[['leads','Leads',Users],['deals','Pipelines',GitBranch],['qualification','Qualification',Check],['quotes','Quotations',FileText],['contacts','Contacts',Contact],['companies','Companies',Building2]]},
+ {name:'Sales',icon:Users,items:[['leads','Leads',Users],['quotes','Quotations',FileText],['contacts','Customers',Contact]]},
  {name:'Properties',icon:Building2,items:[['estate/intake','Property enquiries',Inbox],['estate/inventory','Projects & inventory',Building2],['estate/match','Property matching',SlidersHorizontal],['estate/visits','Site visits',CalendarDays],['estate/reservations','Reservations & bookings',CircleDollarSign],['estate/team','Property agents',Users]]},
  {name:'Operations',icon:Box,items:[['projects','Delivery projects',Box],['catalog','Catalogue',Box],['bookings','Bookings',CalendarDays],['payments','Payments',CircleDollarSign]]},
  {name:'Activities',icon:CalendarDays,items:[['tasks','Tasks',ListTodo],['calendar','Calendar',CalendarDays],['telecalling','Telecalling',AudioLines]]},
@@ -96,10 +96,12 @@ export function Shell(){
  const adminLinks=administrativePages.filter(p=>p.id==='settings'||(['admin','commercial','security-controls'].includes(p.id)&&canAdmin)||(p.id==='platform'&&canPlatform))
  const activeNavigation=[...navigation.map(group=>({...group,items:group.items.filter(([id])=>id.startsWith('estate/')?w.industry==='real'&&(!['Viewer','Agent'].includes(role)||id!=='estate/automation'):id==='dashboard'||((d.modules.includes(parentModule[id]??id)||['leads','qualification'].includes(id))&&(!['Viewer','Agent'].includes(role)||!['automation','agents','marketing'].includes(id))))})),
   {name:'Settings',icon:Settings,items:adminLinks.map(({id,label,icon})=>[id,label,icon] as const)}].filter(group=>group.items.length)
+
  const links=activeNavigation.flatMap(group=>group.items.map(([id,label,icon])=>({id,label:config?.navAliases?.[id]||labels[id]||label,icon})))
- const visiblePage=page==='estate'&&w.industry==='real'||links.some(l=>l.id===page)?page:'dashboard'
+ const hiddenRoutes=(['deals','qualification','companies'] as const).filter(id=>id==='companies'?d.modules.includes('contacts'):true).map(id=>({id,label:labels[id]||id,icon:Users}))
+ const visiblePage=page==='estate'&&w.industry==='real'||[...links,...hiddenRoutes].some(l=>l.id===page)?page:'dashboard'
  const location=visiblePage==='estate'?(record?'estate/'+record.split('~')[0]:'dashboard'):visiblePage
- const title=links.find(l=>l.id===location)?.label??'Overview'
+ const title=[...links,...hiddenRoutes].find(l=>l.id===location)?.label??'Overview'
  const go=(id:string,recordId='')=>{
    setPage(id);setRecord(recordId);setMenu('');setMobile(false);setSearch(false);setQuery('')
    window.location.hash=recordId?`${id}/${recordId}`:id
@@ -146,7 +148,8 @@ export function Shell(){
    <nav className="sidebar-nav" aria-label="Main navigation">
     {activeNavigation.map(({name,items,icon:GroupIcon})=>{
      const leaf=name==='Overview'||name==='Inbox'
-     const selected=items.some(([id])=>id===location)
+     const navLoc=({deals:'leads',qualification:'leads',companies:'contacts'} as Record<string,string>)[location]??location
+     const selected=items.some(([id])=>id===navLoc)
      const expanded=(!compact||mobile)&&(groupState[name]??(selected||name==='Properties'&&w.industry==='real'&&location==='dashboard'))
      const groupId='nav-'+name.replace(/[^a-z]+/gi,'-').toLowerCase()
      return <div className="navigation-branch" key={name}>

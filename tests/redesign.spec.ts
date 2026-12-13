@@ -2,12 +2,12 @@ import {expect,test} from '@playwright/test'
 
 const routes = [
  ['dashboard','Overview'], ['leads','Leads'], ['leads/hq-0','Ananya Rao'], ['deals','Deal pipeline'],
- ['contacts','Contacts'], ['companies','Companies'], ['tasks','Tasks'], ['calendar','Calendar'],
+ ['contacts','Customers'], ['companies','Customers'], ['tasks','Tasks'], ['calendar','Calendar'],
  ['inbox','Inbox'], ['catalog','Catalogue'], ['quotes','Quotations'], ['bookings','Bookings'],
  ['payments','Payments'], ['marketing','Marketing'], ['analytics','Analytics'],
  ['intelligence','Lead intelligence'], ['research','Research studio'], ['agents','Agent studio'],
  ['voice','Voice studio'], ['automation','Automation studio'], ['knowledge','Knowledge base'],
- ['qualification','Lead qualification'], ['telecalling','Telecalling'], ['quotes/new','Create quotation'],
+ ['qualification','Lead qualification'], ['telecalling','Telecalling'], ['quotes/new','New quotation'],
  ['quotes/templates','Quotation templates'], ['quotes/price-books','Price books'], ['quotes/approvals','Quotations'],
  ['projects','Operations'], ['owner-assistant','WhatsApp owner assistant'], ['memory','Business memory'],
  ['commercial','Subscription and usage'], ['security-controls','Security and data'], ['settings','Settings'], ['admin','Administration'], ['platform','Platform administration']

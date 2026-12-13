@@ -33,6 +33,45 @@ export function Dialog({title,onClose,children,size="lg"}:{title:string;onClose:
   <ModalBody className="p-0">{children}</ModalBody>
  </Modal>
 }
+
+type Suggest={text:string;from:string}
+function StageMoveDialog({ids,target,onClose}:{ids:string[];target:string;onClose:()=>void}){
+ const {d,workspace,patch,notify}=useData(),related=business(d,workspace)
+ const leads=d.leads.filter(l=>ids.includes(l.id)),lead=leads[0]
+ const [mode,setMode]=useState<'Manual'|'Auto'>('Manual'),[outcome,setOutcome]=useState(''),[next,setNext]=useState(''),[autoStage,setAutoStage]=useState('')
+ const call=related.calls.filter(c=>c.leadId===lead.id).sort((a,b)=>b.date.localeCompare(a.date))[0]
+ const note=lead.activity.find(a=>a.text.startsWith('Note:'))
+ const source=(call?.summary||note?.text.replace('Note: ','')||'').trim()
+ const outcomes:Suggest[]=[...(call?[{text:call.summary,from:'Latest call'}]:[]),...(note?[{text:note.text.replace('Note: ',''),from:'Latest note'}]:[]),{text:`Customer agreed to move to ${target}.`,from:'Standard'},{text:'Customer asked for more time.',from:'Standard'}].filter(x=>x.text)
+ const nexts:Suggest[]=[...(call?.callback?[{text:`Call back ${call.callback}`,from:'Latest call'}]:[]),...(call?.requirements?[{text:`Send options for: ${call.requirements}`,from:'Latest call'}]:[]),{text:'Call to confirm details',from:'Standard'},{text:'Send quotation',from:'Standard'},{text:'Book a site visit or demo',from:'Standard'}]
+ const lower=source.toLowerCase()
+ const proposed=/not interested|no longer|cancel|too expensive|lost/.test(lower)?d.stages.find(s=>/lost/i.test(s)):/quote|price|proposal|estimate/.test(lower)?d.stages.find(s=>/proposal|quot|negotiat/i.test(s)):undefined
+ const auto={outcome:source?(source.length>160?source.slice(0,157)+'…':source):`No recent call or note found for ${lead.name}.`,next:call?.callback?`Call back ${call.callback}`:/quote|price/.test(lower)?'Send quotation':'Call to confirm details',stage:proposed??target}
+ const chosenStage=autoStage||auto.stage
+ const confirm=(o:string,n:string,st:string)=>{
+  const when=new Date().toISOString()
+  patch(prev=>({...prev,leads:prev.leads.map(l=>ids.includes(l.id)?{...l,stage:st,custom:{...l.custom,'next-action':n},activity:[{id:uid(),text:`Moved from ${l.stage} to ${st}. Outcome: ${o}. Next: ${n}${mode==='Auto'?' (suggested automatically, confirmed by you)':''}`,date:when},...l.activity]}:l)}))
+  notify(`${leads.length===1?lead.name:leads.length+' records'} moved to ${st}`);onClose()
+ }
+ const ready=!!outcome.trim()&&!!next.trim()
+ const chips=(items:Suggest[],set:(t:string)=>void,label:string)=><div className="suggest-chips" role="group" aria-label={label}>{items.map(x=><button type="button" key={x.from+x.text} className="suggest-chip" onClick={()=>set(x.text)}><small>{x.from}</small>{x.text.length>70?x.text.slice(0,67)+'…':x.text}</button>)}</div>
+ return <Dialog title={leads.length===1?`Move ${lead.name}`:`Move ${leads.length} records`} onClose={onClose} size="lg"><div className="dialog-form stage-move">
+  <p className="muted">{leads.length===1?`${lead.stage} → `:'To '}<strong>{target}</strong>. Record what happened so the next person knows.</p>
+  <div className="segmented" role="group" aria-label="How to fill this in">{(['Manual','Auto'] as const).map(m=><button type="button" key={m} aria-pressed={mode===m} onClick={()=>setMode(m)}>{m==='Manual'?'Write it myself':'Fill it for me'}</button>)}</div>
+  {mode==='Manual'?<>
+   <label>What was the outcome? <span className="req">Required</span><textarea rows={3} value={outcome} onChange={e=>setOutcome(e.target.value)} placeholder="e.g. Liked the plan, wants a quotation"/></label>
+   {chips(outcomes,setOutcome,'Suggested outcomes')}
+   <label>What is the next action? <span className="req">Required</span><input value={next} onChange={e=>setNext(e.target.value)} placeholder="e.g. Send quotation by Friday"/></label>
+   {chips(nexts,setNext,'Suggested next actions')}
+   <footer className="dialog-actions"><button type="button" className="button" onClick={onClose}>Cancel</button><button type="button" className="button primary" disabled={!ready} onClick={()=>confirm(outcome.trim(),next.trim(),target)}>Move to {target}</button></footer>
+  </>:<>
+   <div className="auto-box"><span className="badge">Simulated suggestion</span>
+    <dl><dt>Outcome</dt><dd>{auto.outcome}</dd><dt>Next action</dt><dd>{auto.next}</dd><dt>Suggested stage</dt><dd><select aria-label="Suggested stage" value={chosenStage} onChange={e=>setAutoStage(e.target.value)}>{d.stages.map(s=><option key={s}>{s}</option>)}</select></dd></dl>
+    <p className="muted">Based on {call?'the latest call summary':note?'the latest note':'the stage you chose'}. Nothing moves until you confirm.</p></div>
+   <footer className="dialog-actions"><button type="button" className="button" onClick={onClose}>Don’t move</button><button type="button" className="button primary" onClick={()=>confirm(auto.outcome,auto.next,chosenStage)}>Confirm move to {chosenStage}</button></footer>
+  </>}
+ </div></Dialog>
+}
 export function LeadEditor({record,onClose,onSave}:{record?:Lead;onClose:()=>void;onSave:(id:string)=>void}) {
  const {d,t,scope,notify}=useData()
  const {register,handleSubmit}=useForm<LeadInput>({defaultValues:record??{stage:d.stages[0],owner:owners[0],source:sources[0],value:0}})
@@ -91,9 +130,11 @@ export function Records({deals,openLead,create}:{deals:boolean;openLead:(id:stri
  const setFilter=(key:keyof Filters,value:string)=>{setFilters(f=>({...f,[key]:value}));setPage(0);setSelected([])}
  const sortBy=(key:keyof Lead)=>setSorting([{id:key,desc:sort.id===key?!sort.desc:false}])
  const switchView=(v:string)=>{setView(v);setSelected([])}
+ const [pending,setPending]=useState<{ids:string[];stage:string}|null>(null)
  const move=(ids:string[],key:'stage'|'owner',value:string)=>{
    if(role==='Viewer'||!value||!ids.length)return
-   patch(prev=>({...prev,leads:prev.leads.map(l=>ids.includes(l.id)&&l[key]!==value?{...l,[key]:value,activity:[{id:uid(),text:`${key==='stage'?'Moved to':'Assigned to'} ${value}`,date:new Date().toISOString()},...l.activity]}:l)}))
+   if(key==='stage'){const changing=ids.filter(id=>d.leads.find(l=>l.id===id)?.stage!==value);if(changing.length)setPending({ids:changing,stage:value});return}
+   patch(prev=>({...prev,leads:prev.leads.map(l=>ids.includes(l.id)&&l[key]!==value?{...l,[key]:value,activity:[{id:uid(),text:`Assigned to ${value}`,date:new Date().toISOString()},...l.activity]}:l)}))
    notify(`${ids.length} record${ids.length===1?'':'s'} updated`)
  }
  const colKey:Record<Column,keyof Lead>={Company:'company',Stage:'stage',Owner:'owner',Source:'source',Value:'value',Intent:'intent',Verification:'verified'}
@@ -148,13 +189,14 @@ export function Records({deals,openLead,create}:{deals:boolean;openLead:(id:stri
      const records=filtered.filter(l=>l.stage===stage)
      return <section className={`board-column ${over===stage?'drop-active':''}`} key={stage} onDragOver={e=>{e.preventDefault();setOver(stage)}} onDragLeave={e=>{if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))setOver('')}} onDrop={e=>{e.preventDefault();setOver('');move([e.dataTransfer.getData('text/plain')],'stage',stage)}}>
        <header><span><InboxDot index={i}/>{stage}</span><span className="badge">{records.length}</span></header><p>{money(records.reduce((n,l)=>n+l.value,0))}</p>
-       {records.map((l,j)=><article className="board-record panel" draggable={role!=='Viewer'} onDragStart={e=>{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',l.id)}} onDragEnd={()=>setOver('')} key={l.id}><button className="record-name" onClick={()=>openLead(l.id)}><Avatar name={l.name} index={j}/><span><strong>{l.name}</strong><small>{l.company}</small></span></button><div><strong>{money(l.value)}</strong><select disabled={role==='Viewer'} aria-label={`Move ${l.name}`} value={l.stage} onChange={e=>move([l.id],'stage',e.target.value)}>{d.stages.map(s=><option key={s}>{s}</option>)}</select></div></article>)}
+       {records.map((l,j)=><article className="board-record panel" draggable={role!=='Viewer'} onDragStart={e=>{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',l.id)}} onDragEnd={()=>setOver('')} key={l.id}><button className="record-name" onClick={()=>openLead(l.id)}><Avatar name={l.name} index={j}/><span><strong>{l.name}</strong><small>{l.company}</small></span></button>{l.custom['next-action']&&<p className="next-line">Next: {l.custom['next-action']}</p>}<div><strong>{money(l.value)}</strong><select disabled={role==='Viewer'} aria-label={`Move ${l.name}`} value={l.stage} onChange={e=>move([l.id],'stage',e.target.value)}>{d.stages.map(s=><option key={s}>{s}</option>)}</select></div></article>)}
        {!records.length&&<p className="board-empty">No records in this stage</p>}
      </section>})}</div>:<section className="panel record-panel">
      {view==='Table'?<div className="table-wrap"><table><thead><tr><th><input type="checkbox" aria-label="Select page" checked={allShown} onChange={()=>setSelected(s=>allShown?s.filter(id=>!shown.some(l=>l.id===id)):[...new Set([...s,...shown.map(l=>l.id)])])}/></th><th><button onClick={()=>sortBy('name')}>Name {sort.id==='name'&&(sort.desc?<ArrowDown size={12}/>:<ArrowUp size={12}/>)}</button></th>{columns.filter(c=>visible.includes(c)).map(c=><th key={c}><button onClick={()=>sortBy(colKey[c])}>{c} {sort.id===colKey[c]&&(sort.desc?<ArrowDown size={12}/>:<ArrowUp size={12}/>)}</button></th>)}</tr></thead><tbody>{shown.map((l,i)=><tr key={l.id}><td><input type="checkbox" aria-label={`Select ${l.name}`} checked={selected.includes(l.id)} onChange={()=>toggleOne(l.id)}/></td><td><button className="record-name" onClick={()=>openLead(l.id)}><Avatar name={l.name} index={i}/><span><strong>{l.name}</strong><small>{l.email}</small></span></button></td>{columns.filter(c=>visible.includes(c)).map(c=><td key={c}>{renderValue(l,c)}</td>)}</tr>)}</tbody></table></div>:<div className="record-list">{shown.map((l,i)=><article key={l.id}><button className="record-name" onClick={()=>openLead(l.id)}><Avatar name={l.name} index={i}/><span><strong>{l.name}</strong><small>{l.company} · {l.owner}</small></span></button>{renderValue(l,'Stage')}{money(l.value)}</article>)}</div>}
      {!shown.length&&<div className="empty-state"><Search size={24}/><strong>No matching records</strong><span>Change your filters or add a record.</span></div>}
      <footer className="pagination"><span>{filtered.length?currentPage*limit+1:0}–{Math.min((currentPage+1)*limit,filtered.length)} of {filtered.length} records</span><div><button className="button" aria-label="Previous page" disabled={!currentPage} onClick={()=>setPage(currentPage-1)}><ArrowLeft size={15}/></button><button className="button" aria-label="Next page" disabled={currentPage+1>=pageCount} onClick={()=>setPage(currentPage+1)}><ArrowRight size={15}/></button></div></footer>
    </section>}
+   {pending&&<StageMoveDialog ids={pending.ids} target={pending.stage} onClose={()=>setPending(null)}/>}
    {dialog==='delete'&&<Dialog title="Delete records?" onClose={()=>setDialog('')}><div className="dialog-form"><p>Delete {selected.length} selected records from this workspace?</p><footer className="dialog-actions"><button className="button" onClick={()=>setDialog('')}>Cancel</button><button className="button danger" onClick={async()=>{await mockCRM.remove(scope,selected);setSelected([]);setDialog('');notify('Records deleted')}}>Delete records</button></footer></div></Dialog>}
    {dialog==='view'&&<Dialog title="Save current view" onClose={()=>setDialog('')}><form className="dialog-form" onSubmit={e=>{e.preventDefault();const name=viewName.trim();if(!name||name==='all')return;patch(prev=>({...prev,extra:{...prev.extra,leadViews:[...quickViews.filter(v=>v.name!==name),{name,filters}]}}));setDialog('');notify('View saved')}}><label>View name<input required value={viewName} onChange={e=>setViewName(e.target.value)} autoFocus/></label><footer className="dialog-actions"><button className="button primary">Save view</button></footer></form></Dialog>}
    {dialog==='import'&&<Dialog title="Import records from CSV" onClose={()=>setDialog('')}><div className="dialog-form"><p className="muted">Use Name, Company, Email and Phone columns. Preview up to 500 rows.</p><label>CSV file<input type="file" accept=".csv,text/csv" onChange={e=>void readImport(e.target.files?.[0])}/></label>{importError&&<p role="alert" className="form-error">{importError}</p>}{!!importRows.length&&<div className="table-wrap"><table><thead><tr><th>Name</th><th>Company</th><th>Email</th><th>Phone</th></tr></thead><tbody>{importRows.slice(0,6).map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table></div>}<footer className="dialog-actions"><button className="button primary" disabled={!importRows.length} onClick={importRecords}>Import {importRows.length||''} records</button></footer></div></Dialog>}
@@ -253,7 +295,6 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
      <div className="customer-meta"><span>Assigned to</span><strong>{record.owner||'Unassigned'}</strong></div>
      <div className="customer-meta"><span>Opportunity value</span><strong>{money(record.value)}</strong></div>
      <Select label="Record stage" selectedKey={record.stage} isDisabled={role==='Viewer'} triggerClassName="w-full" onSelectionChange={key=>{if(key)log('Moved to '+key,{stage:String(key)})}}>{d.stages.map(stage=><SelectItem key={stage} id={stage}>{stage}</SelectItem>)}</Select>
-     <Button variant="secondary" trailingIcon={RiArrowRightLine} onClick={()=>navigate('qualification',id)}>Qualification · {qualification?.status??'Unqualified'}</Button>
     </section>
     {property&&<section className="customer-panel customer-next">
      <h2>Property journey</h2>

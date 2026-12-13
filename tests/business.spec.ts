@@ -34,7 +34,7 @@ for(const industry of industries){
   await page.getByRole('button',{name:'Create record',exact:true}).click()
   await expect(page.getByRole('heading',{name:industry.customer})).toBeVisible()
   const lead=page.url().split('/').at(-1)!
-  await page.getByRole('button',{name:'Qualification · Unqualified'}).click()
+  await page.evaluate(id=>{location.hash='qualification/'+id},lead)
   await expect(page.getByRole('button',{name:'Save qualification'})).toBeDisabled()
   await page.getByLabel(new RegExp(industry.questions[0])).fill(industry.answers[0])
   await page.getByLabel(industry.questions[1],{exact:true}).fill(industry.answers[1])
@@ -48,6 +48,8 @@ for(const industry of industries){
   await expect(page.getByRole('heading',{name:'Call with '+industry.customer})).toBeVisible()
   await expect(page.getByRole('heading',{name:'Timestamped transcript'})).toBeVisible()
   await page.getByRole('button',{name:'Create quotation',exact:true}).click()
+  await page.getByRole('button',{name:'Continue'}).click()
+  await page.getByRole('button',{name:'Start the quotation'}).click()
   await page.getByLabel('Requirements',{exact:true}).fill('Reviewed delivery scope')
   await page.getByRole('button',{name:'Generate simulated draft'}).click()
   await expect(page.getByRole('heading',{name:'Quotation editor'})).toBeVisible()
@@ -112,6 +114,10 @@ test('price approval and template versions feed the quotation editor',async({pag
  await expect(page.getByRole('button',{name:/Site proposal Active/})).toBeVisible()
  if(process.env.CRM_BUSINESS_SCREENSHOTS){await page.locator('main').evaluate(el=>el.scrollTo(0,0));await page.screenshot({path:info.outputPath('template-designer.png')})}
  await page.goto('/#quotes/new')
+ await page.locator('.pick-list button').first().click()
+ await page.getByRole('radio',{name:/Interiors/}).click()
+ await page.getByRole('button',{name:'Continue'}).click()
+ await page.getByRole('button',{name:'Start the quotation'}).click()
  await page.getByRole('button',{name:'Manual',exact:true}).click()
  await page.getByRole('button',{name:'Open quotation editor'}).click()
  await page.getByLabel('Add approved price item').selectOption({label:'On-site consultation · ₹3,500.00'})
