@@ -198,7 +198,7 @@ export function costDraft(e:Estate,d:WorkspaceData,leadId:string,unitId:string):
  const draft=createDraft(lead)
  draft.title=`${project.name} · ${unit.name} cost sheet`
  draft.requirements=`${project.location} · ${unit.area} ${unit.measure} · ${unit.bhk?unit.bhk+' BHK · ':''}${unit.facing} facing`
- draft.property={unitId,projectName:project.name,unitName:unit.name,area:unit.area,measure:unit.measure}
+ draft.property={unitId,projectName:project.name,unitName:unit.name,area:unit.area,measure:unit.measure,configuration:unit.bhk?unit.bhk+' BHK':undefined,image:project.image||undefined}
  draft.packages[0].lines=[{id:uid(),description:'Base property price',specification:`${unit.area} ${unit.measure} · ₹${(unit.price/unit.area).toFixed(2)} per ${unit.measure}`,quantity:1,unit:'unit',rate:unit.price,discount:0,tax:null,optional:false,priceSource:'Reviewed inventory base price'}]
  draft.milestones='Confirm booking amount and remaining payment milestones.'
  return draft

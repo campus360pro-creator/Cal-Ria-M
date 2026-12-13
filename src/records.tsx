@@ -222,7 +222,7 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
    notify('Follow-up scheduled')
    setTaskDate('')
  }
- const quotes=related.quotes.filter(q=>current(q).draft.leadId===id)
+ const quotes=related.quotes.filter(q=>!q.archivedAt&&current(q).draft.leadId===id)
  const calls=related.calls.filter(call=>call.leadId===id)
  const tasks=taskSeed(d,workspace).filter(task=>task.customer===id)
  const upcoming=tasks.filter(task=>task.status!=='Done').sort((a,b)=>a.date.localeCompare(b.date))

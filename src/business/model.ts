@@ -1,29 +1,17 @@
 import {isSeedWorkspace,owners,uid,useCRM,type Lead,type TenantScope,type Workspace,type WorkspaceData} from '../crm'
 import {day,record,seedOperations,type OpsData} from '../operations-data'
-import type {AssistantService,BillingService,BusinessMemoryService,Calculation,Campaign,CustomerDeliveryService,DemoCall,OperationsService,OwnerExchange,PriceBookService,PriceItem,Project,Qualification,QualificationService,QuotationAI,Quote,QuoteDraft,QuoteLine,QuotePackage,QuoteState,QuoteTemplate,QuotationService,TelecallingService,TemplateExtractionService} from './contracts'
+import type {AssistantService,BillingService,BusinessMemoryService,Campaign,CustomerDeliveryService,DemoCall,OperationsService,OwnerExchange,PriceBookService,PriceItem,Project,Qualification,QualificationService,QuotationAI,Quote,QuoteDraft,QuoteLine,QuoteState,QuoteTemplate,QuotationService,TelecallingService,TemplateExtractionService} from './contracts'
+import {calculate} from './quote-pricing'
+export {calculate} from './quote-pricing'
+import type {Brand} from './quote-templates'
 import {getPack,getQuestions,type Question} from './industry'
 
 const now=()=>new Date().toISOString()
-const currency=(n:number)=>Math.round((n+Number.EPSILON)*100)/100
 export const actor='Aarav Mehta'
 export const blankLine=():QuoteLine=>({id:uid(),description:'',specification:'',quantity:1,unit:'unit',rate:null,discount:0,tax:null,optional:false,priceSource:'Manual entry'})
 export const baseTemplate:QuoteTemplate={id:'standard',name:'Business proposal',version:1,status:'Active',header:'Quotation',footer:'Thank you for considering our proposal.',terms:'Work begins after written confirmation of scope and payment milestones.',color:'#3751e6',logoName:'',logoPosition:'Left',signature:'Authorised representative',paper:'A4',margin:16,typeface:'Sans',showTax:true}
 export function createDraft(lead:Lead|undefined, template:QuoteTemplate=baseTemplate):QuoteDraft {
  return {leadId:lead?.id??'',customer:lead?.name??'',title:'',requirements:'',validUntil:day(30),followUp:day(3),terms:template.terms,notes:'',discount:0,taxInclusive:false,round:false,advance:0,milestones:'',template:{...template},packages:[{id:uid(),name:'Standard',lines:[blankLine()],warranty:''}]}
-}
-export function calculate(draft:QuoteDraft,pkg:QuotePackage):Calculation {
- let subtotal=0,discount=0,tax=0
- const taxes=new Map<number,number>()
- for(const line of pkg.lines.filter(l=>!l.optional)){
-   const rate=line.tax??0, gross=currency(line.quantity*(line.rate??0))
-   const base=draft.taxInclusive?currency(gross/(1+rate/100)):gross
-   const net=currency(currency(base*(1-line.discount/100))*(1-draft.discount/100))
-   const taxPart=currency(net*rate/100)
-   subtotal+=base;discount+=base-net;tax+=taxPart
-   taxes.set(rate,currency((taxes.get(rate)??0)+taxPart))
- }
- const raw=currency(subtotal-discount+tax),total=draft.round?Math.round(raw):raw
- return {subtotal:currency(subtotal),discount:currency(discount),tax:currency(tax),rounding:currency(total-raw),total,advance:draft.advance,due:currency(total-draft.advance),taxes:[...taxes].map(([rate,amount])=>({rate,amount}))}
 }
 export function draftIssues(draft:QuoteDraft) {
  const issues:string[]=[]
@@ -42,7 +30,9 @@ export function draftIssues(draft:QuoteDraft) {
  }
  return issues
 }
-type BusinessData={quotes:Quote[];prices:PriceItem[];templates:QuoteTemplate[];qualifications:Qualification[];calls:DemoCall[];campaigns:Campaign[];projects:Project[];questions?:Question[];subIndustry?:string}
+type QuoteDefaults={templateId:string;brand:Brand}
+type ApprovalRules={ownerAbove:number;explainBelowCost:boolean}
+type BusinessData={approvalRules?:ApprovalRules;quoteDefaults?:QuoteDefaults;quotes:Quote[];prices:PriceItem[];templates:QuoteTemplate[];qualifications:Qualification[];calls:DemoCall[];campaigns:Campaign[];projects:Project[];questions?:Question[];subIndustry?:string}
 export const current=(quote:Quote)=>quote.versions[quote.versions.length-1]
 export const isExpired=(quote:Quote)=>current(quote).draft.validUntil<day()&&['Approved','Sent'].includes(quote.state)
 export const scopeOf=(w:Workspace):TenantScope=>({organisationId:w.org,workspaceId:w.id})
@@ -103,7 +93,7 @@ export function business(data:WorkspaceData,workspace:Workspace):BusinessData {
  })
  const catalog=ops.catalog??seedOperations(data.leads,owners,workspace.industry).catalog
  const prices:PriceItem[]=catalog.map(item=>({id:item.id,name:item.title,category:item.category,unit:'unit',cost:0,rate:Number(item.amount||0),tax:0,effective:day(),validUntil:'',status:'Pending',version:1,source:'Catalogue fixture · review rate and tax'}))
- return {quotes:[...(saved.quotes??seed.quotes),...imported],prices:saved.prices??prices,templates:saved.templates??[baseTemplate],qualifications:saved.qualifications??seed.qualifications,calls:saved.calls??seed.calls,campaigns:saved.campaigns??[],projects:saved.projects??[],questions:saved.questions,subIndustry:saved.subIndustry}
+ return {quotes:[...(saved.quotes??seed.quotes),...imported],prices:saved.prices??prices,templates:saved.templates??[baseTemplate],qualifications:saved.qualifications??seed.qualifications,calls:saved.calls??seed.calls,campaigns:saved.campaigns??[],projects:saved.projects??[],questions:saved.questions,subIndustry:saved.subIndustry,quoteDefaults:saved.quoteDefaults,approvalRules:saved.approvalRules}
 }
 export function read(scope:TenantScope){
  const s=useCRM.getState(),workspace=s.workspaces.find(w=>w.id===scope.workspaceId&&w.org===scope.organisationId),data=s.db[scope.workspaceId]
@@ -124,6 +114,44 @@ function logLead(data:WorkspaceData,id:string,text:string){
 function replaceQuote(b:BusinessData,quote:Quote){return {...b,quotes:put(b.quotes,quote)}}
 function getQuote(b:BusinessData,id:string){const q=b.quotes.find(q=>q.id===id);if(!q)throw Error('Quotation unavailable.');return q}
 export const canApprove=(role:string)=>['Owner','Admin','Super Admin'].includes(role)
+export const hasBelowCost=(draft:QuoteDraft)=>draft.packages.some(pkg=>pkg.lines.some(line=>!line.optional&&line.cost!==undefined&&line.rate!==null&&line.rate<line.cost))
+export function canReviewQuotation(role:string,draft:QuoteDraft,rules?:ApprovalRules){
+ const threshold=rules?.ownerAbove??0
+ const ownerRequired=threshold>0&&draft.packages.some(pkg=>calculate(draft,pkg).total>=threshold)
+ return canApprove(role)&&(!ownerRequired||role==='Owner'||role==='Super Admin')
+}
+export const saveApprovalRules=(scope:TenantScope,rules:ApprovalRules)=>change(scope,b=>{
+ if(!canApprove(useCRM.getState().role))throw Error('Only an owner or administrator can configure approval rules.')
+ if(!Number.isFinite(rules.ownerAbove)||rules.ownerAbove<0)throw Error('Enter a non-negative approval amount.')
+ return {value:undefined,business:{...b,approvalRules:rules}}
+})
+export const isEditableQuotation=(quote:Quote)=>!quote.archivedAt&&['Draft','Approved','Revision requested','Rejected'].includes(quote.state)
+export const canArchiveQuotation=(quote:Quote)=>!!quote.archivedAt||(!quote.projectId&&!quote.deliveredVersion&&['Draft','Rejected','Revision requested'].includes(quote.state))
+export const canDeleteQuotation=(quote:Quote)=>!!quote.archivedAt&&!quote.number.startsWith('Q-L')&&quote.state==='Draft'&&!quote.projectId&&!quote.deliveredVersion&&quote.versions.length===1&&quote.events.every(event=>event.message!=='Requested owner approval')
+export function manageQuotation(scope:TenantScope,id:string,expectedVersion:number,action:'archive'|'restore'|'delete'|'duplicate'){
+ return change(scope,(b,data,workspace)=>{
+  const quote=getQuote(b,id), version=current(quote)
+  if(version.number!==expectedVersion)throw Error('The quotation changed. Refresh and try again.')
+  if(action==='delete'){
+   if(!canDeleteQuotation(quote))throw Error('Only archived, unused drafts can be deleted.')
+   return {value:undefined,business:{...b,quotes:b.quotes.filter(item=>item.id!==id)}}
+  }
+  if(action==='duplicate'){
+   const created=now(),draft=structuredClone(version.draft)
+   draft.validUntil=day(30);draft.followUp=day(3)
+   if(draft.leadId&&!data.leads.some(lead=>lead.id===draft.leadId))draft.leadId=''
+   const copy:Quote={id:uid(),number:nextQuoteNumber(b),industry:workspace.industry,created,actor,state:'Draft',versions:[{number:1,created,actor,reason:'Duplicated from '+quote.number,draft}],events:[]}
+   return {value:copy,business:replaceQuote(b,copy),data:logLead(data,draft.leadId,copy.number+' duplicated from '+quote.number)}
+  }
+  if(!canArchiveQuotation(quote))throw Error('This quotation is active in a business workflow.')
+  const archivedAt=action==='archive'?quote.archivedAt??now():undefined
+  const next={...quote,archivedAt}
+  return {value:next,business:replaceQuote(b,next)}
+ })
+}
+function nextQuoteNumber(b:BusinessData){
+ return 'Q-'+String(Math.max(1000,...b.quotes.map(quote=>Number(quote.number.slice(2))).filter(Number.isFinite))+1)
+}
 const actions:Record<string,{from:QuoteState[];to:QuoteState;event:string;owner?:true}>={
  submit:{from:['Draft'],to:'Pending approval',event:'Requested owner approval'},
  approve:{from:['Pending approval'],to:'Approved',event:'Approved by owner',owner:true},
@@ -135,20 +163,21 @@ export const quoteService:QuotationService={
  async save(scope,input){return change(scope,(b,data,workspace)=>{
    const previous=input.id?getQuote(b,input.id):undefined
    if(previous&&current(previous).number!==input.expectedVersion)throw Error('The quotation changed. Reload before editing.')
-   if(previous&&!['Draft','Approved','Revision requested','Rejected'].includes(previous.state))throw Error('This quotation is locked in its current workflow.')
+   if(previous&&!isEditableQuotation(previous))throw Error('This quotation is locked in its current workflow.')
    const stamp=now()
    const draft=structuredClone(input.draft)
    if(draft.leadId&&!data.leads.some(l=>l.id===draft.leadId))throw Error('Choose an available lead.')
    if(previous?.state==='Draft'&&JSON.stringify(current(previous).draft)===JSON.stringify(draft))return {value:previous,business:b}
    const version={number:previous?current(previous).number+1:1,created:stamp,actor,reason:input.reason||'Edited quotation',draft}
-   const quote:Quote={id:uid(),number:'Q-'+String(Math.max(1000,...b.quotes.map(q=>Number(q.number.slice(2))).filter(Number.isFinite))+1),industry:workspace.industry,created:stamp,actor,state:'Draft',versions:[],events:[],...previous,deliveredVersion:undefined,portalToken:undefined,responsePackage:undefined,portalViewedAt:undefined}
+   const quote:Quote={id:uid(),number:nextQuoteNumber(b),industry:workspace.industry,created:stamp,actor,state:'Draft',versions:[],events:[],...previous,deliveredVersion:undefined,portalToken:undefined,responsePackage:undefined,portalViewedAt:undefined}
    quote.state='Draft';quote.versions=[...quote.versions,version];quote.events=[...quote.events,{date:stamp,actor,message:version.reason,version:version.number}]
    return {value:quote,business:replaceQuote(b,quote),data:logLead(data,draft.leadId,`${quote.number} draft v${version.number} saved`)}
  })},
  async transition(scope,{id,expectedVersion,action,note}){return change(scope,(b,data)=>{
    const q=getQuote(b,id),version=current(q),rule=actions[action]
-   if(version.number!==expectedVersion||!rule||!rule.from.includes(q.state))throw Error('This action is unavailable for the current version.')
-   if(rule.owner&&!canApprove(useCRM.getState().role))throw Error('Demo owner or administrator approval is required.')
+   if(q.archivedAt||version.number!==expectedVersion||!rule||!rule.from.includes(q.state))throw Error('This action is unavailable for the current version.')
+   if(rule.owner&&!canReviewQuotation(useCRM.getState().role,version.draft,b.approvalRules))throw Error('This quotation requires an eligible owner or administrator.')
+   if(action==='approve'&&b.approvalRules?.explainBelowCost&&hasBelowCost(version.draft)&&!note?.trim())throw Error('Add a reason for approving a below-cost item.')
    if(['submit','approve','deliver'].includes(action)&&draftIssues(version.draft).length)throw Error('Resolve the quotation requirements before continuing.')
    const next={...q,state:rule.to,events:[...q.events,{date:now(),actor,message:rule.event+(note?.trim()?' · '+note.trim():''),version:version.number}]}
    if(action==='deliver'){next.deliveredVersion=version.number;next.portalToken=uid()}
@@ -240,6 +269,9 @@ export function useBusiness(){
  const workspace=workspaces.find(w=>w.id===workspaceId)!
  return {workspace,data:db[workspaceId],b:business(db[workspaceId],workspace),scope:scopeOf(workspace),role,notify}
 }
+export const saveQuoteDefaults=(scope:TenantScope,quoteDefaults:QuoteDefaults)=>change(scope,b=>({
+ value:undefined,business:{...b,quoteDefaults}
+}))
 export const saveBusinessSettings=(scope:TenantScope,values:Pick<BusinessData,'questions'|'subIndustry'>)=>change(scope,b=>({value:undefined,business:{...b,...values}}))
 export const saveCampaign=(scope:TenantScope,campaign:Campaign)=>change(scope,b=>({value:undefined,business:{...b,campaigns:put(b.campaigns,campaign)}}))
 export const saveTemplate=(scope:TenantScope,template:QuoteTemplate)=>change(scope,b=>{

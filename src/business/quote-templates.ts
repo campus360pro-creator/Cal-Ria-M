@@ -1,6 +1,6 @@
 import type {QuoteTemplate} from './contracts'
 
-export type Brand={name:string;logoData?:string;logoName?:string}
+export type Brand={name:string;logoData?:string;logoName?:string;contact?:string}
 type Starter={id:string;label:string;fit:string;color:string;typeface:'Sans'|'Serif';logoPosition:'Left'|'Right';header:string;footer:string;terms:string;showTax:boolean;signature:string}
 
 const starters:Starter[]=[
@@ -13,12 +13,12 @@ const starters:Starter[]=[
  {id:'events',label:'Events and hospitality',fit:'Weddings, corporate events, catering',color:'#be185d',typeface:'Serif',logoPosition:'Right',header:'Event quotation',footer:'Dates are held for 5 days without an advance.',terms:'30% advance confirms the date. Guest count is final 7 days before the event.',showTax:true,signature:'Event manager'},
  {id:'retail',label:'Products and wholesale',fit:'Supply, distribution, retail orders',color:'#15803d',typeface:'Sans',logoPosition:'Left',header:'Price quotation',footer:'Prices exclude transport unless stated.',terms:'Delivery within the stated lead time after payment. Goods returnable only if defective.',showTax:true,signature:'Sales executive'},
  {id:'agency',label:'Agency and creative',fit:'Marketing, design, software',color:'#6d28d9',typeface:'Sans',logoPosition:'Right',header:'Scope and pricing',footer:'Timelines start once assets and approvals are received.',terms:'Two revision rounds included. Extra rounds are billed at the stated hourly rate.',showTax:true,signature:'Account director'},
- {id:'quick',label:'Quick estimate',fit:'One-page rough price, any business',color:'#374151',typeface:'Sans',logoPosition:'Left',header:'Estimate',footer:'This is an estimate. A final quotation follows after review.',terms:'Estimate valid for 7 days. Final price may change after inspection.',showTax:false,signature:'Authorised person'},
+ {id:'quick',label:'Quick estimate',fit:'One-page rough price, any business',color:'#374151',typeface:'Sans',logoPosition:'Left',header:'Estimate',footer:'This is an estimate. A final quotation follows after review.',terms:'Estimate valid through the date shown. Final price may change after inspection.',showTax:false,signature:'Authorised person'},
 ]
 
 export const templateChoices=starters.map(({id,label,fit,color})=>({id,label,fit,color}))
 
 export function brandedTemplate(id:string,brand:Brand):QuoteTemplate{
  const s=starters.find(x=>x.id===id)??starters[0]
- return {id:'starter-'+s.id,name:s.label,version:1,status:'Active',header:s.header,footer:s.footer,terms:s.terms,color:s.color,logoName:brand.logoName||brand.name,logoData:brand.logoData,logoPosition:s.logoPosition,signature:s.signature,paper:'A4',margin:16,typeface:s.typeface,showTax:s.showTax}
+ return {id:'starter-'+s.id,name:s.label,version:1,status:'Active',header:s.header,footer:s.footer,terms:s.terms,color:s.color,businessName:brand.name,businessContact:brand.contact,logoName:brand.logoName||brand.name,logoData:brand.logoData,logoPosition:s.logoPosition,signature:s.signature,paper:'A4',margin:16,typeface:s.typeface,showTax:s.showTax}
 }

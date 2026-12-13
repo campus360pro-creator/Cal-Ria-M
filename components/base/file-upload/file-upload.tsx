@@ -201,6 +201,19 @@ export function FileUpload({
     .join(", ");
 
   return localize(
+    <>
+      <input
+        ref={inputRef}
+        type="file"
+        aria-label="Choose a file to upload"
+        accept={allowedExtensions.map((extension) => `.${extension}`).join(",")}
+        hidden
+        onChange={(event) => {
+          const selectedFile = event.target.files?.[0];
+          event.target.value = "";
+          if (selectedFile) startUpload(selectedFile);
+        }}
+      />
     <div
       ref={boxRef}
       role="button"
@@ -232,19 +245,7 @@ export function FileUpload({
         className,
       )}
     >
-      <input
-        ref={inputRef}
-        type="file"
-        aria-label="Choose a file to upload"
-        accept={allowedExtensions.map((extension) => `.${extension}`).join(",")}
-        className="sr-only"
-        tabIndex={-1}
-        onChange={(event) => {
-          const selectedFile = event.target.files?.[0];
-          event.target.value = "";
-          if (selectedFile) startUpload(selectedFile);
-        }}
-      />
+
 
       <div
         aria-hidden
@@ -367,5 +368,6 @@ export function FileUpload({
         </div>
       </div>
     </div>
+    </>
   );
 }
