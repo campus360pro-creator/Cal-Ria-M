@@ -15,17 +15,18 @@ import {
 import { downloadCsv, money as rupees, owners as sharedOwners, templates, uid, useCRM } from "./crm";
 import {channels,day,dateKey,timeLabel,record,seedOperations,type LocalRecord,type OpsData,type Person} from "./operations-data";
 import "./modules.css";
+import { navigate } from "./business/ui";
 
 type Field = { key: string; label: string; kind?: "date" | "number" | "email" | "textarea"; choices?: string[]; required?: boolean };
 
 
 const labels: Record<string, string> = {
-  contacts: "Contacts", companies: "Companies", tasks: "Tasks", calendar: "Calendar", catalog: "Products & services",
+  contacts: "Customers", companies: "Customers", tasks: "Tasks", calendar: "Calendar", catalog: "Products & services",
   quotes: "Quotations", bookings: "Bookings", payments: "Payments", marketing: "Marketing", analytics: "Analytics", inbox: "Inbox"
 };
 const descriptions: Record<string, string> = {
-  contacts: "People and relationships across your workspace.",
-  companies: "Account ownership, related people and opportunities.",
+  contacts: "People you sell to, and the companies they belong to.",
+  companies: "People you sell to, and the companies they belong to.",
   tasks: "Plan follow-ups and keep commitments visible.",
   calendar: "Review appointments and follow-ups on one calendar.",
   catalog: "Manage what your team sells and delivers.",
@@ -442,6 +443,7 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
   };
   const create = (date = day()) => setEditing(record(uid(), "", { date }));
   return <section className="op-page">
+    {(page === "contacts" || page === "companies") && <div className="segmented" role="group" aria-label="Customer type"><button aria-pressed={page === "contacts"} onClick={() => navigate("contacts")}>People</button><button aria-pressed={page === "companies"} onClick={() => navigate("companies")}>Companies</button></div>}
     <header className="op-title"><div><h1>{title}</h1><p>{descriptions[page]}</p></div><div className="op-actions">
       {isReport && <select aria-label="Report period" value={period} onChange={event => { setPeriod(event.target.value); setPart(0); }}><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="">All time</option></select>}
       {(isList || page === "analytics") && <button className="op-button" onClick={() => csv(page, page === "analytics" ? campaigns : sorted)}><ArrowDownToLine size={15}/> Export</button>}

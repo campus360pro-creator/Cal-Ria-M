@@ -29,6 +29,7 @@
     "zustand": "5.0.15"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
     "@playwright/test": "^1.65.2",
     "@types/node": "^20",
     "@types/react": "^19",

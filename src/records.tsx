@@ -20,6 +20,7 @@ import {ArrowDown,ArrowLeft,ArrowRight,ArrowUp,Check,Columns3,Download,Filter,Gi
 import {dateLabel,downloadCsv,leadInput,type Lead,type LeadInput,mockCRM,money,plural,owners,sources,templates,uid,useCRM,visibleFields} from './crm'
 import {business,current,taskSeed} from './business/model'
 import {navigate} from './business/ui'
+import {Requirements} from './business/lead-requirements'
 import {Avatar,InboxDot} from './dashboard'
 import {seedOperations,type OpsData} from './operations-data'
 
@@ -32,6 +33,45 @@ export function Dialog({title,onClose,children,size="lg"}:{title:string;onClose:
   <ModalHeader title={title} closeLabel="Close dialog"/>
   <ModalBody className="p-0">{children}</ModalBody>
  </Modal>
+}
+
+type Suggest={text:string;from:string}
+export function StageMoveDialog({ids,target,onClose}:{ids:string[];target:string;onClose:()=>void}){
+ const {d,workspace,patch,notify}=useData(),related=business(d,workspace)
+ const leads=d.leads.filter(l=>ids.includes(l.id)),lead=leads[0]
+ const [mode,setMode]=useState<'Manual'|'Auto'>('Manual'),[outcome,setOutcome]=useState(''),[next,setNext]=useState(''),[autoStage,setAutoStage]=useState('')
+ const call=related.calls.filter(c=>c.leadId===lead.id).sort((a,b)=>b.date.localeCompare(a.date))[0]
+ const note=lead.activity.find(a=>a.text.startsWith('Note:'))
+ const source=(call?.summary||note?.text.replace('Note: ','')||'').trim()
+ const outcomes:Suggest[]=[...(call?[{text:call.summary,from:'Latest call'}]:[]),...(note?[{text:note.text.replace('Note: ',''),from:'Latest note'}]:[]),{text:`Customer agreed to move to ${target}.`,from:'Standard'},{text:'Customer asked for more time.',from:'Standard'}].filter(x=>x.text)
+ const nexts:Suggest[]=[...(call?.callback?[{text:`Call back ${call.callback}`,from:'Latest call'}]:[]),...(call?.requirements?[{text:`Send options for: ${call.requirements}`,from:'Latest call'}]:[]),{text:'Call to confirm details',from:'Standard'},{text:'Send quotation',from:'Standard'},{text:'Book a site visit or demo',from:'Standard'}]
+ const lower=source.toLowerCase()
+ const proposed=/not interested|no longer|cancel|too expensive|lost/.test(lower)?d.stages.find(s=>/lost/i.test(s)):/quote|price|proposal|estimate/.test(lower)?d.stages.find(s=>/proposal|quot|negotiat/i.test(s)):undefined
+ const auto={outcome:source?(source.length>160?source.slice(0,157)+'…':source):`No recent call or note found for ${lead.name}.`,next:call?.callback?`Call back ${call.callback}`:/quote|price/.test(lower)?'Send quotation':'Call to confirm details',stage:proposed??target}
+ const chosenStage=autoStage||auto.stage
+ const confirm=(o:string,n:string,st:string)=>{
+  const when=new Date().toISOString()
+  patch(prev=>({...prev,leads:prev.leads.map(l=>ids.includes(l.id)?{...l,stage:st,custom:{...l.custom,'next-action':n},activity:[{id:uid(),text:`Moved from ${l.stage} to ${st}. Outcome: ${o}. Next: ${n}${mode==='Auto'?' (suggested automatically, confirmed by you)':''}`,date:when},...l.activity]}:l)}))
+  notify(`${leads.length===1?lead.name:leads.length+' records'} moved to ${st}`);onClose()
+ }
+ const ready=!!outcome.trim()&&!!next.trim()
+ const chips=(items:Suggest[],set:(t:string)=>void,label:string)=><div className="suggest-chips" role="group" aria-label={label}>{items.map(x=><button type="button" key={x.from+x.text} className="suggest-chip" onClick={()=>set(x.text)}><small>{x.from}</small>{x.text.length>70?x.text.slice(0,67)+'…':x.text}</button>)}</div>
+ return <Dialog title={leads.length===1?`Move ${lead.name}`:`Move ${leads.length} records`} onClose={onClose} size="lg"><div className="dialog-form stage-move">
+  <p className="muted">{leads.length===1?`${lead.stage} → `:'To '}<strong>{target}</strong>. Record what happened so the next person knows.</p>
+  <div className="segmented" role="group" aria-label="How to fill this in">{(['Manual','Auto'] as const).map(m=><button type="button" key={m} aria-pressed={mode===m} onClick={()=>setMode(m)}>{m==='Manual'?'Write it myself':'Fill it for me'}</button>)}</div>
+  {mode==='Manual'?<>
+   <label>What was the outcome? <span className="req">Required</span><textarea rows={3} value={outcome} onChange={e=>setOutcome(e.target.value)} placeholder="e.g. Liked the plan, wants a quotation"/></label>
+   {chips(outcomes,setOutcome,'Suggested outcomes')}
+   <label>What is the next action? <span className="req">Required</span><input value={next} onChange={e=>setNext(e.target.value)} placeholder="e.g. Send quotation by Friday"/></label>
+   {chips(nexts,setNext,'Suggested next actions')}
+   <footer className="dialog-actions"><button type="button" className="button" onClick={onClose}>Cancel</button><button type="button" className="button primary" disabled={!ready} onClick={()=>confirm(outcome.trim(),next.trim(),target)}>Move to {target}</button></footer>
+  </>:<>
+   <div className="auto-box"><span className="badge">Simulated suggestion</span>
+    <dl><dt>Outcome</dt><dd>{auto.outcome}</dd><dt>Next action</dt><dd>{auto.next}</dd><dt>Suggested stage</dt><dd><select aria-label="Suggested stage" value={chosenStage} onChange={e=>setAutoStage(e.target.value)}>{d.stages.map(s=><option key={s}>{s}</option>)}</select></dd></dl>
+    <p className="muted">Based on {call?'the latest call summary':note?'the latest note':'the stage you chose'}. Nothing moves until you confirm.</p></div>
+   <footer className="dialog-actions"><button type="button" className="button" onClick={onClose}>Don’t move</button><button type="button" className="button primary" onClick={()=>confirm(auto.outcome,auto.next,chosenStage)}>Confirm move to {chosenStage}</button></footer>
+  </>}
+ </div></Dialog>
 }
 export function LeadEditor({record,onClose,onSave}:{record?:Lead;onClose:()=>void;onSave:(id:string)=>void}) {
  const {d,t,scope,notify}=useData()
@@ -91,9 +131,11 @@ export function Records({deals,openLead,create}:{deals:boolean;openLead:(id:stri
  const setFilter=(key:keyof Filters,value:string)=>{setFilters(f=>({...f,[key]:value}));setPage(0);setSelected([])}
  const sortBy=(key:keyof Lead)=>setSorting([{id:key,desc:sort.id===key?!sort.desc:false}])
  const switchView=(v:string)=>{setView(v);setSelected([])}
+ const [pending,setPending]=useState<{ids:string[];stage:string}|null>(null)
  const move=(ids:string[],key:'stage'|'owner',value:string)=>{
    if(role==='Viewer'||!value||!ids.length)return
-   patch(prev=>({...prev,leads:prev.leads.map(l=>ids.includes(l.id)&&l[key]!==value?{...l,[key]:value,activity:[{id:uid(),text:`${key==='stage'?'Moved to':'Assigned to'} ${value}`,date:new Date().toISOString()},...l.activity]}:l)}))
+   if(key==='stage'){const changing=ids.filter(id=>d.leads.find(l=>l.id===id)?.stage!==value);if(changing.length)setPending({ids:changing,stage:value});return}
+   patch(prev=>({...prev,leads:prev.leads.map(l=>ids.includes(l.id)&&l[key]!==value?{...l,[key]:value,activity:[{id:uid(),text:`Assigned to ${value}`,date:new Date().toISOString()},...l.activity]}:l)}))
    notify(`${ids.length} record${ids.length===1?'':'s'} updated`)
  }
  const colKey:Record<Column,keyof Lead>={Company:'company',Stage:'stage',Owner:'owner',Source:'source',Value:'value',Intent:'intent',Verification:'verified'}
@@ -148,13 +190,14 @@ export function Records({deals,openLead,create}:{deals:boolean;openLead:(id:stri
      const records=filtered.filter(l=>l.stage===stage)
      return <section className={`board-column ${over===stage?'drop-active':''}`} key={stage} onDragOver={e=>{e.preventDefault();setOver(stage)}} onDragLeave={e=>{if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))setOver('')}} onDrop={e=>{e.preventDefault();setOver('');move([e.dataTransfer.getData('text/plain')],'stage',stage)}}>
        <header><span><InboxDot index={i}/>{stage}</span><span className="badge">{records.length}</span></header><p>{money(records.reduce((n,l)=>n+l.value,0))}</p>
-       {records.map((l,j)=><article className="board-record panel" draggable={role!=='Viewer'} onDragStart={e=>{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',l.id)}} onDragEnd={()=>setOver('')} key={l.id}><button className="record-name" onClick={()=>openLead(l.id)}><Avatar name={l.name} index={j}/><span><strong>{l.name}</strong><small>{l.company}</small></span></button><div><strong>{money(l.value)}</strong><select disabled={role==='Viewer'} aria-label={`Move ${l.name}`} value={l.stage} onChange={e=>move([l.id],'stage',e.target.value)}>{d.stages.map(s=><option key={s}>{s}</option>)}</select></div></article>)}
+       {records.map((l,j)=><article className="board-record panel" draggable={role!=='Viewer'} onDragStart={e=>{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',l.id)}} onDragEnd={()=>setOver('')} key={l.id}><button className="record-name" onClick={()=>openLead(l.id)}><Avatar name={l.name} index={j}/><span><strong>{l.name}</strong><small>{l.company}</small></span></button>{l.custom['next-action']&&<p className="next-line">Next: {l.custom['next-action']}</p>}<div><strong>{money(l.value)}</strong><select disabled={role==='Viewer'} aria-label={`Move ${l.name}`} value={l.stage} onChange={e=>move([l.id],'stage',e.target.value)}>{d.stages.map(s=><option key={s}>{s}</option>)}</select></div></article>)}
        {!records.length&&<p className="board-empty">No records in this stage</p>}
      </section>})}</div>:<section className="panel record-panel">
      {view==='Table'?<div className="table-wrap"><table><thead><tr><th><input type="checkbox" aria-label="Select page" checked={allShown} onChange={()=>setSelected(s=>allShown?s.filter(id=>!shown.some(l=>l.id===id)):[...new Set([...s,...shown.map(l=>l.id)])])}/></th><th><button onClick={()=>sortBy('name')}>Name {sort.id==='name'&&(sort.desc?<ArrowDown size={12}/>:<ArrowUp size={12}/>)}</button></th>{columns.filter(c=>visible.includes(c)).map(c=><th key={c}><button onClick={()=>sortBy(colKey[c])}>{c} {sort.id===colKey[c]&&(sort.desc?<ArrowDown size={12}/>:<ArrowUp size={12}/>)}</button></th>)}</tr></thead><tbody>{shown.map((l,i)=><tr key={l.id}><td><input type="checkbox" aria-label={`Select ${l.name}`} checked={selected.includes(l.id)} onChange={()=>toggleOne(l.id)}/></td><td><button className="record-name" onClick={()=>openLead(l.id)}><Avatar name={l.name} index={i}/><span><strong>{l.name}</strong><small>{l.email}</small></span></button></td>{columns.filter(c=>visible.includes(c)).map(c=><td key={c}>{renderValue(l,c)}</td>)}</tr>)}</tbody></table></div>:<div className="record-list">{shown.map((l,i)=><article key={l.id}><button className="record-name" onClick={()=>openLead(l.id)}><Avatar name={l.name} index={i}/><span><strong>{l.name}</strong><small>{l.company} · {l.owner}</small></span></button>{renderValue(l,'Stage')}{money(l.value)}</article>)}</div>}
      {!shown.length&&<div className="empty-state"><Search size={24}/><strong>No matching records</strong><span>Change your filters or add a record.</span></div>}
      <footer className="pagination"><span>{filtered.length?currentPage*limit+1:0}–{Math.min((currentPage+1)*limit,filtered.length)} of {filtered.length} records</span><div><button className="button" aria-label="Previous page" disabled={!currentPage} onClick={()=>setPage(currentPage-1)}><ArrowLeft size={15}/></button><button className="button" aria-label="Next page" disabled={currentPage+1>=pageCount} onClick={()=>setPage(currentPage+1)}><ArrowRight size={15}/></button></div></footer>
    </section>}
+   {pending&&<StageMoveDialog ids={pending.ids} target={pending.stage} onClose={()=>setPending(null)}/>}
    {dialog==='delete'&&<Dialog title="Delete records?" onClose={()=>setDialog('')}><div className="dialog-form"><p>Delete {selected.length} selected records from this workspace?</p><footer className="dialog-actions"><button className="button" onClick={()=>setDialog('')}>Cancel</button><button className="button danger" onClick={async()=>{await mockCRM.remove(scope,selected);setSelected([]);setDialog('');notify('Records deleted')}}>Delete records</button></footer></div></Dialog>}
    {dialog==='view'&&<Dialog title="Save current view" onClose={()=>setDialog('')}><form className="dialog-form" onSubmit={e=>{e.preventDefault();const name=viewName.trim();if(!name||name==='all')return;patch(prev=>({...prev,extra:{...prev.extra,leadViews:[...quickViews.filter(v=>v.name!==name),{name,filters}]}}));setDialog('');notify('View saved')}}><label>View name<input required value={viewName} onChange={e=>setViewName(e.target.value)} autoFocus/></label><footer className="dialog-actions"><button className="button primary">Save view</button></footer></form></Dialog>}
    {dialog==='import'&&<Dialog title="Import records from CSV" onClose={()=>setDialog('')}><div className="dialog-form"><p className="muted">Use Name, Company, Email and Phone columns. Preview up to 500 rows.</p><label>CSV file<input type="file" accept=".csv,text/csv" onChange={e=>void readImport(e.target.files?.[0])}/></label>{importError&&<p role="alert" className="form-error">{importError}</p>}{!!importRows.length&&<div className="table-wrap"><table><thead><tr><th>Name</th><th>Company</th><th>Email</th><th>Phone</th></tr></thead><tbody>{importRows.slice(0,6).map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table></div>}<footer className="dialog-actions"><button className="button primary" disabled={!importRows.length} onClick={importRecords}>Import {importRows.length||''} records</button></footer></div></Dialog>}
@@ -162,7 +205,7 @@ export function Records({deals,openLead,create}:{deals:boolean;openLead:(id:stri
 }
 export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:string;onClose:()=>void;onEdit:()=>void;onAI:()=>void;onFavourite:()=>void;favourite:boolean}){
  const {d,t,workspace,role,patch,notify}=useData(),record=d.leads.find(l=>l.id===id)
- const [tab,setTab]=useState('Activity'),[note,setNote]=useState(''),[taskDate,setTaskDate]=useState('')
+ const [tab,setTab]=useState('Timeline'),[filter,setFilter]=useState('all'),[note,setNote]=useState(''),[taskDate,setTaskDate]=useState(''),[moveTo,setMoveTo]=useState('')
  if(!record)return <div className="empty-state">This record is unavailable.<button className="button" onClick={onClose}>Back to records</button></div>
  const related=business(d,workspace)
  const qualification=related.qualifications.find(q=>q.leadId===id)
@@ -193,8 +236,24 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
  const stageProgress=stagePosition[record.stage]
  const journeyPosition=stageProgress===undefined?undefined:Math.max(stageProgress,reservation?.status==='Closed'?8:reservation?.status==='Booked'?7:reservation?6:quotes.length?5:0)
 
- const tabs=['Activity','Notes','Follow-ups','Communications','Documents','Related']
- const activity=record.activity.filter(entry=>tab==='Activity'||tab==='Notes'&&entry.text.startsWith('Note:')||tab==='Follow-ups'&&entry.text.startsWith('Scheduled follow-up')||tab==='Communications'&&/^(Call|Email|WhatsApp):/.test(entry.text)||tab==='Documents'&&entry.text.startsWith('Document:'))
+ const tabs=['Timeline','Documents','Related']
+ type Entry={id:string;kind:'note'|'call'|'followup'|'quote'|'visit'|'doc'|'update';text:string;sub?:string;date:string;open?:()=>void}
+ const kindOf=(text:string):Entry['kind']=>text.startsWith('Note:')?'note':text.startsWith('Scheduled follow-up')?'followup':/^(Call|Email|WhatsApp):/.test(text)?'call':text.startsWith('Document:')?'doc':'update'
+ const entries:Entry[]=[
+  ...record.activity.map(x=>({id:x.id,kind:kindOf(x.text),text:x.text,date:x.date})),
+  ...calls.map(c=>({id:c.id,kind:'call' as const,text:'Call · '+c.outcome,sub:c.summary,date:c.date,open:()=>navigate('telecalling',c.id)})),
+  ...quotes.map(q=>({id:q.id,kind:'quote' as const,text:`Quotation ${q.number} · ${q.state}`,sub:current(q).draft.title,date:q.created,open:()=>navigate('quotes',q.id)})),
+  ...visits.map(v=>({id:v.id,kind:'visit' as const,text:'Site visit · '+v.status,sub:v.location,date:v.slot||new Date().toISOString(),open:()=>navigate('estate','visits~'+v.id)})),
+ ].sort((x,y)=>+new Date(y.date)-+new Date(x.date))
+ const filters:[string,string,(e:Entry)=>boolean][]=[['all','All',()=>true],['note','Notes',e=>e.kind==='note'],['call','Calls',e=>e.kind==='call'],['followup','Follow-ups',e=>e.kind==='followup'],['deal','Quotes and visits',e=>e.kind==='quote'||e.kind==='visit'],['doc','Documents',e=>e.kind==='doc']]
+ const shown=entries.filter(filters.find(f=>f[0]===filter)![2])
+ const kindLabel:Record<Entry['kind'],string>={note:'Note',call:'Call',followup:'Follow-up',quote:'Quote',visit:'Visit',doc:'Document',update:'Update'}
+ const nextText=record.custom['next-action']
+ const next:{title:string;why:string;label:string;run:()=>void}=nextText?{title:nextText,why:'Agreed when this lead last moved stage.',label:'Mark done',run:()=>log('Done: '+nextText,{custom:{...record.custom,'next-action':''}})}
+  :!calls.length&&record.activity.length<=1?{title:'Make first contact',why:`${record.name} has not been contacted yet. A call in the first day gets the most replies.`,label:'Call now',run:()=>navigate('telecalling','call-'+id)}
+  :upcoming[0]?{title:upcoming[0].title,why:'Due '+dateLabel(upcoming[0].date+'T12:00:00'),label:'Open task',run:()=>navigate('tasks',upcoming[0].id)}
+  :!quotes.length&&['Qualified','Interested','Negotiation','Proposal'].includes(record.stage)?{title:'Send a quotation',why:'The lead is ready for a price.',label:'Create quotation',run:()=>navigate('quotes','new-'+id)}
+  :{title:'Plan the next follow-up',why:'No follow-up is scheduled.',label:'Schedule',run:()=>setTab('Timeline')}
  const initials=record.name.split(/\s+/).map(part=>part[0]).slice(0,2).join('').toUpperCase()
  return <article className="customer-workspace">
   <button className="text-link detail-back" onClick={onClose}><ArrowLeft size={15}/> Back to {plural(t.lead.toLowerCase())}</button>
@@ -202,6 +261,7 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
    <BoardAvatar initials={initials} size="lg" color="blue"/>
    <div className="customer-identity"><h1>{record.name}</h1><p>{[record.company||t.lead,record.stage].join(' · ')}</p><div className="customer-contact">{record.email&&<a href={'mailto:'+record.email}>{record.email}</a>}{record.phone&&<a href={'tel:'+record.phone}>{record.phone}</a>}</div></div>
    <div className="page-actions">
+    <Button variant="secondary" leadingIcon={RiPhoneLine} disabled={role==='Viewer'} onClick={()=>navigate('telecalling','call-'+id)}>Call</Button>
     <Button variant="secondary" iconOnly leadingIcon={RiStarLine} aria-label={favourite?'Remove favourite':'Add favourite'} aria-pressed={favourite} onClick={onFavourite}/>
     <Dropdown><DropdownTrigger className="customer-overflow" aria-label="More lead actions"><RiMoreLine size={20}/></DropdownTrigger><DropdownPopover variant="compact" aria-label="Lead actions">
      <DropdownItem onSelect={onAI}>Ask Copilot</DropdownItem>
@@ -215,25 +275,26 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
   </header>
   <div className="customer-layout">
    <div className="customer-main">
-   <section className="customer-panel customer-next-action"><div><h2>Next follow-up</h2><p>{upcoming[0]?upcoming[0].title+' · '+dateLabel(upcoming[0].date+'T12:00:00'):'No follow-up scheduled'}</p></div><Button variant="secondary" disabled={role==='Viewer'} onClick={()=>setTab('Follow-ups')}>{upcoming.length?'View follow-ups':'Plan follow-up'}</Button></section>
+   <section className="customer-panel customer-next-action" aria-label="Recommended next action"><div><h2>Next action</h2><p><strong>{next.title}</strong></p><p className="muted">{next.why}</p></div><Button disabled={role==='Viewer'} onClick={next.run}>{next.label}</Button></section>
+   <ol className="stage-track" aria-label="Stage">{d.stages.map(st=><li key={st}><button aria-current={st===record.stage?'step':undefined} disabled={role==='Viewer'||st===record.stage} onClick={()=>setMoveTo(st)}>{st}</button></li>)}</ol>
    <section className="customer-panel customer-history">
     <Tabs aria-label="Customer workspace" selectedKey={tab} onSelectionChange={key=>setTab(String(key))}>
      <TabList aria-label="Customer workspace views" className="overflow-x-auto">{tabs.map(name=><Tab key={name} id={name}>{name}</Tab>)}</TabList>
      <TabPanel key={tab} id={tab} className="customer-tab-panel">
-      <h2>{tab==='Related'?'Related records':tab==='Activity'?'Activity timeline':tab}</h2>
-      {tab==='Notes'&&role!=='Viewer'&&<form className="business-form" onSubmit={e=>{e.preventDefault();if(note.trim()){log('Note: '+note.trim());setNote('');notify('Note added')}}}><label>Internal note<textarea rows={3} value={note} onChange={e=>setNote(e.target.value)} required/></label><Button type="submit">Add note</Button></form>}
-      {tab==='Follow-ups'&&<>{upcoming.length>0&&<ul className="customer-related">{upcoming.map(task=><li key={task.id}><button onClick={()=>navigate('tasks',task.id)}>{task.title}<small>{dateLabel(task.date+'T12:00:00')} · {task.owner}</small></button></li>)}</ul>}
-       {role!=='Viewer'&&<form className="customer-follow-up" onSubmit={e=>{e.preventDefault();followUp()}}><label>Follow-up date<input type="date" value={taskDate} onChange={e=>setTaskDate(e.target.value)} required/></label><Button type="submit">Schedule follow-up</Button></form>}</>}
-      {tab==='Communications'&&<><div className="page-actions"><Button variant="secondary" leadingIcon={RiPhoneLine} onClick={()=>navigate('telecalling','call-'+id)}>Simulate call</Button><Button variant="secondary" onClick={()=>navigate('inbox')}>Open inbox</Button></div>
-       <ul className="customer-related">{calls.map(call=><li key={call.id}><button onClick={()=>navigate('telecalling',call.id)}>Call · {dateLabel(call.date)}<small>{call.outcome}</small></button></li>)}</ul></>}
-      {tab==='Documents'&&role!=='Viewer'&&<><p className="muted">Attach a document reference. This demo records the filename locally.</p><FileUpload onUploadComplete={file=>log('Document: '+file.name)}/></>}
+      {tab==='Timeline'&&<>
+       {role!=='Viewer'&&<form className="composer" onSubmit={e=>{e.preventDefault();if(note.trim()){log('Note: '+note.trim());setNote('');notify('Note added')}}}><label className="sr-only" htmlFor="composer-note">Write a note</label><textarea id="composer-note" rows={2} value={note} onChange={e=>setNote(e.target.value)} placeholder={`Write a note about ${record.name}…`}/><div className="composer-actions"><Button type="submit" isDisabled={!note.trim()}>Save note</Button><Button variant="secondary" leadingIcon={RiPhoneLine} onClick={()=>navigate('telecalling','call-'+id)}>Log a call</Button></div></form>}
+       {role!=='Viewer'&&<form className="customer-follow-up" onSubmit={e=>{e.preventDefault();followUp()}}><label>Follow-up date<input type="date" min={new Date().toISOString().slice(0,10)} value={taskDate} onChange={e=>setTaskDate(e.target.value)} required/></label><Button type="submit" variant="secondary">Schedule follow-up</Button></form>}
+       {upcoming.length>0&&<ul className="customer-related" aria-label="Upcoming">{upcoming.slice(0,3).map(task=><li key={task.id}><button onClick={()=>navigate('tasks',task.id)}>{task.title}<small>{dateLabel(task.date+'T12:00:00')} · {task.owner}</small></button></li>)}</ul>}
+       <div className="timeline-filters" role="group" aria-label="Filter timeline">{filters.map(([key,label,test])=><button key={key} aria-pressed={filter===key} onClick={()=>setFilter(key)}>{label} <span className="quick-count">{entries.filter(test).length}</span></button>)}</div>
+       <ul className="timeline">{shown.map(entry=><li key={entry.kind+entry.id}><InboxDot/><div><strong>{entry.open?<button className="text-link" onClick={entry.open}>{entry.text}</button>:entry.text}</strong><small><span className="kind-tag">{kindLabel[entry.kind]}</span> {dateLabel(entry.date)}{entry.sub?` · ${entry.sub}`:''}</small></div></li>)}</ul>
+       {!shown.length&&<p className="muted">Nothing here yet. Write a note or schedule a follow-up to start the history.</p>}
+      </>}
+      {tab==='Documents'&&<>{role!=='Viewer'&&<><p className="muted">Attach a document reference. This demo records the filename locally.</p><FileUpload onUploadComplete={file=>log('Document: '+file.name)}/></>}<ul className="timeline">{entries.filter(e=>e.kind==='doc').map(entry=><li key={entry.id}><InboxDot/><div><strong>{entry.text.replace('Document: ','')}</strong><small>{dateLabel(entry.date)}</small></div></li>)}</ul></>}
       {tab==='Related'&&<div className="customer-relationships">
-       <section><h3>Quotations</h3><ul className="customer-related">{quotes.map(q=><li key={q.id}><button onClick={()=>navigate('quotes',q.id)}>{q.number} · {q.state}<small>{current(q).draft.title}</small></button></li>)}</ul>{!quotes.length&&<p className="muted">No quotations yet.</p>}</section>
+       <section><h3>Quotations</h3><ul className="customer-related">{quotes.map(q=><li key={q.id}><button onClick={()=>navigate('quotes',q.id)}>{q.number} · {q.state}<small>{current(q).draft.title}</small></button></li>)}</ul>{!quotes.length&&<p className="muted">No quotations yet.</p>}<Button variant="secondary" onClick={()=>navigate('quotes','new-'+id)}>Create quotation</Button></section>
        <section><h3>Appointments</h3><ul className="customer-related">{tasks.filter(task=>task.kind==='Appointment').map(task=><li key={task.id}><button onClick={()=>navigate('calendar',task.id)}>{task.title}<small>{task.date} · {task.status}</small></button></li>)}{visits.map(visit=><li key={visit.id}><button onClick={()=>navigate('estate','visits~'+visit.id)}>Site visit · {visit.status}<small>{visit.location}</small></button></li>)}</ul></section>
        {property&&<section><h3>Shortlisted properties</h3><ul className="customer-related">{units.map(unit=><li key={unit.id}><button onClick={()=>navigate('estate','inventory~'+unit.projectId)}>{property.projects.find(p=>p.id===unit.projectId)?.name} · {unit.name}<small>{money(unit.price)}</small></button></li>)}</ul><Button variant="secondary" onClick={()=>navigate('estate','match~'+id)}>Property matching</Button></section>}
       </div>}
-      {tab!=='Related'&&<ul className="timeline">{activity.map(entry=><li key={entry.id}><InboxDot/><div><strong>{entry.text}</strong><small>{dateLabel(entry.date)}</small></div></li>)}</ul>}
-      {!activity.length&&['Activity','Notes'].includes(tab)&&<p className="muted">Nothing recorded here yet.</p>}
      </TabPanel>
     </Tabs>
    </section>
@@ -245,6 +306,7 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
        <div><dt>Source</dt><dd>{record.source}</dd></div>{record.tags.length>0&&<div><dt>Tags</dt><dd>{record.tags.join(', ')}</dd></div>}
       </dl></AccordionItem>
      </Accordion>
+     <Requirements lead={record}/>
     </section>
    </div>
    <aside className="customer-rail">
@@ -252,8 +314,7 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
      <h2>Sales status</h2>
      <div className="customer-meta"><span>Assigned to</span><strong>{record.owner||'Unassigned'}</strong></div>
      <div className="customer-meta"><span>Opportunity value</span><strong>{money(record.value)}</strong></div>
-     <Select label="Record stage" selectedKey={record.stage} isDisabled={role==='Viewer'} triggerClassName="w-full" onSelectionChange={key=>{if(key)log('Moved to '+key,{stage:String(key)})}}>{d.stages.map(stage=><SelectItem key={stage} id={stage}>{stage}</SelectItem>)}</Select>
-     <Button variant="secondary" trailingIcon={RiArrowRightLine} onClick={()=>navigate('qualification',id)}>Qualification · {qualification?.status??'Unqualified'}</Button>
+     <p className="muted">Change the stage from the track above. You will be asked what happened.</p>
     </section>
     {property&&<section className="customer-panel customer-next">
      <h2>Property journey</h2>
@@ -270,5 +331,6 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
 
    </aside>
   </div>
+ {moveTo&&<StageMoveDialog ids={[id]} target={moveTo} onClose={()=>setMoveTo('')}/>}
  </article>
 }

@@ -10,11 +10,13 @@ import {day} from '../operations-data'
 import {Dialog} from '../records'
 import {getPack} from './industry'
 import {actor,blankLine,calculate,canApprove,createDraft,current,deliveryService,draftIssues,isUsablePrice,opsService,quoteAI,quoteService,statusOf,useBusiness} from './model'
-import type {Quote,QuoteDraft,QuoteLine,QuoteMode,QuotePackage} from './contracts'
+import type {Quote,QuoteTemplate,QuoteDraft,QuoteLine,QuoteMode,QuotePackage} from './contracts'
 import {costDraft,estate,reserve} from '../real-estate/model'
 import {DocumentPreview,inr,PackageComparison} from './quote-document'
 import {Empty,Feedback,Heading,navigate,Section,Tabs,useFeedback,useObjectURL,VoiceInput} from './ui'
 import {PriceBooks,TemplateDesigner} from './quote-settings'
+import {QuoteStart} from './quote-start'
+import {QuoteInsights} from './quote-insights'
 
 const states=['All quotations','Drafts','Pending approvals','Approved','Sent','Accepted','Rejected','Expired','Revision requested']
 const stateLabel=(tab:string)=>tab==='Drafts'?'Draft':tab==='Pending approvals'?'Pending approval':tab
@@ -33,7 +35,7 @@ export function Quotations({route='',openLead}:{route?:string;openLead:(id:strin
   try{return <QuoteComposer key={route} initialLead={lead} initialDraft={costDraft(estate(ctx.data),ctx.data,lead,unit)}/>}
   catch(error){return <Empty text={error instanceof Error?error.message:'Cost sheet unavailable'} action={()=>navigate('estate','match~'+lead)} label="Back to property matching"/>}
  }
- if(route==='new'||route.startsWith('new-'))return <QuoteComposer key={route} initialLead={route.slice(4)} />
+ if(route==='new'||route.startsWith('new-'))return <QuoteStart key={route} initialLead={route.slice(4)}>{(lead,template)=><QuoteComposer key={route+lead} initialLead={lead} template={template}/>}</QuoteStart>
  if(route==='templates')return <TemplateDesigner/>
  if(route==='price-books')return <PriceBooks/>
  if(q)return <QuoteDetail key={q.id} quote={q} openLead={openLead}/>
@@ -58,7 +60,7 @@ export function Quotations({route='',openLead}:{route?:string;openLead:(id:strin
     {states.filter(state=>!mainViews.includes(state)).concat('Version history','Templates','Price books').map(view=><DropdownItem key={view} selected={visible===view} onSelect={()=>select(view)}>{view}</DropdownItem>)}
    </DropdownPopover></Dropdown>
   </div>
-  {visible==='Overview'&&<div className="quote-overview"><Section title="Approval and delivery" sub="Live workspace counts"><div className="business-metric-stack">{[['Drafts','drafts'],['Pending approvals','approvals'],['Sent','sent'],['Accepted','accepted']].map(([label,route])=><button key={label} onClick={()=>navigate('quotes',route)}><span>{label}</span><strong>{b.quotes.filter(q=>matches(q,label)).length}</strong><ChevronRight size={15}/></button>)}</div></Section><Section title="Quotation value" sub="Totals use reviewed line amounts and taxes."><div className="quote-value"><span>Accepted proposal value</span><strong>{inr(b.quotes.filter(q=>q.state==='Accepted').reduce((n,q)=>{const d=current(q).draft;return n+calculate(d,d.packages.find(p=>p.id===q.responsePackage)??d.packages[0]).total},0))}</strong></div><p className="muted">Use templates and approved price items to standardise new proposals.</p></Section></div>}
+  {visible==='Overview'&&<QuoteInsights quotes={b.quotes}/>}
   {visible==='Version history'?<Section title="Version history"><ul className="business-timeline">{b.quotes.flatMap(q=>q.versions.map(v=>({q,v}))).sort((a,b)=>b.v.created.localeCompare(a.v.created)).map(({q,v})=><li key={q.id+v.number}><button className="text-link" onClick={()=>navigate('quotes',q.id)}>{q.number} · v{v.number}</button><span>{v.reason}</span><small>{v.actor} · {formatDate(v.created)}</small></li>)}</ul>{!b.quotes.length&&<Empty text="No recorded versions yet."/>}</Section>:<section className="panel business-table-panel">
    <div className="business-toolbar"><label className="inline-search"><input aria-label="Search quotations" placeholder="Search quotations…" value={search} onChange={e=>{setSearch(e.target.value);setSelected([])}}/></label><select aria-label="Filter quotation creator" value={creator} onChange={e=>{setCreator(e.target.value);setSelected([])}}><option value="">All creators</option>{[...new Set(b.quotes.map(q=>q.actor))].map(a=><option key={a}>{a}</option>)}</select><select aria-label="Filter quotation delivery" value={delivery} onChange={e=>{setDelivery(e.target.value);setSelected([])}}><option value="">All delivery states</option><option>Delivered</option><option>Undelivered</option></select><button className="button" onClick={()=>{localStorage.setItem('quote-view:'+workspace.id,JSON.stringify({search,creator,delivery}));setSaved(true)}}>{saved?'View saved':'Save view'}</button><button className="button" onClick={()=>{const values=JSON.parse(localStorage.getItem('quote-view:'+workspace.id)||'null') as {search:string;creator:string;delivery:string}|null;if(values){setSearch(values.search);setCreator(values.creator);setDelivery(values.delivery);setSelected([])}}}>Load saved view</button><span className="muted">{selected.length?selected.length+' selected':visibleRows.length+' quotations'}</span></div>
    {visibleRows.length?<div className="table-wrap"><table><thead><tr><th><input aria-label="Select all quotations" type="checkbox" checked={visibleRows.every(q=>selected.includes(q.id))} onChange={e=>setSelected(e.target.checked?visibleRows.map(q=>q.id):[])}/></th><th>Quotation</th><th>Customer</th><th>Lead</th><th>Industry</th><th>Created</th><th>Created by</th><th>Version</th><th>Amount</th><th>Workflow</th><th>Delivery</th><th>Response</th><th>Follow-up</th></tr></thead><tbody>{visibleRows.map(q=>{
@@ -69,12 +71,12 @@ export function Quotations({route='',openLead}:{route?:string;openLead:(id:strin
  </div>
 }
 
-function QuoteComposer({initialLead,initialDraft,quote,close}:{initialLead?:string;initialDraft?:QuoteDraft;quote?:Quote;close?:()=>void}){
+function QuoteComposer({initialLead,initialDraft,template,quote,close}:{initialLead?:string;initialDraft?:QuoteDraft;template?:QuoteTemplate;quote?:Quote;close?:()=>void}){
  const ctx=useBusiness(),{data,b,scope,workspace,notify,role}=ctx, feedback=useFeedback()
  const previous=quote?current(quote):undefined
  const original=data.leads.find(l=>l.id===initialLead)
  const qualification=b.qualifications.find(q=>q.leadId===initialLead)
- const [draft,setDraft]=useState<QuoteDraft>(()=>previous?structuredClone(previous.draft):initialDraft??{...createDraft(original,b.templates.find(t=>t.status==='Active')),requirements:qualification?Object.values(qualification.answers).filter(Boolean).join(' · '):''})
+ const [draft,setDraft]=useState<QuoteDraft>(()=>previous?structuredClone(previous.draft):initialDraft??{...createDraft(original,template??b.templates.find(t=>t.status==='Active')),requirements:qualification?Object.values(qualification.answers).filter(Boolean).join(' · '):''})
  const [mode,setMode]=useState<QuoteMode>('Text'),[editing,setEditing]=useState(!!previous||!!initialDraft),[input,setInput]=useState(''),[file,setFile]=useState<File>(),[sourceFile,setSourceFile]=useState(''),[active,setActive]=useState(0),[left,setLeft]=useState(()=>typeof window==='undefined'||window.innerWidth>640),[right,setRight]=useState(true),[reason,setReason]=useState(''),[modify,setModify]=useState(false),[insight,setInsight]=useState('')
  const preview=useObjectURL(mode==='Image'?file:undefined)
  const pkg=draft.packages[active]
