@@ -1,13 +1,13 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
-import {TextArea,TextField,Label} from 'react-aria-components'
+import {TextArea,TextField} from 'react-aria-components'
 import {Button} from '@/components/base/buttons/button'
 import {FileUpload} from '@/components/base/file-upload/file-upload'
 import {inputElementClassName} from '@/components/base/input/input'
-import {RiAttachment2,RiMicLine,RiSendPlaneLine,RiStopCircleLine} from '@remixicon/react'
+import {RiAttachment2,RiImageAddLine,RiMicLine,RiSendPlaneLine,RiStopCircleLine} from '@remixicon/react'
 import {cx} from '@/utils/cx'
 
-export function QuoteCapture({value,onChange,onSubmit,busy=false,initialAttachments=[],onAttachmentsChange,label='Quote instructions'}:{
+export function QuoteCapture({value,onChange,onSubmit,busy=false,initialAttachments=[],onAttachmentsChange,label='Quote instructions',submitLabel='Propose changes',compact=false}:{
  value:string
  onChange:(value:string)=>void
  onSubmit:(attachments:File[])=>void
@@ -15,8 +15,10 @@ export function QuoteCapture({value,onChange,onSubmit,busy=false,initialAttachme
  initialAttachments?:File[]
  onAttachmentsChange?:(files:File[])=>void
  label?:string
+ submitLabel?:string
+ compact?:boolean
 }){
- const [files,setFiles]=useState(initialAttachments),[expanded,setExpanded]=useState(false),[recording,setRecording]=useState(false),[error,setError]=useState('')
+ const [files,setFiles]=useState(initialAttachments),[expanded,setExpanded]=useState<false|'files'|'images'>(false),[recording,setRecording]=useState(false),[error,setError]=useState('')
  const recorder=useRef<MediaRecorder|null>(null)
  const mounted=useRef(true)
  const currentFiles=useRef(files)
@@ -64,19 +66,18 @@ export function QuoteCapture({value,onChange,onSubmit,busy=false,initialAttachme
    setError('Microphone access is unavailable. You can attach a recording.')
   }
  }
- return <div className="flex min-w-0 flex-col gap-3 rounded-3xl border border-border-button-default bg-background-primary-default p-4">
-  <TextField value={value} onChange={onChange} className="flex flex-col gap-2">
-   <Label className="text-body-medium text-text-primary">{label}</Label>
-   <div className="rounded-xl border border-border-button-default px-3 focus-within:ring-2 focus-within:ring-border-focus-ring"><TextArea rows={4} className={cx(inputElementClassName,'min-h-24 w-full resize-y py-2')} placeholder="Describe the work or paste a customer message…"/></div>
+ return <div className={cx("quotation-prompt quotation-quiet flex min-w-0 flex-col gap-2 rounded-3xl border border-border-button-default bg-background-primary-default p-3 focus-within:border-border-focus-ring",!compact&&"p-4")}>
+  <TextField aria-label={label} value={value} onChange={onChange}>
+   <TextArea rows={compact?2:4} className={cx(inputElementClassName,'w-full resize-y px-1 py-2',compact?'min-h-12':'min-h-24')} placeholder={compact?'Ask for a change…':'Describe what you’re quoting or paste a customer request…'}/>
   </TextField>
   {files.length>0&&<ul aria-label="Attached references" className="flex flex-wrap gap-2">{files.map((file,index)=><li key={index} className="flex min-w-0 items-center gap-1 rounded-full bg-background-secondary-default ps-3"><span className="truncate text-caption-1-semibold">{file.name}</span><Button size="small" variant="ghost" onClick={()=>replaceFiles(files.filter((_,i)=>i!==index))} aria-label={'Remove '+file.name}>Remove</Button></li>)}</ul>}
-  {expanded&&<FileUpload allowedExtensions={['png','jpg','jpeg','webp','pdf','docx','txt','csv','mp3','wav','m4a','webm','ogg']} maxBytes={10*1024*1024} onUploadComplete={file=>replaceFiles([...currentFiles.current,file])}/>}
+  {expanded&&<FileUpload allowedExtensions={expanded==='images'?['png','jpg','jpeg','webp']:['png','jpg','jpeg','webp','pdf','docx','txt','csv','mp3','wav','m4a','webm','ogg']} maxBytes={10*1024*1024} onUploadComplete={file=>replaceFiles([...currentFiles.current,file])}/>}
   {error&&<p role="alert" className="text-body-2-regular text-text-error-primary">{error}</p>}
   <div className="flex flex-wrap items-center gap-2">
-   <Button variant="secondary" leadingIcon={RiAttachment2} aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>Attach</Button>
-   <Button variant="secondary" leadingIcon={recording?RiStopCircleLine:RiMicLine} onClick={()=>void startRecording()}>{recording?'Stop recording':'Record voice'}</Button>
-   <Button className="ms-auto" trailingIcon={RiSendPlaneLine} disabled={!value.trim()||busy} onClick={()=>onSubmit(files)}>Propose changes</Button>
+   <Button size="small" variant="ghost" iconOnly aria-label="Attach files" title="Attach files as references" leadingIcon={RiAttachment2} aria-expanded={expanded==='files'} onClick={()=>setExpanded(expanded==='files'?false:'files')}/>
+   <Button size="small" variant="ghost" iconOnly aria-label="Attach images" title="Attach images as references" leadingIcon={RiImageAddLine} aria-expanded={expanded==='images'} onClick={()=>setExpanded(expanded==='images'?false:'images')}/>
+   <Button size="small" variant="ghost" iconOnly aria-label={recording?'Stop recording':'Record voice'} title={recording?'Stop recording':'Record a voice reference'} leadingIcon={recording?RiStopCircleLine:RiMicLine} onClick={()=>void startRecording()}/>
+   <Button size="small" className="ms-auto" trailingIcon={RiSendPlaneLine} disabled={!value.trim()||busy} onClick={()=>onSubmit(files)}>{submitLabel}</Button>
   </div>
-  <p className="text-body-2-regular text-text-tertiary">Simulated assistant. It reads typed text only. Files and recordings are local references.</p>
  </div>
 }

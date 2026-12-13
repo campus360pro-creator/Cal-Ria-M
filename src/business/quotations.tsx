@@ -4,7 +4,7 @@ import {Switch} from '@/components/base/switch/switch'
 import {Chip,type ChipColor} from '@/components/base/badges/chip'
 import {Button} from '@/components/base/buttons/button'
 import {useEffect,useRef,useState} from 'react'
-import {ArrowLeft,ArrowRight,Copy,Download,Mic,Plus,Send} from 'lucide-react'
+import {Copy,Mic} from 'lucide-react'
 import {dateLabel,downloadCsv,owners,uid} from '../crm'
 import {day} from '../operations-data'
 import {Dialog} from '../records'
@@ -16,11 +16,19 @@ import {DocumentPreview,inr,PackageComparison} from './quote-document'
 import {Empty,Feedback,Heading,navigate,Section,Tabs,useFeedback,VoiceInput} from './ui'
 import {PriceBooks,TemplateDesigner} from './quote-settings'
 import {brandedTemplate,templateChoices,type Brand} from './quote-templates'
+import {Modal,ModalBody,ModalHeader} from '@/components/base/modal/modal'
+import {DatePicker} from '@/components/base/date-picker/date-picker'
+import {NumberField} from '@/components/base/number-field/number-field'
+import {parseDate} from '@internationalized/date'
+import {RiSparkling2Line,RiMoreLine,RiFileAddLine,RiLayoutGridLine,RiFileCopyLine} from '@remixicon/react'
+import {ScrollFade,useScrollFade} from '@/components/foundations/scroll-fade/scroll-fade'
+import {QuoteCanvas} from './quote-canvas'
+import {QuoteLineEditor} from './quote-line-editor'
 import {Input} from '@/components/base/input/input'
 import {Select,SelectItem} from '@/components/base/select/select'
 import {FileUpload} from '@/components/base/file-upload/file-upload'
-import {RiAddLine,RiArrowLeftLine,RiDeleteBinLine} from '@remixicon/react'
-import {Drawer,DrawerBody,DrawerHeader} from '@/components/base/drawer/drawer'
+import {RiArrowLeftLine} from '@remixicon/react'
+import {Drawer,DrawerBody,DrawerFooter,DrawerHeader} from '@/components/base/drawer/drawer'
 import {CommandPalette,CommandPaletteItem,CommandPaletteSection} from '@/components/base/command-palette/command-palette'
 import {QuoteCapture} from './quote-capture'
 import {simulatedQuoteAssistant,type QuoteProposal} from './quote-assistant'
@@ -31,16 +39,13 @@ import {QuoteInsights} from './quote-insights'
 const states=['All quotations','Drafts','Pending approvals','Approved','Sent','Accepted','Rejected','Expired','Revision requested']
 const stateLabel=(tab:string)=>tab==='Drafts'?'Draft':tab==='Pending approvals'?'Pending approval':tab
 const matches=(q:Quote,tab:string)=>tab==='All quotations'||(tab==='Viewed'?!!q.portalViewedAt:statusOf(q)===stateLabel(tab))
-const mainViews=['Recent','All quotations','Drafts','Pending approvals','Sent','Viewed','Accepted']
+const mainViews=['All quotations','Drafts','Pending approvals','Sent','Accepted']
 const stateColors:Record<string,ChipColor>={'Pending approval':'yellow',Approved:'blue',Sent:'cyan',Accepted:'lime',Rejected:'rose',Expired:'orange','Revision requested':'purple'}
 const formatDate=(value:string)=>value?dateLabel(value):'—'
-const numberOrNull=(v:string)=>v===''?null:Number(v)
 
 export function Quotations({route='',openLead}:{route?:string;openLead:(id:string)=>void}){
  const ctx=useBusiness(),{b,role,workspace,scope,notify}=ctx
- const [tab,setTab]=useState('Recent'),[search,setSearch]=useState(''),[creator,setCreator]=useState(''),[delivery,setDelivery]=useState(''),[selected,setSelected]=useState<string[]>([]),[saved,setSaved]=useState(false)
- const [seed,setSeed]=useState<{text:string;files:File[]}>({text:'',files:[]})
- const [prompt,setPrompt]=useState('')
+ const [tab,setTab]=useState('All quotations'),[search,setSearch]=useState(''),[creator,setCreator]=useState(''),[delivery,setDelivery]=useState(''),[selected,setSelected]=useState<string[]>([]),[saved,setSaved]=useState(false)
  const [deleteId,setDeleteId]=useState('')
  const [rulesOpen,setRulesOpen]=useState(false)
  const [threshold,setThreshold]=useState(String(b.approvalRules?.ownerAbove??0))
@@ -55,7 +60,7 @@ export function Quotations({route='',openLead}:{route?:string;openLead:(id:strin
  }
  if(route==='new'||route.startsWith('new-')||route==='manual'||route==='template-gallery'||route==='opportunity'){
   if(readOnly)return <Empty text="Your workspace access is read-only."/>
-  return <QuoteComposer key={workspace.id+route} initialLead={route.startsWith('new-')?route.slice(4):undefined} seed={route==='new'?seed:undefined} onSeedUsed={()=>setSeed({text:'',files:[]})} entry={route==='manual'?'edit':route==='template-gallery'?'template':route==='opportunity'?'opportunity':'assistant'}/>
+  return <QuoteComposer key={workspace.id+route} initialLead={route.startsWith('new-')?route.slice(4):undefined} entry={route==='manual'?'edit':route==='template-gallery'?'template':route==='opportunity'?'opportunity':'assistant'}/>
  }
  if(route==='templates')return <TemplateDesigner/>
  if(route==='price-books')return <PriceBooks/>
@@ -71,7 +76,7 @@ export function Quotations({route='',openLead}:{route?:string;openLead:(id:strin
    const v=current(q),d=v.draft
    return (visible==='Archived'?!!q.archivedAt:!q.archivedAt&&(visible==='Recent'||visible==='Reports'||visible==='Version history'||matches(q,visible)))&&(!creator||q.actor===creator)&&(!delivery||(delivery==='Delivered')===!!q.deliveredVersion)&&[q.number,d.title,d.customer,q.industry].join(' ').toLowerCase().includes(search.trim().toLowerCase())
  })
- const rows=visible==='Recent'?[...visibleRows].sort((a,b)=>current(b).created.localeCompare(current(a).created)).slice(0,8):visibleRows
+ const rows=[...visibleRows].sort((a,b)=>current(b).created.localeCompare(current(a).created))
  const manage=(quote:Quote,action:'archive'|'restore'|'delete'|'duplicate')=>feedback.run(async()=>{
   const changed=manageQuotation(scope,quote.id,current(quote).number,action)
   notify(action==='duplicate'?'Quotation duplicated':action==='archive'?'Quotation archived':action==='restore'?'Quotation restored':'Draft deleted')
@@ -85,31 +90,36 @@ export function Quotations({route='',openLead}:{route?:string;openLead:(id:strin
   else if(name==='Reports'||name==='Archived')navigate('quotes',name.toLowerCase())
   else {setTab(name);if(route)navigate('quotes',Object.keys(linkedTab).find(key=>linkedTab[key]===name)??'')}
  }
- return <div className="business-page">
-  <Heading title="Quotations" description={`${workspace.name} · Draft, review and deliver customer proposals`} actions={<><button className="button" onClick={exportRows}><Download size={15}/> Export {selected.length?'selected':''}</button><button className="button primary" disabled={readOnly} onClick={()=>{setSeed({text:'',files:[]});navigate('quotes','new')}}><Plus size={17}/> Create quotation</button></>}/>
+ return <div className="business-page quotation-register">
+  <Heading title="Quotations" description="" actions={<Button leadingIcon={RiFileAddLine} disabled={readOnly} onClick={()=>navigate('quotes','new')}>Create quotation</Button>}/>
   <Feedback {...feedback}/>
-  {visible==='Recent'&&!readOnly&&<section className="quote-home-capture flex flex-col gap-4 rounded-3xl bg-background-secondary-default p-5" aria-labelledby="quote-home-create">
-   <h2 className="text-title-2-medium text-text-primary" id="quote-home-create">What are we quoting today?</h2>
-   <QuoteCapture value={prompt} onChange={setPrompt} onSubmit={files=>{setSeed({text:prompt,files});setPrompt('');navigate('quotes','new')}}/>
-   <div className="flex flex-wrap gap-2">
-    <Button variant="secondary" onClick={()=>navigate('quotes','manual')}>Start from scratch</Button>
-    <Button variant="secondary" onClick={()=>navigate('quotes','template-gallery')}>Use a template</Button>
-    <Button variant="secondary" onClick={()=>navigate('quotes','opportunity')}>Create from a CRM opportunity</Button>
+  <div className="quotation-register-controls">
+   <div className="quotation-quiet flex min-w-0 flex-wrap items-center gap-1" role="group" aria-label="Quotation status filters">
+    {mainViews.map(name=><Button key={name} size="small" variant={visible===name?'secondary':'ghost'} aria-pressed={visible===name} onClick={()=>select(name)}>{name}<span className="ms-2 text-caption-1-semibold text-text-secondary">{b.quotes.filter(q=>!q.archivedAt&&matches(q,name)).length}</span></Button>)}
+    <Dropdown><DropdownTrigger className="button" aria-label="More quotation views">{mainViews.includes(visible)?'More views':visible}</DropdownTrigger><DropdownPopover aria-label="More quotation views" variant="compact">
+     {states.filter(state=>!mainViews.includes(state)).concat('Viewed','Reports','Archived','Version history','Templates','Price books').map(view=><DropdownItem key={view} selected={visible===view} onSelect={()=>select(view)}>{view}</DropdownItem>)}
+     {canApprove(role)&&<DropdownItem onSelect={()=>setRulesOpen(true)}>Approval rules</DropdownItem>}
+    </DropdownPopover></Dropdown>
    </div>
-  </section>}
-  {visible==='Recent'&&<div className="flex flex-wrap gap-3">{['Draft','Pending approval','Sent','Accepted'].map(status=><div className="rounded-xl border border-border-button-default px-4 py-2" key={status}><span className="text-body-2-regular text-text-secondary">{status} </span><strong className="text-body-medium">{b.quotes.filter(q=>!q.archivedAt&&statusOf(q)===status).length}</strong></div>)}</div>}
-  <div className="quote-view-bar"><Tabs items={mainViews} active={visible} onSelect={select}/>
-   <Dropdown><DropdownTrigger className="button" aria-label="More quotation views">{mainViews.includes(visible)?'More views':visible}</DropdownTrigger><DropdownPopover aria-label="More quotation views" variant="compact">
-    {states.filter(state=>!mainViews.includes(state)).concat('Reports','Archived','Version history','Templates','Price books').map(view=><DropdownItem key={view} selected={visible===view} onSelect={()=>select(view)}>{view}</DropdownItem>)}
-    {canApprove(role)&&<DropdownItem onSelect={()=>setRulesOpen(true)}>Approval rules</DropdownItem>}
-   </DropdownPopover></Dropdown>
+   {!readOnly&&<Button className="quotation-quiet" size="small" variant="ghost" leadingIcon={RiSparkling2Line} onClick={()=>navigate('quotes','new')}>Draft with assistant</Button>}
   </div>
   {visible==='Reports'&&<QuoteInsights quotes={b.quotes.filter(q=>!q.archivedAt)}/>}
   {visible==='Version history'?<Section title="Version history"><ul className="business-timeline">{b.quotes.flatMap(q=>q.versions.map(v=>({q,v}))).sort((a,b)=>b.v.created.localeCompare(a.v.created)).map(({q,v})=><li key={q.id+v.number}><button className="text-link" onClick={()=>navigate('quotes',q.id)}>{q.number} · v{v.number}</button><span>{v.reason}</span><small>{v.actor} · {formatDate(v.created)}</small></li>)}</ul>{!b.quotes.length&&<Empty text="No recorded versions yet."/>}</Section>:<section className="panel business-table-panel">
-   <div className="business-toolbar"><label className="inline-search"><input aria-label="Search quotations" placeholder="Search quotations…" value={search} onChange={e=>{setSearch(e.target.value);setSelected([])}}/></label><select aria-label="Filter quotation creator" value={creator} onChange={e=>{setCreator(e.target.value);setSelected([])}}><option value="">All creators</option>{[...new Set(b.quotes.map(q=>q.actor))].map(a=><option key={a}>{a}</option>)}</select><select aria-label="Filter quotation delivery" value={delivery} onChange={e=>{setDelivery(e.target.value);setSelected([])}}><option value="">All delivery states</option><option>Delivered</option><option>Undelivered</option></select><button className="button" onClick={()=>{localStorage.setItem('quote-view:'+workspace.id,JSON.stringify({search,creator,delivery}));setSaved(true)}}>{saved?'View saved':'Save view'}</button><button className="button" onClick={()=>{const values=JSON.parse(localStorage.getItem('quote-view:'+workspace.id)||'null') as {search:string;creator:string;delivery:string}|null;if(values){setSearch(values.search);setCreator(values.creator);setDelivery(values.delivery);setSelected([])}}}>Load saved view</button><span className="muted">{selected.length?selected.length+' selected':visibleRows.length+' quotations'}</span></div>
-   {rows.length?<div className="table-wrap"><table><thead><tr><th><input aria-label="Select all quotations" type="checkbox" checked={rows.every(q=>selected.includes(q.id))} onChange={e=>setSelected(e.target.checked?rows.map(q=>q.id):[])}/></th><th>Quotation</th><th>Customer</th><th>Amount</th><th>Status</th><th>Next step</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{rows.map(q=>{
+   <div className="quotation-register-search">
+    <Input aria-label="Search quotations" placeholder="Search customer, title or number" size="small" fieldClassName="bg-background-primary-default ring-1 ring-border-button-default" value={search} onChange={value=>{setSearch(value);setSelected([])}}/>
+    <Dropdown><DropdownTrigger className="button">Filters and saved views</DropdownTrigger><DropdownPopover aria-label="Quotation filters" className="w-64">
+     <div className="flex flex-col gap-3 p-3">
+      <Select label="Created by" value={creator||'all'} onChange={key=>{setCreator(key==='all'?'':String(key));setSelected([])}}><SelectItem id="all">All creators</SelectItem>{[...new Set(b.quotes.map(q=>q.actor))].map(actor=><SelectItem key={actor} id={actor}>{actor}</SelectItem>)}</Select>
+      <Select label="Delivery" value={delivery||'all'} onChange={key=>{setDelivery(key==='all'?'':String(key));setSelected([])}}><SelectItem id="all">All delivery states</SelectItem><SelectItem id="Delivered">Delivered</SelectItem><SelectItem id="Undelivered">Undelivered</SelectItem></Select>
+     </div>
+     <DropdownItem onSelect={()=>{localStorage.setItem('quote-view:'+workspace.id,JSON.stringify({search,creator,delivery}));setSaved(true)}}>{saved?'Update saved view':'Save view'}</DropdownItem>
+     <DropdownItem onSelect={()=>{const values=JSON.parse(localStorage.getItem('quote-view:'+workspace.id)||'null') as {search:string;creator:string;delivery:string}|null;if(values){setSearch(values.search);setCreator(values.creator);setDelivery(values.delivery);setSelected([])}}}>Load saved view</DropdownItem>
+     <DropdownItem onSelect={exportRows}>Export {selected.length?'selected':'CSV'}</DropdownItem>
+    </DropdownPopover></Dropdown>
+   </div>
+   {rows.length?<div className="table-wrap"><table className="quotation-records" aria-label="Quotation records" role="table"><thead role="rowgroup"><tr role="row"><th><input aria-label="Select all quotations" type="checkbox" checked={rows.every(q=>selected.includes(q.id))} onChange={e=>setSelected(e.target.checked?rows.map(q=>q.id):[])}/></th><th>Quotation</th><th>Customer</th><th>Amount</th><th>Status</th><th>Updated</th><th>Next step</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody role="rowgroup">{rows.map(q=>{
     const v=current(q),d=v.draft
-    return <tr key={q.id}><td><input type="checkbox" aria-label={'Select '+q.number} checked={selected.includes(q.id)} onChange={e=>setSelected(prev=>e.target.checked?[...prev,q.id]:prev.filter(id=>id!==q.id))}/></td><td><button className="business-record" onClick={()=>navigate('quotes',q.id)}><strong>{d.title}</strong><small>{q.number}</small></button></td><td>{d.customer||'—'}</td><td>{inr(calculate(d,d.packages[0]).total)}</td><td><Chip color={q.archivedAt?'neutral':stateColors[statusOf(q)]??'neutral'}>{q.archivedAt?'Archived':statusOf(q)==='Sent'?'Sent (simulation)':statusOf(q)}</Chip></td><td><button className="text-link" aria-label={quoteNextStep(q,role)+' '+q.number} onClick={()=>navigate('quotes',q.id)}>{quoteNextStep(q,role)}</button>{q.state==='Sent'&&d.followUp&&<div className="muted">{formatDate(d.followUp)}</div>}</td><td><Dropdown><DropdownTrigger aria-label={'Actions for '+q.number} className="button">Actions</DropdownTrigger><DropdownPopover aria-label={'Actions for '+q.number}>
+    return <tr key={q.id} role="row"><td role="cell"><input type="checkbox" aria-label={'Select '+q.number} checked={selected.includes(q.id)} onChange={e=>setSelected(prev=>e.target.checked?[...prev,q.id]:prev.filter(id=>id!==q.id))}/></td><td role="cell"><button className="business-record" onClick={()=>navigate('quotes',q.id)}><strong>{d.title}</strong><small>{q.number}</small></button><small className="quotation-mobile-customer">{d.customer||'—'} · {formatDate(v.created)}</small></td><td role="cell">{d.customer||'—'}</td><td role="cell">{inr(calculate(d,d.packages[0]).total)}</td><td role="cell"><Chip color={q.archivedAt?'neutral':stateColors[statusOf(q)]??'neutral'}>{q.archivedAt?'Archived':statusOf(q)==='Sent'?'Sent (simulation)':statusOf(q)}</Chip></td><td role="cell" className="whitespace-nowrap">{formatDate(v.created)}</td><td role="cell"><button className="text-link" aria-label={quoteNextStep(q,role)+' '+q.number} onClick={()=>navigate('quotes',q.id)}>{quoteNextStep(q,role)}</button>{q.state==='Sent'&&d.followUp&&<div className="muted">{formatDate(d.followUp)}</div>}</td><td role="cell"><Dropdown><DropdownTrigger aria-label={'Actions for '+q.number} className="button"><RiMoreLine size={17} aria-hidden/></DropdownTrigger><DropdownPopover aria-label={'Actions for '+q.number}>
      <DropdownItem onSelect={()=>navigate('quotes',q.id)}>Preview</DropdownItem>
      {!readOnly&&!q.archivedAt&&isEditableQuotation(q)&&<DropdownItem onSelect={()=>navigate('quotes','edit-'+q.id)}>Edit draft</DropdownItem>}
      {!readOnly&&<DropdownItem onSelect={()=>void manage(q,'duplicate')}>Duplicate</DropdownItem>}
@@ -146,40 +156,73 @@ function quoteNextStep(quote:Quote,role:string){
  }
 }
 
-function QuoteComposer({initialLead,initialDraft,quote,close,seed,entry,onSeedUsed}:{initialLead?:string;initialDraft?:QuoteDraft;quote?:Quote;close?:()=>void;seed?:{text:string;files:File[]};onSeedUsed?:()=>void;entry?:'assistant'|'edit'|'template'|'opportunity'}){
+function quoteExamples(industry:string){
+ const examples:Record<string,string[]>={real:['Quote for a 2 BHK apartment','Include parking charges'],interiors:['Quote for modular kitchen installation','Add two site visits'],education:['Quote for an enrolment package'],events:['Quote for a 100-guest event']}
+ return examples[industry]??['Quote for a site visit and installation','2 hours of support at INR 2500 each']
+}
+
+function QuoteComposer({initialLead,initialDraft,quote,close,entry}:{initialLead?:string;initialDraft?:QuoteDraft;quote?:Quote;close?:()=>void;entry?:'assistant'|'edit'|'template'|'opportunity'}){
  const ctx=useBusiness(),{data,b,scope,workspace,notify,role}=ctx, feedback=useFeedback()
  const previous=quote?current(quote):undefined
  const original=data.leads.find(l=>l.id===initialLead)
  const qualification=b.qualifications.find(q=>q.leadId===initialLead)
  const defaults=b.quoteDefaults
- const [templateId,setTemplateId]=useState(()=>defaults?.templateId??'starter-professional')
- const [brand,setBrand]=useState<Brand>(()=>defaults?.brand??{name:workspace.org})
+ const templateId=defaults?.templateId??'starter-professional'
+ const defaultBrand=defaults?.brand??{name:workspace.org}
  const templateFor=(id:string,branding:Brand):QuoteTemplate=>{
   const existing=b.templates.find(t=>t.id===id&&t.status==='Active')
   return existing?{...existing,businessName:branding.name,businessContact:branding.contact??existing.businessContact,logoData:branding.logoData??existing.logoData,logoName:branding.logoName??existing.logoName}:brandedTemplate(id.replace(/^starter-/,''),branding)
  }
  const readOnly=role==='Viewer'
- const session=useQuoteDraft('quotation-recovery:'+JSON.stringify([scope.workspaceId,quote?.id,previous?.number,initialLead,initialDraft?.property?.unitId]),()=>previous?structuredClone(previous.draft):initialDraft??{...createDraft(original,templateFor(templateId,brand)),title:original?'Quotation for '+original.name:'Quotation',requirements:qualification?Object.values(qualification.answers).filter(Boolean).join(' · '):''},readOnly)
+ const session=useQuoteDraft('quotation-recovery:'+JSON.stringify([scope.workspaceId,quote?.id,previous?.number,initialLead,initialDraft?.property?.unitId]),()=>previous?structuredClone(previous.draft):initialDraft??{...createDraft(original,templateFor(templateId,defaultBrand)),title:original?'Quotation for '+original.name:'Quotation',requirements:qualification?Object.values(qualification.answers).filter(Boolean).join(' · '):''},readOnly)
  const {draft,update:setDraft}=session
  const isNew=!previous&&!initialDraft
- const applyTemplate=(id:string,branding:Brand,replaceTerms:boolean)=>{
-  const template=templateFor(id,branding)
-  setDraft(d=>({...d,template,terms:replaceTerms?template.terms:d.terms}))
+ const [previewId,setPreviewId]=useState('')
+ const [showAllTemplates,setShowAllTemplates]=useState(false)
+ const brand:Brand={
+  name:draft.template.businessName??workspace.org,contact:draft.template.businessContact,
+  logoData:draft.template.logoData,logoName:draft.template.logoName
+ }
+ const previewTemplate=previewId&&previewId!==draft.template.id?templateFor(previewId,brand):draft.template
+ const previewTerms=draft.terms===draft.template.terms?previewTemplate.terms:draft.terms
+ const recommendation=defaults?.templateId??({
+  real:'starter-real-estate',interiors:'starter-interiors',health:'starter-healthcare',
+  education:'starter-education',events:'starter-events',creative:'starter-agency',
+  security:'starter-construction',services:'starter-professional'
+ } as Record<string,string>)[workspace.industry]??'starter-quick'
+ const choices=[
+  ...templateChoices.map(item=>({id:'starter-'+item.id,description:item.fit})),
+  ...b.templates.filter(item=>item.status==='Active').map(item=>({id:item.id,description:'Workspace template'}))
+ ]
+ const firstChoices=[recommendation,draft.template.id,'starter-quick']
+ const templateRank=(id:string)=>firstChoices.includes(id)?firstChoices.indexOf(id):firstChoices.length
+ choices.sort((a,b)=>templateRank(a.id)-templateRank(b.id))
+ const updateBrand=(next:Brand)=>{
+  setDraft(current=>({...current,template:{
+   ...current.template,businessName:next.name,businessContact:next.contact,logoData:next.logoData,logoName:next.logoName??next.name
+  }}))
  }
  const saveDefaults=()=>feedback.run(async()=>{
-  saveQuoteDefaults(scope,{templateId,brand:{...brand,name:brand.name.trim()}})
+  saveQuoteDefaults(scope,{templateId:draft.template.id,brand:{...brand,name:brand.name.trim()}})
   notify('Quotation defaults saved for this workspace')
  })
  const [active,setActive]=useState(0),[reason,setReason]=useState('')
- const [panel,setPanel]=useState<'edit'|'template'|'review'|null>(()=>entry==='template'?'template':entry==='edit'||!!initialDraft||!!previous?'edit':null)
- const [mobile,setMobile]=useState('Assistant')
+ const [workspaceOpen,setWorkspaceOpen]=useState(!!initialDraft||!!previous||entry==='edit'||entry==='template')
+ useEffect(()=>{
+  if(session.status==='Recovered from this browser')setWorkspaceOpen(true)
+ },[session.status])
+ const [panel,setPanel]=useState<'customer'|'title'|'validity'|'lines'|'line'|'terms'|'payment'|'options'|'template'|'branding'|'review'|null>(()=>entry==='template'?'template':null)
+ const [lineId,setLineId]=useState('')
+ const [fromQuote,setFromQuote]=useState(false)
+ const conversationFade=useScrollFade()
+ const conversationEnd=useRef<HTMLDivElement>(null)
+ const [mobile,setMobile]=useState(entry==='edit'||entry==='template'||initialDraft||previous?'Preview':'Assistant')
  const [picker,setPicker]=useState<'customer'|'price'|null>(entry==='opportunity'?'customer':null)
- const [input,setInput]=useState(seed?.text??'')
- const [files,setFiles]=useState<File[]>(seed?.files??[])
+ const [input,setInput]=useState('')
+ const [files,setFiles]=useState<File[]>([])
  const [proposal,setProposal]=useState<QuoteProposal|null>(null)
  const [conversation,setConversation]=useState<{request:string;changes:string[]}[]>([])
  const [savedQuote,setSavedQuote]=useState<{id:string;version:number}>()
- const submittedSeed=useRef(false)
  const activePackage=Math.min(active,draft.packages.length-1)
  const pkg=draft.packages[activePackage]
  const issues=draftIssues(draft)
@@ -207,18 +250,15 @@ function QuoteComposer({initialLead,initialDraft,quote,close,seed,entry,onSeedUs
  const propose=(attachments:File[],instructions=input)=>feedback.run(async()=>{
   const result=await simulatedQuoteAssistant.propose({instructions,attachments,draft,packageIndex:activePackage,prices:b.prices,templates:availableTemplates})
   setProposal(result)
+  setWorkspaceOpen(true)
  })
  useEffect(()=>{
-  if(session.ready&&seed?.text&&!submittedSeed.current){
-   submittedSeed.current=true
-   void propose(seed.files,seed.text)
-   onSeedUsed?.()
-  }
- })
+  const scroll=conversationEnd.current?.parentElement
+  if(scroll&&(proposal||conversation.length))scroll.scrollTop=scroll.scrollHeight
+ },[proposal,conversation.length])
  function applyProposal(){
   if(!proposal)return
   setDraft(proposal.draft)
-  setTemplateId(proposal.draft.template.id)
   setConversation([...conversation,{request:input,changes:proposal.changes}])
   setProposal(null)
   setInput('')
@@ -227,98 +267,177 @@ function QuoteComposer({initialLead,initialDraft,quote,close,seed,entry,onSeedUs
   const price=b.prices.find(item=>item.id===id&&isUsablePrice(item))
   if(price)setPackage({lines:[...pkg.lines.filter(item=>item.description.trim()||item.rate!==null),{...blankLine(),description:price.name,unit:price.unit,rate:price.rate,tax:price.tax,priceSource:price.source+' · v'+price.version,cost:price.cost}]})
  }
- const assistant=<section aria-labelledby="quote-assistant-heading" className="flex min-w-0 flex-col gap-4">
-   <h2 id="quote-assistant-heading" className="text-title-3-semibold text-text-primary">Quotation assistant</h2>
-   {draft.customer?<p className="text-body-regular text-text-secondary">Prepared for {draft.customer}</p>:<Button variant="secondary" disabled={readOnly||!!proposal} onClick={()=>setPicker('customer')}>Choose a CRM customer</Button>}
-   <div aria-live="polite" className="flex flex-col gap-3">{conversation.map((turn,index)=><article key={index} className="rounded-xl bg-background-secondary-default p-3">
-    <p className="whitespace-pre-wrap text-body-medium">{turn.request}</p>
-    <ul className="mt-2 list-disc ps-5 text-body-2-regular text-text-secondary">{turn.changes.map((change,i)=><li key={i}>{change}</li>)}</ul>
-   </article>)}</div>
-   {!readOnly&&<QuoteCapture label="Instructions or customer message" value={input} onChange={setInput} initialAttachments={files} onAttachmentsChange={setFiles} onSubmit={attachments=>void propose(attachments)} busy={feedback.busy||!!proposal}/>}
-   {proposal&&<section className="flex flex-col gap-3 rounded-3xl border border-border-button-default p-4" aria-label="Proposed quotation changes">
-    <h3 className="text-headline-medium">Review proposed changes</h3>
-    <ul className="list-disc ps-5 text-body-regular">{proposal.changes.map((change,index)=><li key={index}>{change}</li>)}</ul>
-    <p className="text-body-medium">Total {inr(calculate(draft,pkg).total)} → {inr(calculate(proposal.draft,proposal.draft.packages[activePackage]).total)}</p>
-    <div className="flex flex-wrap gap-2"><Button onClick={applyProposal}>Apply changes</Button><Button variant="secondary" onClick={()=>setProposal(null)}>Discard proposal</Button></div>
-   </section>}
-   <div className="flex flex-wrap gap-2">{draft.customer&&<Button variant="secondary" disabled={readOnly||!!proposal} onClick={()=>setPicker('customer')}>Change customer</Button>}<Button variant="secondary" disabled={readOnly||!!proposal} onClick={()=>setPanel('edit')}>Edit document</Button><Button variant="secondary" disabled={readOnly||!!proposal} onClick={()=>setPicker('price')}>Add from price book</Button></div>
-   {!!issues.length&&<section className="rounded-xl bg-background-secondary-default p-4">
-    <h3 className="text-headline-medium">What still needs confirmation?</h3>
-    <ul className="mt-2 list-disc ps-5 text-body-2-regular">{issues.map((issue,i)=><li key={i}>{issue}</li>)}</ul>
-   </section>}
-  </section>
- return <div className="business-page quote-editor">
-  <Heading title={previous?'Revise quotation':draft.property?'Property cost sheet editor':'What are we quoting today?'} description={session.status} actions={<>
-   <Button variant="secondary" leadingIcon={RiArrowLeftLine} onClick={()=>close?close():draft.property?navigate('estate','match~'+draft.leadId):navigate('quotes')}>Back</Button>
-   <Button variant="secondary" disabled={!session.canUndo||!!proposal} onClick={()=>session.step('undo')}>Undo</Button>
-   <Button variant="secondary" disabled={!session.canRedo||!!proposal} onClick={()=>session.step('redo')}>Redo</Button>
-   <Button variant="secondary" disabled={readOnly||!!proposal} onClick={()=>setPanel('template')}>Templates</Button>
-   <Button variant="secondary" disabled={feedback.busy||readOnly||!!proposal} onClick={()=>void save(false)}>Save draft</Button>
-   <Button disabled={readOnly||!!proposal} onClick={()=>setPanel('review')}>Review quotation</Button>
-  </>}/>
-  <Feedback {...feedback}/>
-  <div className="quote-mobile-tabs"><Tabs items={readOnly?['Assistant','Preview']:['Assistant','Edit','Preview']} active={panel==='edit'?'Edit':mobile} onSelect={value=>{if(value==='Edit'){if(!proposal)setPanel('edit')}else setMobile(value)}}/></div>
-  <div className="quote-studio" data-mobile-panel={mobile}>
-   <div className="quote-assistant-panel">{assistant}</div>
-   <aside className="quote-document-panel" aria-label="Quotation preview"><DocumentPreview brand={workspace.org} number={quote?.number??'Draft'} draft={draft} pkg={pkg}/></aside>
+ const editLabels={customer:'Customer details',title:'Quotation title',validity:'Quotation validity',lines:'Line items',line:'Item details',terms:'Terms and conditions',payment:'Payment schedule',options:'Quotation settings'}
+ const editPanel=panel&&panel in editLabels?panel as keyof typeof editLabels:null
+ const editingLine=pkg.lines.find(line=>line.id===lineId)
+ const openEditor=(section:keyof typeof editLabels)=>{if(!proposal&&!readOnly)setPanel(section)}
+ const exit=()=>close?close():draft.property?navigate('estate','match~'+draft.leadId):navigate('quotes')
+ const customerPicker=picker==='customer'&&<CommandPalette isOpen onOpenChange={open=>{if(!open)setPicker(null)}} shortcut={false} aria-label="Choose customer" onAction={key=>{chooseLead(String(key));setPicker(null)}}>
+  <CommandPaletteSection title="CRM customers">{data.leads.map(lead=><CommandPaletteItem key={lead.id} id={lead.id} description={lead.company}>{lead.name}</CommandPaletteItem>)}</CommandPaletteSection>
+ </CommandPalette>
+ if(!workspaceOpen&&session.status!=='Recovered from this browser')return <div className="quotation-entry quotation-quiet">
+  <Button variant="ghost" size="small" leadingIcon={RiArrowLeftLine} onClick={exit}>Quotations</Button>
+  <div className="quotation-entry-content">
+   <div className="flex flex-col gap-2"><h1 className="text-title-1-medium text-text-primary">Let’s create your quotation.</h1><p className="text-body-regular text-text-secondary">Describe the job or paste a customer request to start a draft.</p></div>
+   <Feedback {...feedback}/>
+   <QuoteCapture label="Quote instructions" submitLabel="Generate quotation" value={input} onChange={setInput} initialAttachments={files} onAttachmentsChange={setFiles} onSubmit={attachments=>void propose(attachments)} busy={feedback.busy}/>
+   <div className="flex flex-wrap items-center gap-2">
+    <Button size="small" variant="secondary" onClick={()=>setPicker('customer')}>{draft.customer||'Link customer or deal'}</Button>
+    <span className="ms-auto text-caption-1-semibold text-text-secondary">Demo mode · image and speech extraction unavailable</span>
+   </div>
+   <div className="flex flex-wrap gap-2" aria-label="Example prompts">{quoteExamples(workspace.industry).map(example=><Button size="small" variant="secondary" key={example} onClick={()=>setInput(example)}>{example}</Button>)}</div>
+   <div className="flex flex-wrap gap-2 border-t border-separator-border pt-4">
+    <Button variant="ghost" leadingIcon={RiFileAddLine} onClick={()=>{setWorkspaceOpen(true);setMobile('Preview')}}>Blank document</Button>
+    <Button variant="ghost" leadingIcon={RiLayoutGridLine} onClick={()=>{setWorkspaceOpen(true);setMobile('Preview');setPanel('template')}}>Use a template</Button>
+    <Button variant="ghost" leadingIcon={RiFileCopyLine} onClick={()=>setFromQuote(true)}>Existing quotation</Button>
+   </div>
   </div>
-  {panel==='edit'&&<Drawer isOpen size="lg" onOpenChange={open=>{if(!open)setPanel(null)}} aria-label="Edit quotation">
-   <DrawerHeader title="Edit quotation"/>
-   <DrawerBody><div className="business-form">
-     <Select label="Related lead" value={draft.leadId||'manual'} onChange={key=>{if(key!=null)chooseLead(key==='manual'?'':String(key))}}>
-      <SelectItem id="manual">Enter customer manually</SelectItem>
-      {data.leads.map(lead=><SelectItem key={lead.id} id={lead.id}>{lead.name}</SelectItem>)}
-     </Select>
+  {customerPicker}
+  {fromQuote&&<CommandPalette isOpen shortcut={false} aria-label="Choose an existing quotation" onOpenChange={setFromQuote} onAction={key=>{
+   const source=b.quotes.find(item=>item.id===key)
+   if(source){
+    const copy=structuredClone(current(source).draft)
+    setDraft({...copy,validUntil:day(30),followUp:day(3)})
+    setWorkspaceOpen(true)
+    setMobile('Preview')
+   }
+   setFromQuote(false)
+  }}><CommandPaletteSection title="Existing quotations">{b.quotes.filter(item=>!item.archivedAt).map(item=><CommandPaletteItem key={item.id} id={item.id} description={item.number}>{current(item).draft.title}</CommandPaletteItem>)}</CommandPaletteSection></CommandPalette>}
+ </div>
+ return <div className="quote-editor quotation-workspace">
+  <header className="quotation-workspace-header quotation-quiet">
+   <div className="flex min-w-0 items-center gap-2">
+    <Button variant="ghost" size="small" iconOnly leadingIcon={RiArrowLeftLine} aria-label="Back" onClick={exit}/>
+    <div className="min-w-0"><h1 className="truncate text-headline-medium text-text-primary">{draft.property?'Property cost sheet editor':draft.title||'Untitled quotation'}</h1><span className="text-caption-1-medium text-text-secondary" role="status">{session.status}</span></div>
+   </div>
+   <div className="flex flex-wrap items-center gap-1">
+    <Button size="small" variant="ghost" disabled={!session.canUndo||!!proposal} onClick={()=>session.step('undo')}>Undo</Button>
+    <Button size="small" variant="ghost" disabled={!session.canRedo||!!proposal} onClick={()=>session.step('redo')}>Redo</Button>
+    <Button size="small" variant="ghost" disabled={readOnly||!!proposal} onClick={()=>{setPreviewId('');setShowAllTemplates(false);setPanel('template')}}>Templates</Button>
+    <Button size="small" variant="secondary" disabled={feedback.busy||readOnly||!!proposal} onClick={()=>void save(false)}>Save draft</Button>
+    <Button size="small" disabled={readOnly||!!proposal} onClick={()=>setPanel('review')}>Review quotation</Button>
+   </div>
+  </header>
+  <Feedback {...feedback}/>
+  <div className="quote-mobile-tabs"><Tabs items={['Assistant','Preview']} active={mobile} onSelect={setMobile}/></div>
+  <div className="quote-studio quotation-editor-grid" data-mobile-panel={mobile}>
+   <section className="quote-assistant-panel quotation-conversation" aria-label="Quotation assistant">
+    <div className="flex items-center justify-between border-b border-separator-border px-4 py-3"><h2 className="text-headline-medium">Assistant</h2><Chip variant="caption" color="soft">Demo mode</Chip></div>
+    <div className="relative min-h-0 flex-1">
+     <div className="quotation-conversation-scroll" onScroll={conversationFade.onScroll} tabIndex={0} aria-label="Conversation history">
+      {conversation.length===0&&!proposal&&<p className="text-body-regular text-text-secondary">Ask to add an item, change a quantity, or update payment terms.</p>}
+      {conversation.map((turn,index)=><div key={index} className="flex flex-col gap-3"><p className="ms-4 self-end whitespace-pre-wrap rounded-xl bg-background-secondary-default px-3 py-2 text-body-regular">{turn.request}</p><div className="text-body-2-regular"><strong className="text-body-2-medium">Applied to the draft</strong><ul className="list-disc ps-4">{turn.changes.map((change,i)=><li key={i}>{change}</li>)}</ul></div></div>)}
+      {proposal&&<section className="flex flex-col gap-2 rounded-xl border border-border-button-default p-3" aria-label="Proposed quotation changes">
+       <p className="whitespace-pre-wrap text-body-regular">{input}</p>
+       <h3 className="text-body-medium">Proposed changes</h3>
+       <ul className="list-disc ps-4 text-body-2-regular">{proposal.changes.map((change,index)=><li key={index}>{change}</li>)}</ul>
+       <p className="text-body-2-medium">Total {inr(calculate(draft,pkg).total)} → {inr(calculate(proposal.draft,proposal.draft.packages[activePackage]).total)}</p>
+       <div className="flex flex-wrap gap-2"><Button size="small" onClick={applyProposal}>Apply changes</Button><Button size="small" variant="ghost" onClick={()=>setProposal(null)}>Discard proposal</Button></div>
+      </section>}
+      {!proposal&&issues.length>0&&<details className="text-body-2-regular text-text-secondary"><summary className="cursor-pointer text-body-2-medium">What still needs confirmation?</summary><ul className="mt-2 list-disc ps-4">{issues.map((issue,i)=><li key={i}>{issue}</li>)}</ul></details>}
+      <div ref={conversationEnd}/>
+     </div>
+     <ScrollFade progress={conversationFade.progress}/>
+    </div>
+    {!readOnly&&<div className="p-3"><QuoteCapture compact label="Instructions or customer message" value={input} onChange={setInput} initialAttachments={files} onAttachmentsChange={setFiles} onSubmit={attachments=>void propose(attachments)} busy={feedback.busy||!!proposal}/></div>}
+   </section>
+   <div className="quote-document-panel">
+    <QuoteCanvas><DocumentPreview brand={workspace.org} number={quote?.number??'Draft'} draft={draft} pkg={pkg} onEdit={readOnly||proposal?undefined:openEditor}/></QuoteCanvas>
+   </div>
+  </div>
+  {editPanel&&<Modal isOpen size={editPanel==='lines'?'xl':'md'} onOpenChange={open=>{if(!open)setPanel(null)}} aria-label={editLabels[editPanel]}>
+   <ModalHeader title={editLabels[editPanel]}/>
+   <ModalBody><div className="business-form">
+    {editPanel==='customer'&&<>
+     <Select label="Related lead" value={draft.leadId||'manual'} onChange={key=>{if(key!=null)chooseLead(key==='manual'?'':String(key))}}><SelectItem id="manual">Enter customer manually</SelectItem>{data.leads.map(lead=><SelectItem key={lead.id} id={lead.id}>{lead.name}</SelectItem>)}</Select>
      <Input label="Customer name" value={draft.customer} onChange={value=>set('customer',value)}/>
-     {draft.property&&<div className="business-warning"><strong>{draft.property.projectName} · {draft.property.unitName}</strong><p>{draft.property.area} {draft.property.measure} · Review price and applicable taxes before approval. The advance is the booking amount.</p></div>}
-     {draft.packages.length>1&&<div className="page-actions" aria-label="Packages">{draft.packages.map((p,i)=><Button key={p.id} variant="secondary" aria-pressed={active===i} onClick={()=>setActive(i)}>{p.name||'Unnamed package'}</Button>)}</div>}
-     <Button variant="secondary" onClick={()=>{setPanel(null);setPicker('price')}}>Add approved price item</Button>
-     {pkg.lines.map((line,i)=><fieldset className="quote-line" key={line.id}><legend>Item {i+1}</legend><div className="quote-line-head"><Input label="Description" value={line.description} onChange={value=>setLine(line.id,{description:value})}/><Button iconOnly variant="ghost" leadingIcon={RiDeleteBinLine} aria-label={`Remove item ${i+1}`} disabled={pkg.lines.length===1} onClick={()=>setPackage({lines:pkg.lines.filter(l=>l.id!==line.id)})}/></div><div className="quote-line-grid">
-      <label>Quantity<input aria-label={`Item ${i+1} quantity`} type="number" min="0.01" step="any" value={line.quantity} onChange={e=>setLine(line.id,{quantity:Number(e.target.value)})}/></label><label>Rate (INR)<input aria-label={`Item ${i+1} rate`} type="number" min="0" step="0.01" value={line.rate??''} onChange={e=>setLine(line.id,{rate:numberOrNull(e.target.value),priceSource:'Manual entry'})}/></label><label>Tax %<input aria-label={`Item ${i+1} tax`} type="number" min="0" max="100" step="0.01" value={line.tax??''} onChange={e=>setLine(line.id,{tax:numberOrNull(e.target.value),priceSource:'Manual entry'})}/></label>
-     </div><details><summary>Item options</summary><div className="business-form mt-2"><label>Unit<input aria-label={`Item ${i+1} unit`} value={line.unit} onChange={e=>setLine(line.id,{unit:e.target.value})}/></label><label>Discount %<input aria-label={`Item ${i+1} discount`} type="number" min="0" max="100" step="0.01" value={line.discount} onChange={e=>setLine(line.id,{discount:Number(e.target.value)})}/></label><label>Material or labour specification<input value={line.specification} onChange={e=>setLine(line.id,{specification:e.target.value})}/></label><label><input type="checkbox" checked={line.optional} onChange={e=>setLine(line.id,{optional:e.target.checked})}/> Optional item</label><small className="muted">{line.priceSource}{line.cost!==undefined&&line.rate!==null&&line.rate<line.cost?' · Below cost':''}</small></div></details></fieldset>)}
-     {draft.property&&<label>Add property charge<select value="" onChange={e=>{if(e.target.value)setPackage({lines:[...pkg.lines,{...blankLine(),description:e.target.value}]})}}><option value="">Select charge category</option>{['Parking charges','Amenities charges','Floor-rise charges','Maintenance charges','Other charges'].map(s=><option key={s}>{s}</option>)}</select></label>}
-     <Button variant="secondary" leadingIcon={RiAddLine} onClick={()=>setPackage({lines:[...pkg.lines,blankLine()]})}>Add item</Button>
-     <details className="rounded-xl border border-border-button-default p-4"><summary className="cursor-pointer text-body-medium">More options</summary><div className="business-form mt-4">
-     <Input label="Quotation title" value={draft.title} onChange={value=>set('title',value)}/>
+    </>}
+    {editPanel==='title'&&<Input label="Quotation title" value={draft.title} onChange={value=>set('title',value)}/>}
+    {editPanel==='validity'&&<DatePicker aria-label="Valid through" value={draft.validUntil?parseDate(draft.validUntil):null} onChange={value=>set('validUntil',value?.toString()??'')}/>}
+    {editPanel==='terms'&&<label>Terms and conditions<textarea rows={5} value={draft.terms} onChange={e=>set('terms',e.target.value)}/></label>}
+    {editPanel==='payment'&&<><label>Payment milestones<textarea rows={4} value={draft.milestones} onChange={e=>set('milestones',e.target.value)}/></label><NumberField label="Advance (INR)" minValue={0} value={draft.advance} onChange={value=>set('advance',Number.isFinite(value)?value:0)}/></>}
+    {editPanel==='lines'&&<>
+     {draft.packages.length>1&&<Select label="Package" value={pkg.id} onChange={key=>setActive(Math.max(0,draft.packages.findIndex(p=>p.id===key)))}>{draft.packages.map(p=><SelectItem key={p.id} id={p.id}>{p.name||'Unnamed package'}</SelectItem>)}</Select>}
+     <QuoteLineEditor draft={draft} pkg={pkg} update={setLine} add={()=>setPackage({lines:[...pkg.lines,blankLine()]})} remove={id=>setPackage({lines:pkg.lines.filter(line=>line.id!==id)})} details={id=>{setLineId(id);setPanel('line')}} price={()=>{setPanel(null);setPicker('price')}} charge={description=>setPackage({lines:[...pkg.lines,{...blankLine(),description}]})}/>
+    </>}
+    {editPanel==='line'&&editingLine&&<>
+     <Input label="Material or labour specification" value={editingLine.specification} onChange={specification=>setLine(editingLine.id,{specification})}/>
+     <Switch isSelected={editingLine.optional} onChange={optional=>setLine(editingLine.id,{optional})}>Optional item</Switch>
+     <p className="text-body-2-regular text-text-secondary">{editingLine.priceSource}</p>
+    </>}
+    {editPanel==='options'&&<>
      <label>Customer requirements<textarea rows={3} value={draft.requirements} onChange={e=>set('requirements',e.target.value)}/></label>
-     <div className="form-grid"><label>Valid through<input type="date" value={draft.validUntil} onChange={e=>set('validUntil',e.target.value)}/></label><label>Follow-up date<input type="date" value={draft.followUp} onChange={e=>set('followUp',e.target.value)}/></label><label>Package name<input value={pkg.name} onChange={e=>setPackage({name:e.target.value})}/></label></div>
+     <div className="form-grid"><label>Follow-up date<input type="date" value={draft.followUp} onChange={e=>set('followUp',e.target.value)}/></label><label>Package name<input value={pkg.name} onChange={e=>setPackage({name:e.target.value})}/></label></div>
      <div className="page-actions"><button className="button" disabled={draft.packages.length>=3} onClick={()=>{const name=['Economy','Standard','Premium'].find(x=>!draft.packages.some(p=>p.name===x))??'Alternative';set('packages',[...draft.packages,{...structuredClone(pkg),id:uid(),name}]);setActive(draft.packages.length)}}><Copy size={14}/> Duplicate package</button>{draft.packages.length>1&&<button className="button danger" onClick={()=>{set('packages',draft.packages.filter(p=>p.id!==pkg.id));setActive(0)}}>Remove package</button>}</div>
      {draft.packages.length>1&&<details><summary>Compare packages</summary><PackageComparison draft={draft}/></details>}
 
      <div className="form-grid"><label>Overall discount %<input type="number" min="0" max="100" value={draft.discount} onChange={e=>set('discount',Number(e.target.value))}/></label><label>Advance (INR)<input type="number" min="0" value={draft.advance} onChange={e=>set('advance',Number(e.target.value))}/></label><label><input type="checkbox" checked={draft.taxInclusive} onChange={e=>set('taxInclusive',e.target.checked)}/> Tax-inclusive rates</label><label><input type="checkbox" checked={draft.round} onChange={e=>set('round',e.target.checked)}/> Round to rupee</label></div>
-     <label>Payment milestones<textarea rows={2} value={draft.milestones} onChange={e=>set('milestones',e.target.value)}/></label><label>Warranty<textarea rows={2} value={pkg.warranty} onChange={e=>setPackage({warranty:e.target.value})}/></label><label>Terms and conditions<textarea rows={3} value={draft.terms} onChange={e=>set('terms',e.target.value)}/></label><label>Notes<textarea rows={2} value={draft.notes} onChange={e=>set('notes',e.target.value)}/></label>{previous&&<label>Change summary<input value={reason} onChange={e=>setReason(e.target.value)}/></label>}
-     </div></details>
-     <Button onClick={()=>setPanel(null)}>Done editing</Button>
-    </div></DrawerBody>
-   </Drawer>}
-   {panel==='template'&&<Drawer isOpen size="lg" onOpenChange={open=>{if(!open)setPanel(null)}} aria-label="Quotation templates">
-    <DrawerHeader title="Quotation templates"/>
+
+     <label>Warranty<textarea rows={2} value={pkg.warranty} onChange={e=>setPackage({warranty:e.target.value})}/></label>
+     <label>Notes<textarea rows={2} value={draft.notes} onChange={e=>set('notes',e.target.value)}/></label>
+     {previous&&<Input label="Change summary" value={reason} onChange={setReason}/>}
+    </>}
+    <div><Button onClick={()=>setPanel(editPanel==='line'?'lines':null)}>Done editing</Button></div>
+   </div></ModalBody>
+  </Modal>}
+   {panel==='template'&&<Drawer isOpen size="lg" onOpenChange={open=>{if(!open)setPanel(null)}} aria-label="Choose a quotation template">
+    <DrawerHeader title="Choose a quotation template"/>
     <DrawerBody>
-     <div className="business-form mt-4">
-      <div role="group" aria-label="Document template" className="grid grid-cols-2 gap-2">
-       {[...templateChoices.map(item=>({id:'starter-'+item.id,name:item.label,description:item.fit})),...b.templates.filter(t=>t.status==='Active').map(t=>({id:t.id,name:t.name,description:t.header}))].map(item=><Button key={item.id} className="min-w-0 justify-start" variant={draft.template.id===item.id?'primary':'secondary'} aria-pressed={draft.template.id===item.id} title={item.description} onClick={()=>{
-        setTemplateId(item.id)
-        applyTemplate(item.id,isNew?brand:{name:draft.template.businessName??workspace.org,logoData:draft.template.logoData,logoName:draft.template.logoName},draft.terms===draft.template.terms)
-       }}>{item.name}</Button>)}
-      </div>
+     <p className="mb-4 text-body-regular text-text-secondary">Pick a design to preview it with your quote. Your items and prices stay on the quote.</p>
+     <div className="grid grid-cols-2 gap-3" role="group" aria-label="Template designs">
+      {(showAllTemplates?choices:choices.slice(0,4)).map(({id,description})=>{
+       const template=id===draft.template.id?draft.template:templateFor(id,brand)
+       return <Button key={id} aria-label={template.name} aria-pressed={previewTemplate.id===id} variant="secondary"
+        className="h-auto w-full min-w-0 justify-start rounded-xl px-3 py-3 text-start aria-pressed:ring-2 aria-pressed:ring-border-focus-ring [&>span]:w-full [&>span]:whitespace-normal" onClick={()=>setPreviewId(id)}>
+        <span className="flex w-full flex-col gap-1">
+         <span aria-hidden className="flex min-h-20 flex-col justify-center gap-1 rounded-md border border-separator-border bg-background-secondary-default p-2">
+          <span className="h-1 w-full rounded-full" style={{backgroundColor:template.color}}/>
+          <span className="text-caption-1-semibold text-text-primary">{template.header}</span>
+          <span className="h-1 w-3/4 rounded-full bg-background-tertiary-default"/>
+          <span className="h-1 w-1/2 rounded-full bg-background-tertiary-default"/>
+         </span>
+         <span className="text-body-medium text-text-primary">{template.name}</span>
+         <span className="text-body-2-regular text-text-secondary">{description}</span>
+         {id===draft.template.id&&<span className="text-caption-1-semibold text-text-primary">Current template</span>}
+         {id===recommendation&&id!==draft.template.id&&<span className="text-caption-1-semibold text-text-primary">Recommended for this workspace</span>}
+        </span>
+       </Button>
+      })}
+     </div>
+     {choices.length>4&&<Button variant="ghost" className="mt-2" aria-expanded={showAllTemplates} onClick={()=>setShowAllTemplates(!showAllTemplates)}>{showAllTemplates?'Show fewer templates':'See all '+choices.length+' templates'}</Button>}
+     <details className="mt-4 rounded-xl border border-border-button-default p-3">
+      <summary className="cursor-pointer text-body-medium">Preview {previewTemplate.name}</summary>
+      <DocumentPreview brand={workspace.org} number={quote?.number??'Draft'} draft={{...draft,template:previewTemplate,terms:previewTerms}} pkg={pkg}/>
+     </details>
+    </DrawerBody>
+    <DrawerFooter>
+     <Button variant="secondary" onClick={()=>setPanel('branding')}>Branding and layout</Button>
+     <Button onClick={()=>{
+      if(previewTemplate.id!==draft.template.id)setDraft({...draft,template:previewTemplate,terms:previewTerms})
+      setPanel(null)
+     }}>{previewTemplate.id===draft.template.id?'Keep current template':'Use '+previewTemplate.name}</Button>
+    </DrawerFooter>
+   </Drawer>}
+   {panel==='branding'&&<Drawer isOpen size="lg" onOpenChange={open=>{if(!open)setPanel(null)}} aria-label="Quotation branding and layout">
+    <DrawerHeader title="Branding and layout"/>
+    <DrawerBody><div className="business-form">
       {isNew&&<>
        <Input label="Business name" value={brand.name} onChange={name=>{
         const next={...brand,name}
-        setBrand(next);applyTemplate(draft.template.id,next,false)
+        updateBrand(next)
        }}/>
        <Input label="Business contact details" value={brand.contact??''} onChange={contact=>{
         const next={...brand,contact}
-        setBrand(next);applyTemplate(draft.template.id,next,false)
+        updateBrand(next)
        }}/>
        {brand.logoData&&<Button variant="secondary" onClick={()=>{
         const next={name:brand.name,contact:brand.contact}
-        setBrand(next);applyTemplate(draft.template.id,next,false)
+        updateBrand(next)
        }}>Remove business logo</Button>}
        <FileUpload allowedExtensions={['png','jpg','jpeg','webp']} maxBytes={512*1024} onUploadComplete={logo=>{
         const reader=new FileReader()
         reader.onload=()=>{
          const logoData=String(reader.result)
-         setBrand(current=>({...current,logoData,logoName:logo.name}))
          setDraft(current=>({...current,template:{...current.template,logoData,logoName:logo.name}}))
         }
         reader.readAsDataURL(logo)
@@ -330,9 +449,8 @@ function QuoteComposer({initialLead,initialDraft,quote,close,seed,entry,onSeedUs
       <Input label="Document footer" value={draft.template.footer} onChange={footer=>set('template',{...draft.template,footer})}/>
       <Input type="color" label="Document accent" value={draft.template.color} onChange={color=>set('template',{...draft.template,color})}/>
       <DocumentPreview brand={workspace.org} number={quote?.number??'Draft'} draft={draft} pkg={pkg}/>
-      <Button onClick={()=>setPanel(null)}>Done with templates</Button>
-     </div>
-    </DrawerBody>
+     </div></DrawerBody>
+    <DrawerFooter><Button variant="secondary" onClick={()=>{setPreviewId('');setPanel('template')}}>Back to templates</Button><Button onClick={()=>setPanel(null)}>Done</Button></DrawerFooter>
    </Drawer>}
    {panel==='review'&&<Drawer isOpen size="lg" onOpenChange={open=>{if(!open)setPanel(null)}} aria-label="Review quotation">
     <DrawerHeader title="Review quotation"/>
@@ -341,7 +459,7 @@ function QuoteComposer({initialLead,initialDraft,quote,close,seed,entry,onSeedUs
      <Feedback {...feedback}/>
      {issues.length>0&&<ul className="list-disc ps-5 text-body-regular text-text-error-primary">{issues.map((issue,i)=><li key={i}>{issue}</li>)}</ul>}
      <div className="flex flex-wrap gap-2">
-      <Button variant="secondary" onClick={()=>setPanel('edit')}>Edit details</Button>
+      <Button variant="secondary" onClick={()=>setPanel('lines')}>Edit line items</Button>
       <Button disabled={!!issues.length||readOnly||feedback.busy} onClick={()=>void save(true)}>Request approval</Button>
      </div>
      <QuoteExport draft={draft} pkg={pkg} brand={workspace.org} number={quote?.number??'Draft'}/>
@@ -360,6 +478,7 @@ function QuoteComposer({initialLead,initialDraft,quote,close,seed,entry,onSeedUs
 
 function QuoteDetail({quote,openLead}:{quote:Quote;openLead:(id:string)=>void}){
  const {scope,workspace,role,notify,b,data}=useBusiness(),feedback=useFeedback()
+ const [activity,setActivity]=useState(false)
  const [editing,setEditing]=useState(false),[modal,setModal]=useState(''),[message,setMessage]=useState(''),[compare,setCompare]=useState(false),[comparison,setComparison]=useState<[number,number]>([Math.max(1,current(quote).number-1),current(quote).number]),[selected,setSelected]=useState(''),[voice,setVoice]=useState(false)
  const v=current(quote),d=v.draft
  const pkg=d.packages.find(p=>p.id===(selected||quote.responsePackage))??d.packages[0]
@@ -374,26 +493,49 @@ function QuoteDetail({quote,openLead}:{quote:Quote;openLead:(id:string)=>void}){
  const action=(id:string)=>feedback.run(async()=>{await quoteService.transition(scope,{id:quote.id,expectedVersion:v.number,action:id,note:message});setModal('');setMessage('');notify('Quotation workflow updated')})
  const portal=()=>feedback.run(async()=>{const link=await deliveryService.preview(scope,quote.id,v.number);window.location.assign('/quote/'+link.token)})
  if(editing)return <QuoteComposer key={v.number} quote={quote} close={()=>setEditing(false)}/>
- return <div className="business-page">
-  <button className="text-link" onClick={()=>navigate('quotes')}><ArrowLeft size={15}/> All quotations</button>
-  <Heading title={d.title||'Untitled quotation'} description={`${quote.number} · v${v.number} · ${d.customer||'Customer required'} · ${quote.archivedAt?'Archived':statusOf(quote)==='Sent'?'Sent (simulation)':statusOf(quote)}`} actions={<>
-   {canEdit&&<button className="button" onClick={()=>setEditing(true)}>{quote.state==='Draft'?'Edit draft':'Create revised draft'}</button>}
-   {!quote.archivedAt&&quote.state==='Draft'&&<button className="button primary" disabled={!valid||readOnly||feedback.busy} onClick={()=>void action('submit')}>Request approval</button>}
-   {pending&&!reviewer&&<span className="text-body-2-regular text-text-secondary">Awaiting an eligible approver</span>}
-   {pending&&reviewer&&<button className="button primary" onClick={()=>setModal('review')}>Review approval</button>}
-   {quote.state==='Approved'&&<button className="button primary" disabled={!valid||readOnly} onClick={()=>setModal('delivery')}><Send size={15}/> Simulate delivery</button>}
-   {quote.portalToken&&<button className="button" onClick={()=>void portal()}>Open customer portal <ArrowRight size={15}/></button>}
-   {quote.state==='Accepted'&&d.property&&workspace.industry==='real'&&(propertyReservation?<button className="button" onClick={()=>navigate('estate','reservations~'+propertyReservation.id)}>Open property reservation</button>:<button className="button primary" disabled={readOnly} onClick={()=>setModal('reservation')}>Reserve property unit</button>)}
-   {quote.state==='Accepted'&&!quote.projectId&&!d.property&&<button className="button primary" disabled={readOnly} onClick={()=>setModal('handover')}>Review operational handover</button>}
-   {quote.projectId&&<button className="button" onClick={()=>navigate('projects',quote.projectId)}>Open project</button>}
-   <QuoteExport draft={d} pkg={pkg} brand={workspace.org} number={quote.number}/>
-  </>}/>
+ const status=quote.archivedAt?'Archived':statusOf(quote)
+ const editLabel=quote.state==='Draft'?'Edit draft':'Create revised draft'
+ const openReservation=()=>propertyReservation?navigate('estate','reservations~'+propertyReservation.id):setModal('reservation')
+ const canReserve=quote.state==='Accepted'&&!!d.property&&workspace.industry==='real'&&(!!propertyReservation||!readOnly)
+ const canHandover=quote.state==='Accepted'&&!quote.projectId&&!d.property&&!readOnly
+ const canSubmit=!quote.archivedAt&&quote.state==='Draft'&&valid&&!readOnly
+ const primary=canSubmit?{label:'Request approval',run:()=>void action('submit')}
+  :pending&&reviewer?{label:'Review approval',run:()=>setModal('review')}
+  :quote.state==='Approved'&&valid&&!readOnly?{label:'Simulate delivery',run:()=>setModal('delivery')}
+  :canReserve?{label:propertyReservation?'Open property reservation':'Reserve property unit',run:openReservation}
+  :canHandover?{label:'Review operational handover',run:()=>setModal('handover')}
+  :quote.projectId?{label:'Open project',run:()=>navigate('projects',quote.projectId!)}
+  :quote.portalToken?{label:'Open customer portal',run:()=>void portal()}
+  :canEdit?{label:editLabel,run:()=>setEditing(true)}:null
+ return <div className="business-page quotation-viewer">
+  <header className="quotation-workspace-header quotation-quiet">
+   <div className="flex min-w-0 items-center gap-2">
+    <Button variant="ghost" size="small" iconOnly leadingIcon={RiArrowLeftLine} aria-label="All quotations" onClick={()=>navigate('quotes')}/>
+    <div className="min-w-0"><h1 className="truncate text-title-3-semibold text-text-primary">{d.title||'Untitled quotation'}</h1><p className="text-body-2-regular text-text-secondary">{d.customer||'Customer required'} · {quote.number} · v{v.number}</p></div>
+    <Chip color={stateColors[status]??'neutral'}>{status==='Sent'?'Sent (simulation)':status}</Chip>
+   </div>
+   <div className="flex flex-wrap items-center gap-2">
+    <QuoteExport menu draft={d} pkg={pkg} brand={workspace.org} number={quote.number}/>
+    <Dropdown><DropdownTrigger className="button" aria-label="More quotation actions"><RiMoreLine size={17} aria-hidden/> More</DropdownTrigger><DropdownPopover aria-label="More quotation actions" variant="compact">
+     {canEdit&&primary?.label!==editLabel&&<DropdownItem onSelect={()=>setEditing(true)}>{editLabel}</DropdownItem>}
+     {quote.portalToken&&primary?.label!=='Open customer portal'&&<DropdownItem onSelect={()=>void portal()}>Open customer portal</DropdownItem>}
+     {d.leadId&&<DropdownItem onSelect={()=>openLead(d.leadId)}>View customer lead</DropdownItem>}
+     <DropdownItem onSelect={()=>setActivity(true)}>Activity and versions</DropdownItem>
+    </DropdownPopover></Dropdown>
+    {primary&&<Button size="small" disabled={feedback.busy} onClick={primary.run}>{primary.label}</Button>}
+   </div>
+  </header>
   <Feedback {...feedback}/>
-  <div className="quote-detail-layout"><DocumentPreview brand={workspace.org} number={quote.number} draft={d} pkg={pkg}/>
-   <aside className="business-sidebar"><Section title="Quotation details"><div className="business-form"><strong>{inr(calculate(d,pkg).total)}</strong>{d.leadId&&<button className="text-link" onClick={()=>openLead(d.leadId)}>View customer lead <ArrowRight size={14}/></button>}<label>Package<select value={pkg.id} onChange={e=>setSelected(e.target.value)}>{d.packages.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><small className="muted">{d.template.name} · template v{d.template.version}</small>{!valid&&<ul className="business-warning">{draftIssues(d).map((i,index)=><li key={index}>{i}</li>)}</ul>}</div></Section>
-   <Section title="Version history" actions={quote.versions.length>1&&<button className="button" onClick={()=>{if(!compare)setComparison([Math.max(1,v.number-1),v.number]);setCompare(!compare)}}>{compare?'Hide comparison':'Compare versions'}</button>}><ol className="business-timeline">{[...quote.versions].reverse().map(x=><li key={x.number}><strong>Version {x.number}</strong><span>{x.reason}</span><small>{x.actor} · {formatDate(x.created)}</small></li>)}</ol></Section>
-   <Section title="Approval and delivery history">{quote.events.length?<ul className="business-timeline">{[...quote.events].reverse().map((e,i)=><li key={i}><strong>{e.message}</strong><span>{e.actor} · v{e.version}</span><small>{formatDate(e.date)}</small></li>)}</ul>:<Empty text="No recorded workflow actions."/>}</Section></aside>
-  </div>
+  {pending&&!reviewer&&<p className="text-body-2-regular text-text-secondary">Awaiting an eligible approver</p>}
+  {d.packages.length>1&&<Select label="Package" value={pkg.id} onChange={key=>setSelected(String(key))}>{d.packages.map(item=><SelectItem key={item.id} id={item.id}>{item.name}</SelectItem>)}</Select>}
+  <div className="quotation-viewer-canvas"><QuoteCanvas><DocumentPreview brand={workspace.org} number={quote.number} draft={d} pkg={pkg}/></QuoteCanvas></div>
+  {activity&&<Drawer isOpen size="lg" aria-label="Activity and versions" onOpenChange={setActivity}>
+   <DrawerHeader title="Activity and versions"/>
+   <DrawerBody><div className="flex flex-col gap-4">
+    <Section title="Version history" actions={quote.versions.length>1&&<Button variant="secondary" size="small" onClick={()=>{setComparison([Math.max(1,v.number-1),v.number]);setCompare(true);setActivity(false)}}>Compare versions</Button>}><ol className="business-timeline">{[...quote.versions].reverse().map(x=><li key={x.number}><strong>Version {x.number}</strong><span>{x.reason}</span><small>{x.actor} · {formatDate(x.created)}</small></li>)}</ol></Section>
+    <Section title="Approval and delivery history">{quote.events.length?<ul className="business-timeline">{[...quote.events].reverse().map((e,i)=><li key={i}><strong>{e.message}</strong><span>{e.actor} · v{e.version}</span><small>{formatDate(e.date)}</small></li>)}</ul>:<Empty text="No recorded workflow actions."/>}</Section>
+   </div></DrawerBody>
+  </Drawer>}
   {d.packages.length>1&&<Section title="Package comparison"><PackageComparison draft={d}/></Section>}
   {compare&&<Section title="Version comparison" sub="Choose two saved document versions. Pricing is recalculated from each snapshot."><div className="business-form"><div className="form-grid">{comparison.map((number,i)=><label key={i}>{i===0?'Previous version':'Revised version'}<select value={number} onChange={e=>setComparison(c=>i===0?[Number(e.target.value),c[1]]:[c[0],Number(e.target.value)])}>{quote.versions.map(v=><option value={v.number} key={v.number}>Version {v.number} · {v.reason}</option>)}</select></label>)}</div><p className="muted">Total change · {inr(compareTotals[1]-compareTotals[0])} · Overall discount {compareVersions[0].draft.discount}% → {compareVersions[1].draft.discount}%</p><div className="quote-compare">{compareVersions.map((ver,i)=><section key={i}><h3>Version {ver.number}</h3><DocumentPreview brand={workspace.org} number={quote.number+' · v'+ver.number} draft={ver.draft} pkg={ver.draft.packages[0]}/></section>)}</div></div></Section>}
   {modal==='review'&&<Dialog title="Owner approval" onClose={()=>setModal('')}><div className="dialog-form"><div className="business-review"><strong>{d.customer} · {inr(calculate(d,pkg).total)}</strong><span>Version {v.number} · {d.discount}% overall discount</span><span>{d.packages.some(p=>p.lines.some(l=>l.cost!==undefined&&l.rate!==null&&l.rate<l.cost))?'Margin warning: a line is below cost.':'No known below-cost lines.'}</span><span>{v.reason}</span><p className="muted">Owner WhatsApp preview: Review {quote.number} for {d.customer}. Approval applies to v{v.number}.</p></div><label>{approvalNeedsNote?'Approval reason required for below-cost items':'Modification or decision notes'}<textarea value={message} onChange={e=>setMessage(e.target.value)} rows={3}/></label><button className="button" onClick={()=>setVoice(!voice)}><Mic size={15}/> {voice?'Close voice input':'Voice modification request'}</button>{voice&&<VoiceInput value={message} onChange={setMessage}/>}<Feedback {...feedback}/><div className="page-actions"><button className="button" onClick={()=>setModal('')}>Save for later</button><button className="button" disabled={feedback.busy} onClick={()=>void action('revise')}>Request modification</button><button className="button" disabled={feedback.busy} onClick={()=>void feedback.run(async()=>{await quoteService.transition(scope,{id:quote.id,expectedVersion:v.number,action:'revise',note:'Owner opened a manual revision'});setModal('');setEditing(true)})}>Edit manually</button><button className="button danger" disabled={feedback.busy} onClick={()=>void action('reject')}>Reject</button><button className="button primary" disabled={feedback.busy||!valid||(approvalNeedsNote&&!message.trim())} onClick={()=>void action('approve')}>Approve quotation</button></div></div></Dialog>}

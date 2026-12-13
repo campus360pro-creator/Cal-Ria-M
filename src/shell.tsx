@@ -17,7 +17,7 @@ import {Activity,AudioLines,Bell,BookOpen,Box,Building2,CalendarDays,ChartNoAxes
 import {plural,templates,useCRM} from './crm'
 import {Avatar,Dashboard} from './dashboard'
 import {Dialog,LeadEditor,RecordDetail,Records} from './records'
-import {DemoWalkthrough} from './demo'
+const DemoWalkthrough=dynamic(()=>import('./demo').then(m=>m.DemoWalkthrough))
 const loading = () => <div className="space-y-4 p-4" role="status" aria-label="Loading workspace module"><Skeleton shape="text" className="h-6 w-44"/><Skeleton className="h-36 w-full"/></div>
 const WorkspaceSettings = dynamic(()=>import('./settings').then(m=>m.Settings),{loading})
 const Auth = dynamic(()=>import('./settings').then(m=>m.Auth),{loading})
@@ -30,7 +30,7 @@ const Projects=dynamic(()=>import('./business/workspaces').then(m=>m.Projects),{
 const OwnerAssistant=dynamic(()=>import('./business/workspaces').then(m=>m.OwnerAssistant),{loading})
 const BusinessMemory=dynamic(()=>import('./business/workspaces').then(m=>m.BusinessMemory),{loading})
 const SecurityControls=dynamic(()=>import('./business/workspaces').then(m=>m.SecurityControls),{loading})
-const Commercial=dynamic(()=>import('./business/workspaces').then(m=>m.Commercial),{loading})
+const Commercial=dynamic(()=>import('./business/commercial').then(m=>m.Commercial),{loading})
 const RealEstateWorkspace=dynamic(()=>import('./real-estate/workspace').then(m=>m.RealEstateWorkspace),{loading})
 const Modules = dynamic(()=>import('./modules').then(m=>m.Modules),{loading})
 

@@ -2,7 +2,7 @@
 
 ## Implementation checklist
 
-- [x] Created local Git tag `checkpoint/quotation-experience-start` at the starting commit. Saved the pre-existing working-tree patch separately before editing.
+- [x] Created local Git tag `checkpoint/quotation-experience-start` at the starting commit. The redesign remains as local working-tree changes.
 - [x] Replaced the analytics-first home with a composer, compact indicators, recent quotations, workflow views and contextual actions. Reports are in More views.
 - [x] Added lead and approved price-book search, manual entry, template selection, duplication, archive and restore, and restricted permanent draft deletion.
 - [x] Added typed and pasted instructions alongside local file references and microphone recording. The replaceable simulated provider reads typed text only. No transcription, OCR or document parsing runs.
@@ -18,6 +18,9 @@
 
 ## Verification
 
-- Existing before screenshots are in [the previous editor screenshots](screenshots/business/quote-editor-desktop.png) and [quotation overview](screenshots/sales/quotations-overview.png).
+- Captured the quotation home [before](screenshots/quotation-transformation/home-before.png) and [after](screenshots/quotation-transformation/home-after.png), and the editor [before](screenshots/quotation-transformation/editor-before.png) and [after](screenshots/quotation-transformation/editor-after.png), plus the [mobile preview](screenshots/quotation-transformation/mobile-after.png).
 - TypeScript and production build passed. ESLint reported five existing warnings and zero errors.
-- Browser regression and export verification are tracked below as runs complete.
+- Chrome exercised real-estate intake through the cost sheet, approval, demo acceptance and reservation, plus the interiors and events quotation-to-handover paths.
+- Focused Chrome checks passed for prompt-to-draft pricing, undo and redo, reload recovery, duplication, archive and restore, manual editing at 390 px, read-only permissions, and automated accessibility checks on the composer and its drawers.
+- Downloaded and checked the PDF and editable Word files. The Word package passed its ZIP integrity check and extracted text matched the quotation. A long 50-line quotation generated a two-page A4 PDF.
+- The interaction reference was [Portant’s AI quote generator](https://www.portant.co/ai-quote-generator/).

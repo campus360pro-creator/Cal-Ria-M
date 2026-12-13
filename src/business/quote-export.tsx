@@ -1,5 +1,6 @@
 'use client'
 import {useState} from 'react'
+import {Dropdown,DropdownTrigger,DropdownPopover,DropdownItem} from '@/components/base/dropdown/dropdown'
 import {Button} from '@/components/base/buttons/button'
 import {RiDownloadLine,RiPrinterLine} from '@remixicon/react'
 import type {QuoteDraft,QuotePackage} from './contracts'
@@ -139,13 +140,21 @@ async function exportWord(input:ExportDocument){
  window.setTimeout(()=>URL.revokeObjectURL(url),10000)
 }
 
-export function QuoteExport(input:ExportDocument){
+export function QuoteExport({menu=false,...input}:ExportDocument&{menu?:boolean}){
  const [busy,setBusy]=useState(false),[error,setError]=useState('')
  async function download(build:(value:ExportDocument)=>Promise<void>){
   setBusy(true);setError('')
   try{await build(input)}catch{setError('The export could not be created. Try again or use Print.')}
   finally{setBusy(false)}
  }
+ if(menu)return <div>
+  <Dropdown><DropdownTrigger className="button" isDisabled={busy}><RiDownloadLine size={16} aria-hidden/> Download</DropdownTrigger><DropdownPopover aria-label="Download quotation" variant="compact">
+   <DropdownItem onSelect={()=>void download(exportPDF)}>PDF</DropdownItem>
+   <DropdownItem onSelect={()=>void download(exportWord)}>Word (.docx)</DropdownItem>
+   <DropdownItem onSelect={()=>window.print()}>Print</DropdownItem>
+  </DropdownPopover></Dropdown>
+  {error&&<p role="alert" className="text-body-2-regular text-text-error-primary">{error}</p>}
+ </div>
  return <div className="flex flex-wrap gap-2" aria-label="Document exports">
   <Button variant="secondary" leadingIcon={RiDownloadLine} disabled={busy} onClick={()=>void download(exportPDF)}>PDF</Button>
   <Button variant="secondary" leadingIcon={RiDownloadLine} disabled={busy} onClick={()=>void download(exportWord)}>Word (.docx)</Button>
