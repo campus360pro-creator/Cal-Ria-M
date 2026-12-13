@@ -36,7 +36,7 @@ export function Dialog({title,onClose,children,size="lg"}:{title:string;onClose:
 }
 
 type Suggest={text:string;from:string}
-function StageMoveDialog({ids,target,onClose}:{ids:string[];target:string;onClose:()=>void}){
+export function StageMoveDialog({ids,target,onClose}:{ids:string[];target:string;onClose:()=>void}){
  const {d,workspace,patch,notify}=useData(),related=business(d,workspace)
  const leads=d.leads.filter(l=>ids.includes(l.id)),lead=leads[0]
  const [mode,setMode]=useState<'Manual'|'Auto'>('Manual'),[outcome,setOutcome]=useState(''),[next,setNext]=useState(''),[autoStage,setAutoStage]=useState('')

@@ -68,3 +68,13 @@ test('Lead page: next action, stage track opens the move dialog, timeline merges
  await req.getByRole('button',{name:'Save requirements'}).click()
  await expect(page.getByText('Requirements saved')).toBeVisible()
 })
+test('Telecalling has three tabs, ranks who to call next, and a call can move the lead stage',async({page})=>{
+ await page.goto('/#telecalling')
+ for(const t of ['Today','Call history','Campaigns'])await expect(page.getByRole('button',{name:t,exact:true})).toBeVisible()
+ await expect(page.getByRole('heading',{name:'Call next'})).toBeVisible()
+ await expect(page.locator('.call-list li').first()).toContainText(/Missed|overdue|due today|Callback|Never called/)
+ await page.getByRole('button',{name:'Call history',exact:true}).click()
+ await page.locator('tbody .text-link').first().click()
+ await page.getByLabel('Move lead to stage').selectOption({index:2})
+ await expect(page.getByRole('dialog')).toContainText('Move ')
+})

@@ -37,10 +37,10 @@ const Modules = dynamic(()=>import('./modules').then(m=>m.Modules),{loading})
 const navigation=[
  {name:'Overview',icon:LayoutDashboard,items:[['dashboard','Overview',LayoutDashboard]]},
  {name:'Inbox',icon:Inbox,items:[['inbox','Inbox',Inbox]]},
- {name:'Sales',icon:Users,items:[['leads','Leads',Users],['quotes','Quotations',FileText],['contacts','Customers',Contact]]},
+ {name:'Sales',icon:Users,items:[['leads','Leads',Users],['quotes','Quotations',FileText],['contacts','Customers',Contact],['telecalling','Telecalling',AudioLines]]},
  {name:'Properties',icon:Building2,items:[['estate/intake','Property enquiries',Inbox],['estate/inventory','Projects & inventory',Building2],['estate/match','Property matching',SlidersHorizontal],['estate/visits','Site visits',CalendarDays],['estate/reservations','Reservations & bookings',CircleDollarSign],['estate/team','Property agents',Users]]},
  {name:'Operations',icon:Box,items:[['projects','Delivery projects',Box],['catalog','Catalogue',Box],['bookings','Bookings',CalendarDays],['payments','Payments',CircleDollarSign]]},
- {name:'Activities',icon:CalendarDays,items:[['tasks','Tasks',ListTodo],['calendar','Calendar',CalendarDays],['telecalling','Telecalling',AudioLines]]},
+ {name:'Activities',icon:CalendarDays,items:[['tasks','Tasks',ListTodo],['calendar','Calendar',CalendarDays]]},
  {name:'Automation',icon:Workflow,items:[['automation','Workflows',Workflow],['voice','Voice studio',AudioLines],['agents','Agent studio',SlidersHorizontal],['estate/automation','Property rules',Workflow],['estate/integrations','Property integrations',Box]]},
  {name:'Reports',icon:ChartNoAxesCombined,items:[['analytics','Analytics',ChartNoAxesCombined],['marketing','Marketing',Activity],['intelligence','Lead intelligence',ShieldCheck]]},
  {name:'Knowledge & AI',icon:BookOpen,items:[['memory','Business memory',BookOpen],['owner-assistant','WhatsApp owner assistant',MessageSquareText],['research','Research studio',FlaskConical],['knowledge','Knowledge base',BookOpen]]},
