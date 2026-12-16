@@ -8,13 +8,14 @@ import {business,current,taskSeed} from './business/model'
 import {estate} from './real-estate/model'
 import {owners} from './crm'
 import {seedOperations,type OpsData} from './operations-data'
-import {Button} from '@/components/base/buttons/button'
-import {RiPlayCircleLine,RiChat1Line} from '@remixicon/react'
+import {RiPlayCircleLine} from '@remixicon/react'
+import {useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {useAppearanceBoot} from './appearance'
 import {cx} from '@/utils/cx'
-import {useEffect,useState} from 'react'
+import {Home} from './home'
 import dynamic from 'next/dynamic'
-import {Activity,AudioLines,Bell,BookOpen,Box,Building2,CalendarDays,ChartNoAxesCombined,Check,ChevronDown,ChevronRight,ChevronsUpDown,CircleDollarSign,CircleHelp,Command,Contact,FileText,FlaskConical,GitBranch,Grid2X2,Inbox,LayoutDashboard,ListTodo,Menu,MessageSquareText,Moon,PanelLeftClose,Plus,Search,Settings,ShieldCheck,SlidersHorizontal,Star,Sun,Users,Workflow} from 'lucide-react'
-import {plural,templates,useCRM} from './crm'
+import {Activity,AudioLines,Bell,BookOpen,Box,Briefcase,Building2,CalendarDays,ChartNoAxesCombined,Check,ChevronDown,ChevronsUpDown,CircleDollarSign,CircleHelp,Command,Contact,FileText,FlaskConical,GraduationCap,Grid2X2,Inbox,Landmark,LayoutDashboard,ListTodo,MessageSquareText,Moon,Plus,Search,Settings,ShieldCheck,SlidersHorizontal,Sofa,Stethoscope,Star,Sun,Users,Workflow} from 'lucide-react'
+import {businessTypes,plural,templates,useCRM} from './crm'
 import {Avatar,Dashboard} from './dashboard'
 import {Dialog,LeadEditor,RecordDetail,Records} from './records'
 const DemoWalkthrough=dynamic(()=>import('./demo').then(m=>m.DemoWalkthrough))
@@ -35,31 +36,44 @@ const RealEstateWorkspace=dynamic(()=>import('./real-estate/workspace').then(m=>
 const Modules = dynamic(()=>import('./modules').then(m=>m.Modules),{loading})
 
 const navigation=[
- {name:'Overview',icon:LayoutDashboard,items:[['dashboard','Overview',LayoutDashboard]]},
- {name:'Inbox',icon:Inbox,items:[['inbox','Inbox',Inbox]]},
- {name:'Sales',icon:Users,items:[['leads','Leads',Users],['quotes','Quotations',FileText],['contacts','Customers',Contact],['telecalling','Telecalling',AudioLines]]},
- {name:'Properties',icon:Building2,items:[['estate/intake','Property enquiries',Inbox],['estate/inventory','Projects & inventory',Building2],['estate/match','Property matching',SlidersHorizontal],['estate/visits','Site visits',CalendarDays],['estate/reservations','Reservations & bookings',CircleDollarSign],['estate/team','Property agents',Users]]},
- {name:'Work',icon:CalendarDays,items:[['tasks','Tasks',ListTodo],['calendar','Calendar',CalendarDays],['projects','Delivery projects',Box],['catalog','Catalogue',Box],['bookings','Bookings',CalendarDays],['payments','Payments',CircleDollarSign]]},
- {name:'Automation & AI',icon:Workflow,items:[['automation','Workflows',Workflow],['voice','Voice studio',AudioLines],['agents','Agent studio',SlidersHorizontal],['estate/automation','Property rules',Workflow],['estate/integrations','Property integrations',Box],['memory','Business memory',BookOpen],['owner-assistant','WhatsApp owner assistant',MessageSquareText],['research','Research studio',FlaskConical],['knowledge','Knowledge base',BookOpen]]},
+ {name:'Home',icon:LayoutDashboard,items:[['dashboard','Home',LayoutDashboard]]},
+ {name:'Leads',icon:Users,items:[['leads','All leads',Users],['inbox','Inbox',Inbox],['estate/intake','Property enquiries',Inbox],['contacts','Customers',Contact],['estate/match','Find properties',SlidersHorizontal]]},
+ {name:'Calls',icon:AudioLines,items:[['telecalling','Calls',AudioLines]]},
+ {name:'Calendar',icon:CalendarDays,items:[['calendar','Calendar',CalendarDays],['estate/visits','Site visits',CalendarDays],['tasks','Tasks',ListTodo]]},
+ {name:'Deals',icon:CircleDollarSign,items:[['quotes','Quotations',FileText],['estate/inventory','Inventory',Building2],['estate/reservations','Bookings',CircleDollarSign],['bookings','Bookings',CalendarDays],['payments','Payments',CircleDollarSign],['projects','Delivery',Box],['catalog','Catalogue',Box]]},
  {name:'Reports',icon:ChartNoAxesCombined,items:[['analytics','Analytics',ChartNoAxesCombined],['marketing','Marketing',Activity],['intelligence','Lead intelligence',ShieldCheck]]},
+ {name:'More',icon:Workflow,items:[['automation','Workflows',Workflow],['voice','Voice agent',AudioLines],['agents','AI agents',SlidersHorizontal],['estate/automation','Property rules',Workflow],['estate/integrations','Integrations',Box],['estate/team','Agents & team',Users],['owner-assistant','WhatsApp assistant',MessageSquareText],['memory','Business memory',BookOpen],['knowledge','Knowledge base',BookOpen],['research','Research',FlaskConical]]},
 ] as const
 const parentModule:Record<string,string>={qualification:'leads',telecalling:'voice',projects:'tasks','owner-assistant':'inbox',memory:'knowledge','legacy-quotes':'quotes'}
 const studios=['intelligence','research','agents','voice','automation','knowledge']
 const settings=['settings','admin','platform']
-const administrativePages=[{id:'settings',label:'Workspace settings',icon:Settings},{id:'admin',label:'Administration',icon:Building2},{id:'platform',label:'Platform admin',icon:ShieldCheck},{id:'commercial',label:'Subscription and usage',icon:CircleDollarSign},{id:'security-controls',label:'Security and data',icon:ShieldCheck}]
-type MenuId='workspace'|'notifications'|'profile'|'create'|'recent'|'help'|''
+const administrativePages=[{id:'settings',label:'Business settings',icon:Settings},{id:'admin',label:'Administration',icon:Building2},{id:'commercial',label:'Subscription and usage',icon:CircleDollarSign},{id:'security-controls',label:'Security and data',icon:ShieldCheck}]
+type MenuId='workspace'|'notifications'|'profile'|'create'|'recent'|'help'|'more'|''
 function readRoute(){const [page,record]=window.location.hash.slice(1).replace(/^quotes~/,'quotes/').split('/');return {page:page==='legacy-quotes'?'quotes':page||'dashboard',record:record||''}}
+const lastIn:Record<string,string>={}
+const typeIcons:Record<string,typeof Building2>={real:Building2,interiors:Sofa,education:GraduationCap,health:Stethoscope,general:Briefcase,loans:Landmark}
+const typeIcon=(industry:string)=>typeIcons[industry]??Box
+
 export function Shell(){
+ useAppearanceBoot()
+ const tabsRef=useRef<HTMLElement>(null)
+ const [pill,setPill]=useState({x:0,w:0})
  const mainFade=useScrollFade()
  const state=useCRM()
  const {workspaceId,workspaces,db,notifications,theme,role,patch}=state
  const w=workspaces.find(x=>x.id===workspaceId)??workspaces[0]
  const t=templates[w.industry],d=db[w.id]
  const config=d.extra.settings as {brandName?:string;navAliases?:Record<string,string>}|undefined
- const [groupState,setGroupState]=useState<Record<string,boolean>>({})
+ const [,setGroupState]=useState<Record<string,boolean>>({})
  const noticeId=notifications[0]?.id
  const [hydrated,setHydrated]=useState(false),[page,setPage]=useState('dashboard'),[record,setRecord]=useState('')
- const [menu,setMenu]=useState<MenuId>(''),[compact,setCompact]=useState(false),[mobile,setMobile]=useState(false),[search,setSearch]=useState(false),[query,setQuery]=useState(''),[ai,setAi]=useState(false),[editor,setEditor]=useState<'new'|'edit'|''>(''),[auth,setAuth]=useState(false),[demo,setDemo]=useState(false),[demoStep,setDemoStep]=useState(0),[toast,setToast]=useState('')
+ const [menu,setMenu]=useState<MenuId>(''),[,setMobile]=useState(false),[search,setSearch]=useState(false),[query,setQuery]=useState(''),[ai,setAi]=useState(false),[editor,setEditor]=useState<'new'|'edit'|''>(''),[auth,setAuth]=useState(false),[demo,setDemo]=useState(false),[demoStep,setDemoStep]=useState(0),[toast,setToast]=useState('')
+ useLayoutEffect(()=>{
+   const nav=tabsRef.current;if(!nav)return
+   const measure=()=>{const on=nav.querySelector<HTMLElement>('[aria-current=page]');setPill(on?{x:on.offsetLeft-nav.scrollLeft,w:on.offsetWidth}:{x:0,w:0})}
+   measure();const ro=new ResizeObserver(measure);ro.observe(nav);nav.addEventListener('scroll',measure);document.fonts?.ready.then(measure)
+   return ()=>{ro.disconnect();nav.removeEventListener('scroll',measure)}
+ },[page,record,hydrated,workspaceId,role])
  useEffect(()=>{
    void useCRM.persist.rehydrate()
    const update=()=>{const route=readRoute();setPage(route.page);setRecord(route.record)}
@@ -100,6 +114,7 @@ export function Shell(){
  const visiblePage=page==='estate'&&w.industry==='real'||[...links,...hiddenRoutes].some(l=>l.id===page)?page:'dashboard'
  const location=visiblePage==='estate'?(record?'estate/'+record.split('~')[0]:'dashboard'):visiblePage
  const title=[...links,...hiddenRoutes].find(l=>l.id===location)?.label??'Overview'
+ if(typeof document!=='undefined'&&hydrated)document.title=`${title} · Cal-Ria-M`
  const go=(id:string,recordId='')=>{
    setPage(id);setRecord(recordId);setMenu('');setMobile(false);setSearch(false);setQuery('')
    window.location.hash=recordId?`${id}/${recordId}`:id
@@ -117,7 +132,6 @@ export function Shell(){
  const openCreate=()=>{if(role==='Viewer'){state.notify('Your demo role has read-only record access.');return}setEditor('new');setMenu('')}
  const toggleMenu=(id:MenuId)=>setMenu(menu===id?'':id)
  const switchWorkspace=(id:string)=>{state.switchWorkspace(id);setGroupState({});setAi(false);go('dashboard')}
- const chooseOrg=(org:string)=>{const target=workspaces.find(x=>x.org===org);if(target)switchWorkspace(target.id)}
  const searchText=query.trim().toLocaleLowerCase()
  const matches=(...values:(string|undefined)[])=>values.some(value=>value?.toLocaleLowerCase().includes(searchText))
  const ops=search&&searchText?{...seedOperations(d.leads,owners,w.industry),...d.extra.ops as OpsData|undefined}:undefined
@@ -138,56 +152,42 @@ export function Shell(){
   {title:'Quick actions',items:quickActions.filter(action=>matches(action.label)).map(action=>({...action,description:undefined}))},
   {title:'Pages',items:links.filter(l=>matches(l.label)).slice(0,searchText?8:4).map(l=>({id:l.id,label:l.label,description:undefined,run:()=>goLink(l.id)}))},
  ]
- if(!hydrated)return <div className="boot"><span className="brand-mark"><Grid2X2 size={19}/></span><strong>Cal-Ria-M</strong><span>Loading workspace…</span></div>
- return <div className={cx("app-shell",compact&&"sidebar-compact")}>
-  {mobile&&<button className="mobile-scrim" aria-label="Close navigation" onClick={()=>setMobile(false)}/>}
-  <aside className={cx("sidebar",mobile&&"sidebar-open")}>
-   <button className="workspace-brand" aria-label="Cal-Ria-M overview" onClick={()=>go('dashboard')}><span className="brand-mark"><Grid2X2 size={18}/></span><strong>Cal-Ria-M</strong></button>
-   <nav className="sidebar-nav" aria-label="Main navigation">
-    {activeNavigation.map(({name,items,icon:GroupIcon})=>{
-     const leaf=name==='Overview'||name==='Inbox'
-     const navLoc=({deals:'leads',qualification:'leads',companies:'contacts'} as Record<string,string>)[location]??location
-     const selected=items.some(([id])=>id===navLoc)
-     const expanded=(!compact||mobile)&&(groupState[name]??(selected||name==='Properties'&&w.industry==='real'&&location==='dashboard'))
-     const groupId='nav-'+name.replace(/[^a-z]+/gi,'-').toLowerCase()
-     return <div className="navigation-branch" key={name}>
-      <button type="button" className={cx('navigation-row',selected&&'current-branch')} aria-label={name} title={name} aria-current={leaf&&selected?'page':undefined} aria-expanded={leaf?undefined:expanded} aria-controls={leaf?undefined:groupId} onClick={()=>{
-       if(leaf){goLink(items[0][0]);return}
-       if(compact)setCompact(false)
-       setGroupState(prev=>({...prev,[name]:!expanded}))
-      }}><GroupIcon size={17}/><span>{name}</span>{!leaf&&<ChevronRight className={cx('group-chevron',expanded&&'open')} size={14}/>}
-      {name==='Inbox'&&notifications.some(n=>!n.read)&&<Counter>{notifications.filter(n=>!n.read).length}</Counter>}</button>
-      {!leaf&&<div id={groupId} className="navigation-children" hidden={!expanded}>{items.map(([id,label,Icon])=><button type="button" className="navigation-row navigation-child" key={id} aria-current={id===location?'page':undefined} onClick={()=>goLink(id)}><Icon size={15}/><span>{config?.navAliases?.[id]||labels[id]||label}</span></button>)}</div>}
-     </div>
-    })}
-   </nav>
-   <div className="sidebar-footer">
-    <button type="button" className="navigation-row rail-expand" aria-label={compact?'Expand navigation':'Collapse navigation'} aria-expanded={!compact} title={compact?'Expand navigation':'Collapse navigation'} onClick={()=>setCompact(!compact)}><PanelLeftClose size={17}/><span>Collapse navigation</span></button>
-    <button type="button" className="navigation-row" aria-label="Help & shortcuts" title="Help & shortcuts" onClick={()=>setMenu('help')}><CircleHelp size={17}/><span>Help & shortcuts</span></button>
-   </div>
-  </aside>
+ const navLoc=({deals:'leads',qualification:'leads',companies:'contacts'} as Record<string,string>)[location]??location
+ const currentGroup=activeNavigation.find(group=>group.items.some(([id])=>id===navLoc))
+ const topGroups=activeNavigation.filter(group=>group.name!=='Settings'&&group.name!=='More')
+ const moreGroup=activeNavigation.find(group=>group.name==='More')
+ if(currentGroup)lastIn[currentGroup.name]=navLoc
+ if(!hydrated)return <div className="boot"><span className="brand-mark"><Grid2X2 size={19}/></span><strong>Cal-Ria-M</strong><span>Loading…</span></div>
+ return <div className="app-shell lq">
+  <div className="ambient" aria-hidden><i/><i/><i/></div>
   <div className="work-area">
-   <header className="topbar">
-     <button aria-label="Open navigation" aria-expanded={mobile} className="icon-button mobile-toggle" onClick={()=>setMobile(!mobile)}><Menu size={20}/></button>
-     <div className="header-context"><strong className="wordmark">Cal-Ria-M</strong>   <div className="sidebar-selector" data-popover>
-     <button className="workspace-select" onClick={()=>toggleMenu('workspace')} aria-expanded={menu==='workspace'} aria-label="Switch workspace"><span className="workspace-mark"><Building2 size={17}/></span><span className="workspace-label"><strong>{config?.brandName||w.name}</strong><small>{w.org}</small></span><ChevronsUpDown className="select-arrow" size={15}/></button>
-     {menu==='workspace'&&<div className="popup sidebar-popup"><div className="popup-label">Workspaces</div>{workspaces.map(x=><button key={x.id} onClick={()=>switchWorkspace(x.id)}><Building2 size={16}/><span>{x.name}<small>{x.org}</small></span>{w.id===x.id&&<Check size={15}/>}</button>)}<button onClick={()=>{setMenu('');setAuth(true)}}><Plus size={16}/> Set up a workspace</button><div className="popup-label">Organisations</div>{[...new Set(workspaces.map(x=>x.org))].map(org=><button key={org} onClick={()=>chooseOrg(org)}><Building2 size={15}/>{org}{org===w.org&&<Check size={14}/>}</button>)}</div>}
+   <header className="lq-top">
+    <div className="lq-brand">
+     <button className="brand-mark" aria-label="Cal-Ria-M overview" onClick={()=>go('dashboard')}><Grid2X2 size={18}/></button>
+     <div className="sidebar-selector" data-popover>
+     <button className="workspace-select" onClick={()=>toggleMenu('workspace')} aria-expanded={menu==='workspace'} aria-label="Change business type"><span className="workspace-mark">{(()=>{const I=typeIcon(w.industry);return <I size={17}/>})()}</span><span className="workspace-label"><strong>{templates[w.industry]?.name??w.name}</strong></span><ChevronsUpDown className="select-arrow" size={15}/></button>
+     {menu==='workspace'&&<div className="popup sidebar-popup lq-types"><div className="popup-label">Business type</div>{workspaces.map(x=>{const I=typeIcon(x.industry);return <button key={x.id} aria-current={w.id===x.id?'true':undefined} onClick={()=>{switchWorkspace(x.id);setMenu('');go('dashboard')}}><span className="lq-type-icon"><I size={17}/></span><span><strong>{templates[x.industry]?.name??x.name}</strong><small>{businessTypes[x.industry]??'Your own setup'}</small></span>{w.id===x.id&&<Check size={15}/>}</button>})}</div>}
    </div>
-<div className="crumbs" aria-label="Current location"><ChevronRight size={13}/><span>{title}</span>{lead&&<><ChevronRight size={13}/><span>{lead.name}</span></>}</div></div>
-     <div className="top-actions">
-      <button className="search-trigger" onClick={openSearch} aria-label="Search and command palette"><Search size={16}/><span>Search anything…</span><kbd>⌘ K</kbd></button>
-      <Button variant="secondary" className="demo-trigger" leadingIcon={RiPlayCircleLine} onClick={()=>{setDemo(true);setMenu('')}} aria-label="Open product walkthrough">Product demo</Button>
-      <div className="top-pop" data-popover><button className="icon-button" title="Quick create" aria-label="Quick create" aria-expanded={menu==='create'} onClick={()=>toggleMenu('create')}><Plus size={20}/></button>{menu==='create'&&<div className="popup"><div className="popup-label">Quick create</div><button onClick={openCreate}><Users size={16}/> New {t.lead.toLowerCase()}</button><button onClick={()=>go('tasks','new')}><ListTodo size={16}/> Create task</button><button onClick={()=>go('quotes','new')}><FileText size={16}/> Create quotation</button><button onClick={()=>go('calendar','new')}><CalendarDays size={16}/> Schedule appointment</button></div>}</div>
-      <div className="top-pop recent-control" data-popover><button className="icon-button" title="Recent records and favourites" aria-label="Recent records and favourites" onClick={()=>toggleMenu('recent')}><Star size={18}/></button>{menu==='recent'&&<div className="popup"><div className="popup-label">Favourites</div>{favs.length?d.leads.filter(l=>favs.includes(l.id)).map(l=><button key={l.id} onClick={()=>openLead(l.id)}><Star size={14}/>{l.name}</button>):<p>No favourites yet.</p>}<div className="popup-label">Recent records</div>{recent.length?recent.map(id=>d.leads.find(l=>l.id===id)).map(l=>l&&<button key={l.id} onClick={()=>openLead(l.id)}><Users size={14}/>{l.name}</button>):<p>No recent records yet.</p>}</div>}</div>
-      <div className="top-pop" data-popover><button className="icon-button bell" title="Notifications" aria-label="Notifications" aria-expanded={menu==='notifications'} onClick={()=>toggleMenu('notifications')}><Bell size={18}/>{notifications.some(n=>!n.read)&&<i/>}</button>{menu==='notifications'&&<div className="popup notice-popup"><div className="popup-label">Notifications <button className="text-link" onClick={state.readNotifications}>Mark all read</button></div>{notifications.map(n=><p key={n.id} className={!n.read?'unread':''}>{n.message}</p>)}</div>}</div>
-      <Button variant="ghost" className="copilot-trigger" leadingIcon={RiChat1Line} aria-label="Open Copilot" aria-pressed={ai} onClick={()=>setAi(!ai)}>Copilot</Button>
-      <div className="top-pop" data-popover><button className="profile-trigger" title="User profile" aria-label="User profile" onClick={()=>toggleMenu('profile')}><Avatar name="Aarav Mehta"/><ChevronDown size={13}/></button>{menu==='profile'&&<div className="popup"><div className="popup-label">Aarav Mehta · {role}</div><label className="profile-role">Demo role<select aria-label="Switch demo role" value={role} onChange={e=>{state.setRole(e.target.value);setMenu('')}}>{[...new Set(['Owner','Admin','Manager','Executive','Viewer','Super Admin',role])].map(r=><option key={r}>{r}</option>)}</select></label><button onClick={()=>{state.toggleTheme();setMenu('')}}>{theme==='light'?<Moon size={16}/>:<Sun size={16}/>} {theme==='light'?'Dark':'Light'} theme</button><button onClick={()=>{setMenu('');setAuth(true)}}><Contact size={16}/> Sign-in and onboarding</button></div>}</div>
-     </div>
+    </div>
+    <nav className="lq-tabs" aria-label="Main navigation" ref={tabsRef}>
+     <span className="lq-pill" aria-hidden style={{inlineSize:pill.w,transform:`translateX(${pill.x}px)`,opacity:pill.w?1:0}}/>
+     {topGroups.map(group=>{const on=group.name===currentGroup?.name;const Icon=group.icon
+      return <button type="button" key={group.name} data-group={group.name} aria-label={group.name} className="lq-tab" aria-current={on?'page':undefined} onClick={()=>goLink(lastIn[group.name]&&group.items.some(([id])=>id===lastIn[group.name])?lastIn[group.name]:group.items[0][0])}>{group.name}</button>})}
+     {moreGroup&&<div className="top-pop" data-popover><button type="button" className="lq-tab" aria-label="More" aria-current={currentGroup?.name==='More'||currentGroup?.name==='Settings'?'page':undefined} aria-expanded={menu==='more'} onClick={()=>toggleMenu('more')}>More<ChevronDown size={14}/></button>{menu==='more'&&<div className="popup lq-more">{[moreGroup,...activeNavigation.filter(g=>g.name==='Settings')].map(g=><div key={g.name}><div className="popup-label">{g.name==='More'?'Automation & AI':'Admin'}</div>{g.items.map(([id,label,Icon])=><button key={id} onClick={()=>{goLink(id);setMenu('')}}><Icon size={15}/>{config?.navAliases?.[id]||labels[id]||label}</button>)}</div>)}</div>}</div>}
+    </nav>
+    <div className="lq-actions">
+     <button className="lq-search" onClick={openSearch} aria-label="Open search"><Search size={16}/><span>Search</span><kbd>⌘K</kbd></button>
+     <button className={cx('lq-ai',ai&&'is-on')} onClick={()=>setAi(!ai)} aria-label="Open Copilot" aria-pressed={ai}><MessageSquareText size={16}/><span>Ask AI</span></button>
+     <div className="top-pop" data-popover><button className="lq-new" aria-label="Quick create" aria-expanded={menu==='create'} disabled={role==='Viewer'} onClick={()=>toggleMenu('create')}><Plus size={17}/><span>New</span></button>{menu==='create'&&<div className="popup"><div className="popup-label">Create</div><button onClick={openCreate}><Users size={16}/> New {t.lead.toLowerCase()}</button>{links.some(l=>l.id==='telecalling')&&<button onClick={()=>go('telecalling')}><AudioLines size={16}/> Start a call</button>}{links.some(l=>l.id==='calendar')&&<button onClick={()=>go('calendar','new')}><CalendarDays size={16}/> Schedule appointment</button>}{links.some(l=>l.id==='quotes')&&<button onClick={()=>go('quotes','new')}><FileText size={16}/> Create quotation</button>}{links.some(l=>l.id==='tasks')&&<button onClick={()=>go('tasks','new')}><ListTodo size={16}/> Create task</button>}</div>}</div>
+     <div className="top-pop" data-popover><button className="lq-round bell" title="Notifications" aria-label="Notifications" aria-expanded={menu==='notifications'} onClick={()=>toggleMenu('notifications')}><Bell size={18}/>{notifications.some(n=>!n.read)&&<i className="lq-dot"/>}</button>{menu==='notifications'&&<div className="popup notice-popup"><div className="popup-label">Notifications <button className="text-link" onClick={state.readNotifications}>Mark all read</button></div>{notifications.map(n=><p key={n.id} className={!n.read?'unread':''}>{n.message}</p>)}</div>}</div>
+     <div className="top-pop" data-popover><button className="profile-trigger" title="User profile" aria-label="User profile" onClick={()=>toggleMenu('profile')}><Avatar name="Aarav Mehta"/></button>{menu==='profile'&&<div className="popup"><div className="popup-label">Aarav Mehta · {role}</div><button onClick={()=>{state.toggleTheme();setMenu('')}}>{theme==='light'?<Moon size={16}/>:<Sun size={16}/>} {theme==='light'?'Dark':'Light'} theme</button><button onClick={()=>{go('settings');setMenu('')}}><Settings size={16}/> Settings and appearance</button><div className="popup-label">Favourites</div>{favs.length?d.leads.filter(l=>favs.includes(l.id)).slice(0,4).map(l=><button key={l.id} onClick={()=>openLead(l.id)}><Star size={14}/>{l.name}</button>):<p>Star a lead to pin it here.</p>}<div className="popup-label">Help</div><button onClick={()=>{setDemo(true);setMenu('')}} aria-label="Open product walkthrough"><RiPlayCircleLine size={16}/> Product walkthrough</button><button onClick={()=>setMenu('help')}><CircleHelp size={16}/> Shortcuts</button><label className="profile-role">Demo role<select aria-label="Switch demo role" value={role} onChange={e=>{state.setRole(e.target.value);setMenu('')}}>{[...new Set(['Owner','Admin','Manager','Executive','Viewer','Super Admin',role])].map(r=><option key={r}>{r}</option>)}</select></label><button onClick={()=>{setMenu('');setAuth(true)}}><Contact size={16}/> Sign-in and onboarding</button></div>}</div>
+    </div>
    </header>
+   {currentGroup&&currentGroup.items.length>1&&<nav className="lq-subnav" aria-label={currentGroup.name+' pages'}>{currentGroup.items.map(([id,label,Icon])=><button type="button" key={id} className="lq-subtab" aria-current={id===navLoc?'page':undefined} onClick={()=>goLink(id)}><Icon size={14}/>{config?.navAliases?.[id]||labels[id]||label}</button>)}</nav>}
    <div className="workspace-scroll">
    <main id="main-content" className="main" onScroll={mainFade.onScroll}><div className="content" key={w.id}>
     {/* Module navigation lives in the primary sidebar. Module views can use local tabs for tightly related work. */}
-    {visiblePage==='estate'?<RealEstateWorkspace key={record} route={record} openLead={openLead}/>:visiblePage==='dashboard'?w.industry==='real'?<RealEstateWorkspace key={record} route={page==='estate'?record:''} openLead={openLead}/>:<Dashboard go={go} openLead={openLead} create={openCreate} onAI={()=>setAi(true)}/>:visiblePage==='leads'||visiblePage==='deals'?(record?<RecordDetail key={record} id={record} onClose={()=>go('leads')} onEdit={()=>setEditor('edit')} onAI={()=>setAi(true)} onFavourite={updateFavourite} favourite={favs.includes(record)}/>:<Records key={visiblePage} deals={visiblePage==='deals'} openLead={openLead} create={openCreate}/>):visiblePage==='quotes'?<Quotations key={w.id} route={record} openLead={openLead}/>:visiblePage==='qualification'?<QualificationWorkspace key={record} route={record} openLead={openLead}/>:visiblePage==='telecalling'?<Telecalling key={record} route={record} openLead={openLead}/>:visiblePage==='projects'?<Projects route={record}/>:visiblePage==='owner-assistant'?<OwnerAssistant/>:visiblePage==='memory'?<BusinessMemory/>:visiblePage==='commercial'?<Commercial/>:visiblePage==='security-controls'?<SecurityControls/>:settings.includes(visiblePage)?<WorkspaceSettings key={visiblePage} page={visiblePage}/>:studios.includes(visiblePage)?<Studios key={visiblePage} page={visiblePage}/>:<Modules key={visiblePage+record} page={visiblePage==='legacy-quotes'?'quotes':visiblePage} route={record} openLead={openLead}/>}
+    {visiblePage==='estate'?<RealEstateWorkspace key={record} route={record} openLead={openLead}/>:visiblePage==='dashboard'?w.industry==='real'?<RealEstateWorkspace key={record} route={page==='estate'?record:''} openLead={openLead}/>:<Home go={go} openLead={openLead} create={openCreate} onAI={()=>setAi(true)}/>:visiblePage==='leads'||visiblePage==='deals'?(record?<RecordDetail key={record} id={record} onClose={()=>go('leads')} onEdit={()=>setEditor('edit')} onAI={()=>setAi(true)} onFavourite={updateFavourite} favourite={favs.includes(record)}/>:<Records key={visiblePage} deals={visiblePage==='deals'} openLead={openLead} create={openCreate}/>):visiblePage==='quotes'?<Quotations key={w.id} route={record} openLead={openLead}/>:visiblePage==='qualification'?<QualificationWorkspace key={record} route={record} openLead={openLead}/>:visiblePage==='telecalling'?<Telecalling key={record} route={record} openLead={openLead}/>:visiblePage==='projects'?<Projects route={record}/>:visiblePage==='owner-assistant'?<OwnerAssistant/>:visiblePage==='memory'?<BusinessMemory/>:visiblePage==='commercial'?<Commercial/>:visiblePage==='security-controls'?<SecurityControls/>:settings.includes(visiblePage)?<WorkspaceSettings key={visiblePage} page={visiblePage}/>:studios.includes(visiblePage)?<Studios key={visiblePage} page={visiblePage}/>:<Modules key={visiblePage+record} page={visiblePage==='legacy-quotes'?'quotes':visiblePage} route={record} openLead={openLead}/>}
    </div></main>
    <ScrollFade progress={mainFade.progress} surfaceClassName="from-background-secondary-default"/>
    </div>
@@ -202,6 +202,6 @@ export function Shell(){
   {editor&&<LeadEditor record={editor==='edit'?lead:undefined} onClose={()=>setEditor('')} onSave={id=>{setEditor('');openLead(id)}}/>}
   {auth&&<Auth onClose={()=>{setAuth(false);go('dashboard')}}/>}
   {ai&&<Copilot key={w.id} onClose={()=>setAi(false)} recordId={record||undefined}/>}
-  {toast&&<NotificationViewport position="bottom-right"><Notification key={noticeId} status="information" role="status" title={toast} dismissible autoDismissDuration={3600} closeLabel="Dismiss notification" onDismiss={()=>setToast('')}/></NotificationViewport>}
+  {toast&&<NotificationViewport position="bottom-right" className="max-[760px]:bottom-24"><Notification key={noticeId} status="information" role="status" title={toast} dismissible autoDismissDuration={3600} closeLabel="Dismiss notification" onDismiss={()=>setToast('')}/></NotificationViewport>}
  </div>
 }

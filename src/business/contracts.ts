@@ -4,7 +4,7 @@ import type {Question} from './industry'
 export type QualificationStatus='Qualified'|'Follow-up required'|'Disqualified'|'Manual review'
 export interface Qualification {leadId:string;answers:Record<string,string>;status:QualificationStatus;evidence:string;next:string;updated:string}
 export type CallLanguage='English'|'Hindi'|'Telugu'|'Mixed'
-export interface DemoCall {id:string;leadId:string;customer:string;campaignId?:string;language:CallLanguage;outcome:'Connected'|'Missed'|'Callback requested';duration:number;date:string;transcript:{offset:number;text:string}[];summary:string;requirements:string;objections:string;callback?:string;notes?:string}
+export interface DemoCall {id:string;leadId:string;customer:string;campaignId?:string;language:CallLanguage;outcome:'Connected'|'Missed'|'Callback requested';duration:number;date:string;transcript:{offset:number;text:string;speaker?:string}[];summary:string;requirements:string;objections:string;callback?:string;notes?:string}
 export interface Campaign {id:string;name:string;leadIds:string[];consentIds:string[];language:CallLanguage;agent:string;schedule:string;script:string;questions:string;retry:number;handover:string}
 export type QuoteMode='Text'|'Voice'|'Image'|'Manual'
 export type QuoteState='Draft'|'Pending approval'|'Approved'|'Sent'|'Accepted'|'Rejected'|'Revision requested'
@@ -20,7 +20,7 @@ export interface Calculation {subtotal:number;discount:number;tax:number;roundin
 export interface Project {id:string;quoteId:string;leadId:string;title:string;owner:string;deadline:string;amount:number;advance:number;status:'Planned'|'In progress'|'Complete';milestones:string;documents:string;created:string}
 export interface QuotationAI {generate(input:{scope:TenantScope;mode:QuoteMode;description:string;draft:QuoteDraft}):Promise<{draft:QuoteDraft;missing:string[];simulated:true}>}
 export interface QualificationService {save(scope:TenantScope,qualification:Qualification):Promise<void>;questions(scope:TenantScope):Promise<Question[]>}
-export interface TelecallingService {simulate(scope:TenantScope,input:{leadId:string;language:CallLanguage;consent:true;campaignId?:string}):Promise<DemoCall>}
+export interface TelecallingService {simulate(scope:TenantScope,input:{leadId:string;language:CallLanguage;consent:true;campaignId?:string;transcript?:{offset:number;text:string;speaker?:string}[];duration?:number;summary?:string}):Promise<DemoCall>}
 export interface QuotationService {save(scope:TenantScope,input:{id?:string;expectedVersion?:number;draft:QuoteDraft;reason:string}):Promise<Quote>;transition(scope:TenantScope,input:{id:string;expectedVersion:number;action:string;note?:string}):Promise<Quote>}
 export interface PriceBookService {list(scope:TenantScope):Promise<PriceItem[]>;save(scope:TenantScope,item:PriceItem,expectedVersion?:number):Promise<PriceItem>}
 export interface TemplateExtractionService {extract(scope:TenantScope,files:{name:string;size:number;type:string}[]):Promise<{template:QuoteTemplate;unapprovedPrices:PriceItem[];simulated:true}>}

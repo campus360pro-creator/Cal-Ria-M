@@ -1,5 +1,5 @@
 'use client'
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
 import {Dropdown,DropdownTrigger,DropdownPopover,DropdownItem} from '@/components/base/dropdown/dropdown'
 import {Button} from '@/components/base/buttons/button'
 import {RiDownloadLine,RiPrinterLine} from '@remixicon/react'
@@ -60,6 +60,8 @@ async function documentImage(source?:string){
   return {data:canvas.toDataURL('image/png'),width:canvas.width,height:canvas.height}
  }catch{return null}
 }
+
+const preload=()=>{void import('jspdf');void import('jspdf-autotable');void import('docx')}
 
 async function exportPDF(input:ExportDocument){
  const [{jsPDF},{autoTable}]=await Promise.all([import('jspdf'),import('jspdf-autotable')])
@@ -141,17 +143,18 @@ async function exportWord(input:ExportDocument){
 }
 
 export function QuoteExport({menu=false,...input}:ExportDocument&{menu?:boolean}){
- const [busy,setBusy]=useState(false),[error,setError]=useState('')
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[open,setOpen]=useState(false)
+ useEffect(()=>{const id=window.setTimeout(preload,1500);return ()=>window.clearTimeout(id)},[])
  async function download(build:(value:ExportDocument)=>Promise<void>){
   setBusy(true);setError('')
   try{await build(input)}catch{setError('The export could not be created. Try again or use Print.')}
   finally{setBusy(false)}
  }
  if(menu)return <div>
-  <Dropdown><DropdownTrigger className="button" isDisabled={busy}><RiDownloadLine size={16} aria-hidden/> Download</DropdownTrigger><DropdownPopover aria-label="Download quotation" variant="compact">
-   <DropdownItem onSelect={()=>void download(exportPDF)}>PDF</DropdownItem>
-   <DropdownItem onSelect={()=>void download(exportWord)}>Word (.docx)</DropdownItem>
-   <DropdownItem onSelect={()=>window.print()}>Print</DropdownItem>
+  <Dropdown isOpen={open} onOpenChange={setOpen}><DropdownTrigger className="button" isDisabled={busy}><RiDownloadLine size={16} aria-hidden/> Download</DropdownTrigger><DropdownPopover aria-label="Download quotation" variant="compact">
+   <DropdownItem onSelect={()=>{setOpen(false);void download(exportPDF)}}>PDF</DropdownItem>
+   <DropdownItem onSelect={()=>{setOpen(false);void download(exportWord)}}>Word (.docx)</DropdownItem>
+   <DropdownItem onSelect={()=>{setOpen(false);window.print()}}>Print</DropdownItem>
   </DropdownPopover></Dropdown>
   {error&&<p role="alert" className="text-body-2-regular text-text-error-primary">{error}</p>}
  </div>

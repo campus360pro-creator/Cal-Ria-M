@@ -1,8 +1,9 @@
 "use client";
+import { AppearancePanel } from './appearance';
 
 import {Switch} from "@/components/base/switch/switch";
 
-import {
+import { Palette,
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bell, Building2, Check, ChevronRight, Columns3,
   Database, FileText, History, LayoutDashboard, ListTree, Mail, Plug2, Settings2,
   ShieldCheck, Users, Wallet
@@ -73,7 +74,7 @@ const platformDefaults: Platform = {
   activity: []
 };
 const settingTabs = [
-  { label: "Workspace", icon: Building2 }, { label: "Industry", icon: ListTree }, { label: "Data model", icon: Database },
+  { label: "Appearance", icon: Palette }, { label: "Workspace", icon: Building2 }, { label: "Industry", icon: ListTree }, { label: "Data model", icon: Database },
   { label: "Pipelines", icon: Columns3 }, { label: "Navigation", icon: Settings2 }, { label: "Dashboards", icon: LayoutDashboard },
   { label: "Communications", icon: Mail }, { label: "Notifications", icon: Bell }
 ];
@@ -192,6 +193,9 @@ function SettingsContent({ page }: { page: string }) {
 
   let content: ReactNode;
   switch (active) {
+    case "Appearance":
+      content = <AppearancePanel />;
+      break;
     case "Workspace":
       content = <>
         <Section title="Branding and regional format" description={workspace.org}>
@@ -404,7 +408,7 @@ function SettingsContent({ page }: { page: string }) {
         <div className="settings-form">
           <CheckField checked={config.assignments} onChange={on => save({ assignments: on }, "Assignment preference saved")}>New record assignments</CheckField>
           <CheckField checked={config.reminders} onChange={on => save({ reminders: on }, "Reminder preference saved")}>Follow-up reminders</CheckField>
-          <CheckField checked={config.digest} onChange={on => save({ digest: on }, "Digest preference saved")}>Weekly workspace digest</CheckField>
+          <CheckField checked={config.digest} onChange={on => save({ digest: on }, "Digest preference saved")}>Weekly business digest</CheckField>
         </div>
       </Section>;
       break;
@@ -452,7 +456,7 @@ function SettingsContent({ page }: { page: string }) {
     case "Permissions":
       content = <>
         <Section title="Demo role" description="Role switching affects the frontend demonstration. Production authorisation requires server-side checks.">
-          <label className="settings-label">View workspace as<select aria-label="View workspace as" className="settings-control" value={role} onChange={event => setRole(event.target.value)}>
+          <label className="settings-label">View the CRM as<select aria-label="View workspace as" className="settings-control" value={role} onChange={event => setRole(event.target.value)}>
             {Array.from(new Set([...demonstrationRoles, role])).map(item => <option key={item}>{item}</option>)}
           </select></label>
         </Section>
@@ -569,7 +573,7 @@ function SettingsContent({ page }: { page: string }) {
   }
 
   return <>
-    <div className="page-heading"><div><h1>{page === "platform" ? "Platform administration" : page === "admin" ? "Organisation administration" : "Workspace settings"}</h1></div></div>
+    <div className="page-heading"><div><h1>{page === "platform" ? "Platform administration" : page === "admin" ? "Administration" : "Workspace settings"}</h1></div></div>
     <div className="settings-layout">
     <nav className="settings-nav" aria-label={page === "platform" ? "Platform administration" : "Settings sections"}>
       {tabs.map(({ label, icon: Icon }) => <button key={label} type="button" aria-current={active === label ? "page" : undefined} onClick={() => setActive(label)}><Icon size={15} />{label}</button>)}
@@ -723,7 +727,7 @@ export function Auth({ onClose }: { onClose: () => void }) {
         {!reset && <label>Work email<input name="email" defaultValue={account.email} type="email" autoComplete="username" placeholder="you@example.test" required /></label>}
         {!forgot && <label>{reset ? "New password" : "Password"}<input name="password" type="password" autoComplete={signup || reset ? "new-password" : "current-password"} minLength={signup || reset ? 8 : 1} required /></label>}
         {reset && <label>Confirm password<input name="confirm" type="password" autoComplete="new-password" minLength={8} required /></label>}
-        <Btn submit primary>{signup ? "Continue to workspace" : forgot ? "Preview recovery link" : reset ? "Reset password" : "Sign in"}<ArrowRight size={14} /></Btn>
+        <Btn submit primary>{signup ? "Continue to setup" : forgot ? "Preview recovery link" : reset ? "Reset password" : "Sign in"}<ArrowRight size={14} /></Btn>
       </form>
       <div className="settings-auth-actions">
         {mode === "signin" ? <>
@@ -736,17 +740,17 @@ export function Auth({ onClose }: { onClose: () => void }) {
     body = <form className="settings-form" onSubmit={event => {
       const form = submitData(event);
       const next = { org: valueOf(form, "org"), name: valueOf(form, "workspace"), industry: valueOf(form, "industry"), businessType: valueOf(form, "businessType"), invite: valueOf(form, "invite"), brandName: valueOf(form, "brandName") };
-      if (!next.org || !next.name) return setStatus("Enter an organisation name and workspace name.");
+      if (!next.org || !next.name) return setStatus("Enter your business name.");
       setWorkspace(next);
       setModules(templates[next.industry].modules);
       setReview(proposal(next.industry));
       nav("configuration");
     }}>
       <div className="settings-fields">
-        <label>Organisation name<input name="org" defaultValue={workspace.org} required /></label>
-        <label>Workspace name<input name="workspace" defaultValue={workspace.name} required /></label>
-        <label>Industry<select aria-label="Industry" name="industry" value={workspace.industry} onChange={e=>{setWorkspace({...workspace,industry:e.target.value});setSegment("");setQuestions("")}}>{Object.entries(templates).map(([id, item]) => <option key={id} value={id}>{item.name}</option>)}</select></label>
-        <label>Business type<select aria-label="Business type" name="businessType" defaultValue={workspace.businessType}><option>Private limited company</option><option>Partnership</option><option>Sole proprietor</option><option>Non-profit</option><option>Other</option></select></label>
+        <label>Business name<input name="org" defaultValue={workspace.org} required /></label>
+        <input type="hidden" name="workspace" value={templates[workspace.industry]?.name ?? "My business"} />
+        <label>Type of business<select aria-label="Industry" name="industry" value={workspace.industry} onChange={e=>{setWorkspace({...workspace,industry:e.target.value});setSegment("");setQuestions("")}}>{Object.entries(templates).map(([id, item]) => <option key={id} value={id}>{item.name}</option>)}</select></label>
+        <label>Company type<select aria-label="Company type" name="businessType" defaultValue={workspace.businessType}><option>Private limited company</option><option>Partnership</option><option>Sole proprietor</option><option>Non-profit</option><option>Other</option></select></label>
       </div>
       <label>Sub-industry<select aria-label="Sub-industry" value={segment||getPack(workspace.industry).segments[0]} onChange={e=>setSegment(e.target.value)}>{getPack(workspace.industry).segments.map(name=><option key={name}>{name}</option>)}</select></label>
       <label>Brand display name<input name="brandName" defaultValue={workspace.brandName} placeholder="Optional" /></label>
@@ -784,13 +788,13 @@ export function Auth({ onClose }: { onClose: () => void }) {
       <details><summary>Enabled modules</summary><div className="settings-fields">{allModules.map(item => <CheckField key={item} checked={modules.includes(item) || coreModules.includes(item)} disabled={coreModules.includes(item)} onChange={on => setModules(toggleItem(modules, item, on))}>{moduleLabel(item)}</CheckField>)}</div></details>
       <details><summary>Qualification and quotation setup</summary><label>Qualification questions · optional override<textarea rows={4} value={questions} onChange={e=>setQuestions(e.target.value)} placeholder={getPack(workspace.industry).questions.map(q=>q.label).join("\n")}/></label><label>Existing quotation samples · optional<input type="file" multiple accept=".pdf,.docx,.xlsx,.csv,.jpg,.jpeg,.png" onChange={e=>setSamples(Array.from(e.target.files??[]))}/></label><p className="settings-muted">Upload 5–10 examples to create a layout draft. Review and approve prices after setup.</p></details>
       <details><summary>Dashboard metrics</summary><div className="settings-fields">{widgets.map(item => <CheckField key={item} checked={review.dashboards.includes(item)} onChange={on => setReview({ ...review, dashboards: toggleItem(review.dashboards, item, on) })}>{item}</CheckField>)}</div></details>
-      <div className="settings-auth-actions"><Btn onClick={() => nav("configuration")}><ArrowLeft size={14} />Back</Btn><Btn submit primary disabled={completing}>Create workspace<Check size={14} /></Btn></div>
+      <div className="settings-auth-actions"><Btn onClick={() => nav("configuration")}><ArrowLeft size={14} />Back</Btn><Btn submit primary disabled={completing}>Create my CRM<Check size={14} /></Btn></div>
     </form>;
   } else {
     body = <div className="settings-stack">
       <div className="settings-line"><strong>{workspace.brandName || workspace.name}</strong><span className="settings-status">{templates[workspace.industry].name}</span></div>
       <div className="settings-muted">{workspace.org} · {modules.length} enabled modules</div>
-      <Btn primary onClick={onClose}>Open workspace<ChevronRight size={14} /></Btn>
+      <Btn primary onClick={onClose}>Open my CRM<ChevronRight size={14} /></Btn>
     </div>;
   }
 

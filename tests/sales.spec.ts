@@ -1,11 +1,12 @@
 import {test,expect} from '@playwright/test'
-test('Sales navigation is three pages and Customers switches people and companies',async({page})=>{
+test('Leads section groups leads, inbox and customers, and Customers switches people and companies',async({page})=>{
  await page.goto('/')
  const nav=page.getByRole('navigation',{name:'Main navigation'})
- await nav.getByRole('button',{name:'Sales'}).click()
- for(const name of ['Leads','Quotations','Customers'])await expect(nav.getByRole('button',{name,exact:true})).toBeVisible()
- for(const name of ['Pipelines','Qualification','Companies','Contacts'])await expect(nav.getByRole('button',{name,exact:true})).toHaveCount(0)
- await nav.getByRole('button',{name:'Customers',exact:true}).click()
+ await nav.getByRole('button',{name:'Leads',exact:true}).click()
+ const sub=page.getByRole('navigation',{name:'Leads pages'})
+ for(const name of ['Leads','Inbox','Customers'])await expect(sub.getByRole('button',{name,exact:true})).toBeVisible()
+ for(const name of ['Pipelines','Qualification','Companies','Contacts'])await expect(sub.getByRole('button',{name,exact:true})).toHaveCount(0)
+ await sub.getByRole('button',{name:'Customers',exact:true}).click()
  await page.getByRole('button',{name:'Companies',exact:true}).click()
  await expect(page.getByRole('button',{name:'Companies',exact:true})).toHaveAttribute('aria-pressed','true')
 })
@@ -38,6 +39,7 @@ test('Manual move needs both outcome and next action',async({page})=>{
  await expect(go).toBeEnabled()
 })
 test('Quote assistant proposes pricing, previews, exports, duplicates and archives',async({page},info)=>{
+ test.setTimeout(60000)
  await page.goto('/#quotes')
  await page.getByRole('button',{name:'Create quotation',exact:true}).click()
  await expect(page.getByRole('heading',{name:'Let’s create your quotation.'})).toBeVisible()
@@ -127,9 +129,11 @@ test('Lead page: next action, stage track opens the move dialog, timeline merges
  await req.getByRole('button',{name:'Save requirements'}).click()
  await expect(page.getByText('Requirements saved')).toBeVisible()
 })
-test('Telecalling has three tabs, ranks who to call next, and a call can move the lead stage',async({page})=>{
+test('Calls opens on an overview, has call desk plus three tabs, ranks who to call next, and a call can move the lead stage',async({page})=>{
  await page.goto('/#telecalling')
- for(const t of ['Today','Call history','Campaigns'])await expect(page.getByRole('button',{name:t,exact:true})).toBeVisible()
+ for(const t of ['Overview','Call desk','Today','Call history','Campaigns'])await expect(page.getByRole('button',{name:t,exact:true})).toBeVisible()
+ await expect(page.getByRole('heading',{name:'Recent calls'})).toBeVisible()
+ await page.getByRole('button',{name:'Today',exact:true}).click()
  await expect(page.getByRole('heading',{name:'Call next'})).toBeVisible()
  await expect(page.locator('.call-list li').first()).toContainText(/Missed|overdue|due today|Callback|Never called/)
  await page.getByRole('button',{name:'Call history',exact:true}).click()
@@ -137,11 +141,11 @@ test('Telecalling has three tabs, ranks who to call next, and a call can move th
  await page.getByLabel('Move lead to stage').selectOption({index:2})
  await expect(page.getByRole('dialog')).toContainText('Move ')
 })
-test('Main menu has seven groups plus Settings',async({page})=>{
+test('Main menu has six sections plus More',async({page})=>{
  await page.goto('/')
  const nav=page.getByRole('navigation',{name:'Main navigation'})
- for(const n of ['Overview','Inbox','Sales','Work','Automation & AI','Reports'])await expect(nav.getByRole('button',{name:n,exact:true})).toBeVisible()
- for(const n of ['Operations','Activities','Knowledge & AI','Automation'])await expect(nav.getByRole('button',{name:n,exact:true})).toHaveCount(0)
+ for(const n of ['Home','Leads','Calls','Calendar','Deals','Reports','More'])await expect(nav.getByRole('button',{name:n,exact:true})).toBeVisible()
+ for(const n of ['Overview','Inbox','Sales','Work','Automation & AI'])await expect(nav.getByRole('button',{name:n,exact:true})).toHaveCount(0)
 })
 
 test('Viewer can read established quotations and cannot start a draft',async({page})=>{

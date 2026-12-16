@@ -2,10 +2,10 @@ import {expect,test} from '@playwright/test'
 
 test('real estate dashboard uses live seeded records and single primary navigation',async({page},info)=>{
  await page.goto('/')
- await page.getByRole('button',{name:'Switch workspace'}).click()
- await page.getByRole('button',{name:/Hyderabad sales/}).click()
+ await page.getByRole('button',{name:'Change business type'}).click()
+ await page.getByRole('button',{name:/^Real estate/}).click()
  await expect(page.getByRole('heading',{name:'Real estate overview'})).toBeVisible()
- await expect(page.getByText('DEMO WORKSPACE')).toBeVisible()
+ await expect(page.getByText('DEMO DATA')).toBeVisible()
  await expect(page.getByRole('button',{name:/New leads 24/})).toBeVisible()
  await expect(page.locator('.estate-primary-metric')).toHaveCount(5)
  await expect(page.locator('.estate-primary-metric').nth(1)).toContainText('Qualified')
@@ -19,8 +19,9 @@ test('real estate dashboard uses live seeded records and single primary navigati
 
 test('guided demo opens the relevant route and confirms reset before changing sample data',async({page},info)=>{
  await page.goto('/')
- await page.getByRole('button',{name:'Switch workspace'}).click()
- await page.getByRole('button',{name:/Hyderabad sales/}).click()
+ await page.getByRole('button',{name:'Change business type'}).click()
+ await page.getByRole('button',{name:/^Real estate/}).click()
+ await page.getByRole('button',{name:'User profile'}).click()
  await page.getByRole('button',{name:'Open product walkthrough'}).click()
  const dialog=page.getByRole('dialog',{name:'Product walkthrough'})
  await expect(dialog.getByText('Step 1 of 15')).toBeVisible()
@@ -38,8 +39,8 @@ test('guided demo opens the relevant route and confirms reset before changing sa
 
 test('real estate overview fits laptop, tablet and mobile viewports',async({page},info)=>{
  await page.goto('/')
- await page.getByRole('button',{name:'Switch workspace'}).click()
- await page.getByRole('button',{name:/Hyderabad sales/}).click()
+ await page.getByRole('button',{name:'Change business type'}).click()
+ await page.getByRole('button',{name:/^Real estate/}).click()
  await expect(page.getByRole('heading',{name:'Real estate overview'})).toBeVisible()
  for(const width of [1920,1440,1280,1024,768,390]){
   await page.setViewportSize({width,height:1000})
@@ -49,6 +50,7 @@ test('real estate overview fits laptop, tablet and mobile viewports',async({page
   if(process.env.CRM_REFINEMENT_SCREENSHOTS&&[1440,390].includes(width))await page.screenshot({path:info.outputPath(`real-estate-overview-${width}.png`),fullPage:true})
  }
  await page.setViewportSize({width:390,height:844})
+ await page.getByRole('button',{name:'User profile'}).click()
  await page.getByRole('button',{name:'Open product walkthrough'}).click()
  const dialog=page.getByRole('dialog',{name:'Product walkthrough'})
  await expect(dialog).toBeVisible()

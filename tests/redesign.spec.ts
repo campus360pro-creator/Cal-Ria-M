@@ -7,10 +7,10 @@ const routes = [
  ['payments','Payments'], ['marketing','Marketing'], ['analytics','Analytics'],
  ['intelligence','Lead intelligence'], ['research','Research studio'], ['agents','Agent studio'],
  ['voice','Voice studio'], ['automation','Automation studio'], ['knowledge','Knowledge base'],
- ['qualification','Lead qualification'], ['telecalling','Telecalling'], ['quotes/new','New quotation'],
+ ['qualification','Lead qualification'], ['telecalling','Calls'], ['quotes/new','create your quotation'],
  ['quotes/templates','Quotation templates'], ['quotes/price-books','Price books'], ['quotes/approvals','Quotations'],
  ['projects','Operations'], ['owner-assistant','WhatsApp owner assistant'], ['memory','Business memory'],
- ['commercial','Subscription and usage'], ['security-controls','Security and data'], ['settings','Settings'], ['admin','Administration'], ['platform','Platform administration']
+ ['commercial','Subscription and usage'], ['security-controls','Security and data'], ['settings','Settings'], ['admin','Administration']
 ]
 const viewports=[['desktop',1440,1000],['laptop',1100,780],['tablet',820,1000],['mobile',390,844]] as const
 
@@ -39,25 +39,21 @@ for(const [device,width,height] of viewports){
  })
 }
 
-test('labeled sidebar collapses and preserves workspace and organisation switching',async({page})=>{
+test('top tabs, More menu and sub-tabs navigate and preserve business type switching',async({page})=>{
  await page.goto('/')
  const nav=page.getByRole('navigation',{name:'Main navigation'})
- await expect(nav.getByRole('button',{name:'Overview',exact:true})).toHaveAttribute('aria-current','page')
- await expect(nav.getByRole('button',{name:'Research studio'})).toBeHidden()
- await nav.getByRole('button',{name:'Automation & AI',exact:true}).click()
- await expect(nav.getByRole('button',{name:'Research studio'})).toBeVisible()
- await page.getByRole('button',{name:'Collapse navigation'}).click()
- await expect(nav.getByRole('button',{name:'Research studio'})).toBeHidden()
- await page.getByRole('button',{name:'Expand navigation'}).click()
- await nav.getByRole('button',{name:'Research studio'}).click()
+ await expect(nav.getByRole('button',{name:'Home',exact:true})).toHaveAttribute('aria-current','page')
+ await nav.getByRole('button',{name:'More',exact:true}).click()
+ await page.locator('.lq-more').getByRole('button',{name:'Research',exact:true}).click()
  await expect(page.getByRole('heading',{name:'Research studio'})).toBeVisible()
- await expect(nav.getByRole('button',{name:'Research studio'})).toHaveAttribute('aria-current','page')
- await page.getByRole('button',{name:'Collapse navigation'}).click()
- await page.getByRole('button',{name:'Switch workspace'}).click()
- await page.getByRole('button',{name:'Habitat Collective',exact:true}).click()
+ await expect(nav.getByRole('button',{name:'More',exact:true})).toHaveAttribute('aria-current','page')
+ await nav.getByRole('button',{name:'Leads',exact:true}).click()
+ await expect(page.getByRole('navigation',{name:'Leads pages'}).getByRole('button',{name:'Leads',exact:true})).toHaveAttribute('aria-current','page')
+ await page.getByRole('button',{name:'Change business type'}).click()
+ await page.getByRole('button',{name:/^Real estate/}).click()
  await expect(page.getByRole('button',{name:'New enquiry',exact:true})).toBeVisible()
- await page.getByRole('button',{name:'Switch workspace'}).click()
- await page.getByRole('button',{name:/Admissions desk/}).click()
+ await page.getByRole('button',{name:'Change business type'}).click()
+ await page.getByRole('button',{name:/^Admissions/}).click()
  await expect(page.getByRole('button',{name:'New student enquiry',exact:true})).toBeVisible()
 })
 
@@ -91,7 +87,8 @@ test('industry labels and forms remain usable across all templates',async({page}
   ['auto','vehicle enquiry','Preferred vehicle','Vehicles'],
   ['interiors','client enquiry','Property type','Services'],
   ['services','prospect','Service requirement','Service catalogue'],
-  ['health','service enquiry','Service requested','Services'],
+  ['health','patient enquiry','Department','Departments'],
+  ['loans','loan enquiry','Loan type','Loan products'],
   ['retail','customer enquiry','Product interest','Products'],
   ['travel','trip enquiry','Destination','Packages'],
   ['recruitment','candidate','Target role',''],
@@ -125,11 +122,11 @@ test('command palette searches within the current workspace and opens linked rec
  await page.getByRole('menuitem',{name:/Confirm next appointment/}).click()
  await expect(page.getByRole('dialog',{name:'Confirm next appointment'})).toBeVisible()
  await page.keyboard.press('Escape')
- await page.getByRole('button',{name:'Switch workspace'}).click()
- await page.getByRole('button',{name:/Hyderabad sales/}).click()
+ await page.getByRole('button',{name:'Change business type'}).click()
+ await page.getByRole('button',{name:/^Real estate/}).click()
  await page.keyboard.press('Control+k')
  await input.fill('Cedar Heights')
  await page.getByRole('menuitem').getByText('Cedar Heights',{exact:true}).click()
  await expect(page.getByRole('heading',{name:'Cedar Heights',exact:true})).toBeVisible()
- await expect(page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Projects & inventory'})).toHaveAttribute('aria-current','page')
+ await expect(page.getByRole('navigation',{name:'Deals pages'}).getByRole('button',{name:'Inventory',exact:true})).toHaveAttribute('aria-current','page')
 })

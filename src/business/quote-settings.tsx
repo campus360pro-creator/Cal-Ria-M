@@ -10,7 +10,7 @@ import type {PriceItem,QuoteTemplate} from './contracts'
 import {DocumentPreview,inr} from './quote-document'
 import {Empty,Feedback,Heading,navigate,Section,useFeedback,useObjectURL} from './ui'
 
-const newPrice=():PriceItem=>({id:uid(),name:'',category:'Service',unit:'unit',cost:0,rate:0,tax:0,effective:day(),validUntil:'',status:'Pending',version:1,source:'Workspace price book'})
+const newPrice=():PriceItem=>({id:uid(),name:'',category:'Service',unit:'unit',cost:0,rate:0,tax:0,effective:day(),validUntil:'',status:'Pending',version:1,source:'Price book'})
 function csvRows(text:string){
  const lines:string[][]=[]
  let line:string[]=[], cell='',quoted=false

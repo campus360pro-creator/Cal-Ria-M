@@ -20,7 +20,7 @@ import {Modal,ModalBody,ModalHeader} from '@/components/base/modal/modal'
 import {DatePicker} from '@/components/base/date-picker/date-picker'
 import {NumberField} from '@/components/base/number-field/number-field'
 import {parseDate} from '@internationalized/date'
-import {RiSparkling2Line,RiMoreLine,RiFileAddLine,RiLayoutGridLine,RiFileCopyLine} from '@remixicon/react'
+import {RiMoreLine,RiFileAddLine,RiLayoutGridLine,RiFileCopyLine} from '@remixicon/react'
 import {ScrollFade,useScrollFade} from '@/components/foundations/scroll-fade/scroll-fade'
 import {QuoteCanvas} from './quote-canvas'
 import {QuoteLineEditor} from './quote-line-editor'
@@ -101,7 +101,6 @@ export function Quotations({route='',openLead}:{route?:string;openLead:(id:strin
      {canApprove(role)&&<DropdownItem onSelect={()=>setRulesOpen(true)}>Approval rules</DropdownItem>}
     </DropdownPopover></Dropdown>
    </div>
-   {!readOnly&&<Button className="quotation-quiet" size="small" variant="ghost" leadingIcon={RiSparkling2Line} onClick={()=>navigate('quotes','new')}>Draft with assistant</Button>}
   </div>
   {visible==='Reports'&&<QuoteInsights quotes={b.quotes.filter(q=>!q.archivedAt)}/>}
   {visible==='Version history'?<Section title="Version history"><ul className="business-timeline">{b.quotes.flatMap(q=>q.versions.map(v=>({q,v}))).sort((a,b)=>b.v.created.localeCompare(a.v.created)).map(({q,v})=><li key={q.id+v.number}><button className="text-link" onClick={()=>navigate('quotes',q.id)}>{q.number} · v{v.number}</button><span>{v.reason}</span><small>{v.actor} · {formatDate(v.created)}</small></li>)}</ul>{!b.quotes.length&&<Empty text="No recorded versions yet."/>}</Section>:<section className="panel business-table-panel">
@@ -157,7 +156,7 @@ function quoteNextStep(quote:Quote,role:string){
 }
 
 function quoteExamples(industry:string){
- const examples:Record<string,string[]>={real:['Quote for a 2 BHK apartment','Include parking charges'],interiors:['Quote for modular kitchen installation','Add two site visits'],education:['Quote for an enrolment package'],events:['Quote for a 100-guest event']}
+ const examples:Record<string,string[]>={real:['Quote for a 2 BHK apartment','Include parking charges'],interiors:['Quote for modular kitchen installation','Add two site visits'],education:['Quote for an enrolment package'],health:['Estimate for a full-body check-up','Add a follow-up consultation'],loans:['Fee quote for a ₹40 lakh home loan','Add document pickup charges'],general:['Quote for 10 software licences','Add one year of support'],events:['Quote for a 100-guest event']}
  return examples[industry]??['Quote for a site visit and installation','2 hours of support at INR 2500 each']
 }
 
@@ -216,11 +215,13 @@ function QuoteComposer({initialLead,initialDraft,quote,close,entry}:{initialLead
  const [fromQuote,setFromQuote]=useState(false)
  const conversationFade=useScrollFade()
  const conversationEnd=useRef<HTMLDivElement>(null)
- const [mobile,setMobile]=useState(entry==='edit'||entry==='template'||initialDraft||previous?'Preview':'Assistant')
+ const [mobile,setMobile]=useState(entry==='edit'||entry==='template'||initialDraft||previous?'Preview':'Details')
+ const [side,setSide]=useState<'Steps'|'Ask AI'>('Steps')
  const [picker,setPicker]=useState<'customer'|'price'|null>(entry==='opportunity'?'customer':null)
  const [input,setInput]=useState('')
  const [files,setFiles]=useState<File[]>([])
  const [proposal,setProposal]=useState<QuoteProposal|null>(null)
+ useEffect(()=>{if(proposal)setSide('Ask AI')},[proposal])
  const [conversation,setConversation]=useState<{request:string;changes:string[]}[]>([])
  const [savedQuote,setSavedQuote]=useState<{id:string;version:number}>()
  const activePackage=Math.min(active,draft.packages.length-1)
@@ -277,20 +278,27 @@ function QuoteComposer({initialLead,initialDraft,quote,close,entry}:{initialLead
  </CommandPalette>
  if(!workspaceOpen&&session.status!=='Recovered from this browser')return <div className="quotation-entry quotation-quiet">
   <Button variant="ghost" size="small" leadingIcon={RiArrowLeftLine} onClick={exit}>Quotations</Button>
-  <div className="quotation-entry-content">
-   <div className="flex flex-col gap-2"><h1 className="text-title-1-medium text-text-primary">Let’s create your quotation.</h1><p className="text-body-regular text-text-secondary">Describe the job or paste a customer request to start a draft.</p></div>
+  <div className="quotation-entry-content qs-start">
+   <div className="flex flex-col gap-2"><h1 className="text-title-1-medium text-text-primary">Let’s create your quotation.</h1><p className="text-body-regular text-text-secondary">Two quick choices, then you edit the details on the next screen.</p></div>
    <Feedback {...feedback}/>
-   <QuoteCapture label="Quote instructions" submitLabel="Generate quotation" value={input} onChange={setInput} initialAttachments={files} onAttachmentsChange={setFiles} onSubmit={attachments=>void propose(attachments)} busy={feedback.busy}/>
-   <div className="flex flex-wrap items-center gap-2">
-    <Button size="small" variant="secondary" onClick={()=>setPicker('customer')}>{draft.customer||'Link customer or deal'}</Button>
-    <span className="ms-auto text-caption-1-semibold text-text-secondary">Demo mode · image and speech extraction unavailable</span>
-   </div>
-   <div className="flex flex-wrap gap-2" aria-label="Example prompts">{quoteExamples(workspace.industry).map(example=><Button size="small" variant="secondary" key={example} onClick={()=>setInput(example)}>{example}</Button>)}</div>
-   <div className="flex flex-wrap gap-2 border-t border-separator-border pt-4">
-    <Button variant="ghost" leadingIcon={RiFileAddLine} onClick={()=>{setWorkspaceOpen(true);setMobile('Preview')}}>Blank document</Button>
-    <Button variant="ghost" leadingIcon={RiLayoutGridLine} onClick={()=>{setWorkspaceOpen(true);setMobile('Preview');setPanel('template')}}>Use a template</Button>
-    <Button variant="ghost" leadingIcon={RiFileCopyLine} onClick={()=>setFromQuote(true)}>Existing quotation</Button>
-   </div>
+   <section className="qs-step" aria-labelledby="qs-who"><span className="qs-num" aria-hidden>1</span><div className="qs-body">
+    <h2 id="qs-who" className="text-headline-medium text-text-primary">Who is it for?</h2>
+    <div className="flex flex-wrap items-center gap-2"><Button size="small" variant="secondary" onClick={()=>setPicker('customer')}>{draft.customer||'Choose a customer'}</Button><span className="text-body-2-regular text-text-tertiary">{draft.customer?'Linked to their lead, calls and history.':'Optional now. You can add it later.'}</span></div>
+   </div></section>
+   <section className="qs-step" aria-labelledby="qs-how"><span className="qs-num" aria-hidden>2</span><div className="qs-body">
+    <h2 id="qs-how" className="text-headline-medium text-text-primary">How do you want to start?</h2>
+    <div className="qs-ai">
+     <p className="text-body-medium text-text-primary">Describe it and AI drafts the items and prices</p>
+     <QuoteCapture label="Quote instructions" submitLabel="Generate quotation" value={input} onChange={setInput} initialAttachments={files} onAttachmentsChange={setFiles} onSubmit={attachments=>void propose(attachments)} busy={feedback.busy}/>
+     <div className="flex flex-wrap gap-2" aria-label="Example prompts">{quoteExamples(workspace.industry).map(example=><Button size="small" variant="secondary" key={example} onClick={()=>setInput(example)}>{example}</Button>)}</div>
+    </div>
+    <p className="qs-or text-body-2-regular text-text-tertiary">or</p>
+    <div className="qs-choices">
+     <button type="button" className="qs-choice" aria-label="Use a template" onClick={()=>{setWorkspaceOpen(true);setMobile('Preview');setPanel('template')}}><RiLayoutGridLine size={20} aria-hidden/><span><strong>Use a template</strong><small>Start from a saved layout and items</small></span></button>
+     <button type="button" className="qs-choice" aria-label="Blank document" onClick={()=>{setWorkspaceOpen(true);setMobile('Preview')}}><RiFileAddLine size={20} aria-hidden/><span><strong>Blank document</strong><small>Add items and prices yourself</small></span></button>
+     <button type="button" className="qs-choice" aria-label="Existing quotation" onClick={()=>setFromQuote(true)}><RiFileCopyLine size={20} aria-hidden/><span><strong>Existing quotation</strong><small>Copy one you sent before</small></span></button>
+    </div>
+   </div></section>
   </div>
   {customerPicker}
   {fromQuote&&<CommandPalette isOpen shortcut={false} aria-label="Choose an existing quotation" onOpenChange={setFromQuote} onAction={key=>{
@@ -319,10 +327,22 @@ function QuoteComposer({initialLead,initialDraft,quote,close,entry}:{initialLead
    </div>
   </header>
   <Feedback {...feedback}/>
-  <div className="quote-mobile-tabs"><Tabs items={['Assistant','Preview']} active={mobile} onSelect={setMobile}/></div>
+  <div className="quote-mobile-tabs"><Tabs items={['Details','Preview']} active={mobile} onSelect={setMobile}/></div>
   <div className="quote-studio quotation-editor-grid" data-mobile-panel={mobile}>
    <section className="quote-assistant-panel quotation-conversation" aria-label="Quotation assistant">
-    <div className="flex items-center justify-between border-b border-separator-border px-4 py-3"><h2 className="text-headline-medium">Assistant</h2><Chip variant="caption" color="soft">Demo mode</Chip></div>
+    <div className="qs-side-tabs" role="tablist" aria-label="Editor panel">{(['Steps','Ask AI'] as const).map(s=><button key={s} type="button" role="tab" aria-selected={side===s} onClick={()=>setSide(s)}>{s==='Steps'?'Details':'Ask AI'}</button>)}<Chip variant="caption" color="soft">Demo mode</Chip></div>
+    {side==='Steps'&&<div className="qs-steps">
+     <section className="qs-row"><span className="qs-num" aria-hidden>1</span><div className="qs-body"><h3>Customer</h3><p>{draft.customer||'No customer yet'}</p><Button size="small" variant="secondary" disabled={readOnly} onClick={()=>setPicker('customer')}>{draft.customer?'Change customer':'Choose a customer'}</Button></div></section>
+     <section className="qs-row"><span className="qs-num" aria-hidden>2</span><div className="qs-body"><h3>Items and prices</h3>
+      <ul className="qs-lines">{pkg.lines.filter(l=>l.description.trim()).map(l=><li key={l.id}><span>{l.description}</span><small>{l.quantity} × {l.rate===null?'—':inr(l.rate)}</small></li>)}</ul>
+      {!pkg.lines.some(l=>l.description.trim())&&<p>No items yet</p>}
+      <div className="flex flex-wrap gap-2"><Button size="small" variant="secondary" disabled={readOnly} onClick={()=>openEditor('lines')}>Edit items</Button><Button size="small" variant="ghost" disabled={readOnly} onClick={()=>setPicker('price')}>Add from price list</Button></div>
+     </div></section>
+     <section className="qs-row"><span className="qs-num" aria-hidden>3</span><div className="qs-body"><h3>Payment and terms</h3><p>Valid until {draft.validUntil||'—'}{draft.advance?` · advance ${inr(draft.advance)}`:''}</p><div className="flex flex-wrap gap-2"><Button size="small" variant="secondary" disabled={readOnly} onClick={()=>openEditor('payment')}>Payment schedule</Button><Button size="small" variant="ghost" disabled={readOnly} onClick={()=>openEditor('terms')}>Edit terms</Button></div></div></section>
+     <div className="qs-total"><span>Grand total</span><strong>{inr(calculate(draft,pkg).total)}</strong></div>
+     {issues.length>0&&<p className="text-body-2-regular text-text-secondary">Still to confirm: {issues.slice(0,2).join(' · ')}</p>}
+    </div>}
+    {side==='Ask AI'&&<>
     <div className="relative min-h-0 flex-1">
      <div className="quotation-conversation-scroll" onScroll={conversationFade.onScroll} tabIndex={0} aria-label="Conversation history">
       {conversation.length===0&&!proposal&&<p className="text-body-regular text-text-secondary">Ask to add an item, change a quantity, or update payment terms.</p>}
@@ -340,6 +360,7 @@ function QuoteComposer({initialLead,initialDraft,quote,close,entry}:{initialLead
      <ScrollFade progress={conversationFade.progress}/>
     </div>
     {!readOnly&&<div className="p-3"><QuoteCapture compact label="Instructions or customer message" value={input} onChange={setInput} initialAttachments={files} onAttachmentsChange={setFiles} onSubmit={attachments=>void propose(attachments)} busy={feedback.busy||!!proposal}/></div>}
+    </>}
    </section>
    <div className="quote-document-panel">
     <QuoteCanvas><DocumentPreview brand={workspace.org} number={quote?.number??'Draft'} draft={draft} pkg={pkg} onEdit={readOnly||proposal?undefined:openEditor}/></QuoteCanvas>

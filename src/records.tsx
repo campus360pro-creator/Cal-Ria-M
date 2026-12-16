@@ -1,5 +1,5 @@
 'use client'
-import {useMemo,useState,type ReactNode} from 'react'
+import {useMemo,useRef,useState,type ReactNode} from 'react'
 import {Modal,ModalHeader,ModalBody,type ModalSize} from '@/components/base/modal/modal'
 import {Avatar as BoardAvatar} from '@/components/base/avatar/avatar'
 import {Tabs,TabList,Tab,TabPanel} from '@/components/base/tabs/tabs'
@@ -22,6 +22,7 @@ import {business,current,taskSeed} from './business/model'
 import {navigate} from './business/ui'
 import {Requirements} from './business/lead-requirements'
 import {Avatar,InboxDot} from './dashboard'
+import {useFlip} from './flip'
 import {seedOperations,type OpsData} from './operations-data'
 
 function useData(){
@@ -121,6 +122,8 @@ function parseCsv(raw:string) {
 export function Records({deals,openLead,create}:{deals:boolean;openLead:(id:string)=>void;create:()=>void}) {
  const {d,t,scope,role,patch,notify}=useData()
  const [view,setView]=useState(deals?'Board':'Table'),[filters,setFilters]=useState(defaultFilters),[showFilters,setShowFilters]=useState(false),[showCols,setShowCols]=useState(false),[visible,setVisible]=useState<Column[]>([...columns]),[sorting,setSorting]=useState<SortingState>([{id:'created',desc:true}]),[page,setPage]=useState(0),[selected,setSelected]=useState<string[]>([]),[dialog,setDialog]=useState(''),[viewName,setViewName]=useState(''),[importRows,setImportRows]=useState<string[][]>([]),[importError,setImportError]=useState(''),[over,setOver]=useState('')
+ const boardRef=useRef<HTMLDivElement>(null),[dragId,setDragId]=useState('')
+ useFlip(boardRef,d.leads.map(l=>l.id+l.stage).join())
  const quickViews=(d.extra.leadViews as SavedView[]|undefined)??[]
  const matching=useMemo(()=>d.leads.filter(l=>(!filters.stage||l.stage===filters.stage)&&(!filters.owner||l.owner===filters.owner)&&(!filters.source||l.source===filters.source)&&(!filters.verification||l.verified===(filters.verification==='verified'))&&[l.name,l.company,l.email,l.phone,...l.tags].join(' ').toLowerCase().includes(filters.query.toLowerCase())),[d.leads,filters])
  // TanStack Table supplies the same ordered rows to the table, board and list.
@@ -165,15 +168,16 @@ export function Records({deals,openLead,create}:{deals:boolean;openLead:(id:stri
  }
  const renderValue=(l:Lead,c:Column)=>{
    if(c==='Stage')return <span className="badge"><InboxDot index={d.stages.indexOf(l.stage)}/>{l.stage}</span>
-   if(c==='Value')return money(l.value)
+   if(c==='Value')return <span className="lq-num">{money(l.value)}</span>
    if(c==='Verification')return <span className={`badge ${l.verified?'high':''}`}>{l.verified?<Check size={12}/>:null}{l.verified?'Verified':'Unverified'}</span>
-   if(c==='Intent')return `${l.intent}/100`
+   if(c==='Intent')return <span className="lq-intent" data-level={l.intent>=75?'hot':l.intent>=50?'warm':'cool'} aria-label={`Intent ${l.intent} out of 100`}><span className="lq-track"><i style={{inlineSize:`${l.intent}%`}}/></span><b>{l.intent}</b></span>
    return String(l[colKey[c]]||'—')
  }
  const toggleOne=(id:string)=>setSelected(s=>s.includes(id)?s.filter(x=>x!==id):[...s,id])
  const allShown=shown.length>0&&shown.every(l=>selected.includes(l.id))
  return <>
    <div className="page-heading"><div><h1>{deals?`${t.deal} pipeline`:plural(t.lead)}</h1><p>{deals?'Manage stages and track opportunity value.':'Manage prospects, ownership and qualification in one place.'}</p></div><div className="page-actions"><button className="button" onClick={csv}><Download size={15}/> Export</button><button className="button" disabled={role==='Viewer'} onClick={()=>{setImportRows([]);setImportError('');setDialog('import')}}><Upload size={15}/> Import</button><button className="button primary" disabled={role==='Viewer'} onClick={create}><Plus size={16}/> New {t.lead.toLowerCase()}</button></div></div>
+   <div className="lq-stage-strip" role="group" aria-label="Filter by stage"><button type="button" aria-pressed={!filters.stage} onClick={()=>setFilter('stage','')}><span>All</span><strong>{d.leads.length}</strong></button>{d.stages.map((stage,i)=><button type="button" key={stage} aria-pressed={filters.stage===stage} onClick={()=>setFilter('stage',filters.stage===stage?'':stage)}><InboxDot index={i}/><span>{stage} <strong>{d.leads.filter(l=>l.stage===stage).length}</strong></span></button>)}</div>
    {deals&&<div className="deal-summary panel"><span><strong>{money(filtered.reduce((n,l)=>n+l.value,0))}</strong> Pipeline value</span><span><strong>{money(filtered.reduce((n,l)=>n+l.value*(['Lost','On Hold'].includes(l.stage)?0:l.stage==='Deal Closed'?1:Math.max(0.15,(d.stages.indexOf(l.stage)+1)/d.stages.length)),0))}</strong> Weighted forecast</span><span><strong>{filtered.length}</strong> Opportunities</span></div>}
    <div className="record-toolbar">
      <div className="segmented" aria-label="Record view">{([['Table',Table2],['Board',GitBranch],['List',LayoutList]] as const).map(([v,Icon])=><button key={v} aria-pressed={view===v} onClick={()=>switchView(v)}><Icon size={15}/> {v}</button>)}</div>
@@ -186,11 +190,11 @@ export function Records({deals,openLead,create}:{deals:boolean;openLead:(id:stri
    {showFilters&&<div className="filter-row"><select aria-label="Filter by stage" value={filters.stage} onChange={e=>setFilter('stage',e.target.value)}><option value="">All stages</option>{d.stages.map(s=><option key={s}>{s}</option>)}</select><select aria-label="Filter by owner" value={filters.owner} onChange={e=>setFilter('owner',e.target.value)}><option value="">All owners</option>{owners.map(o=><option key={o}>{o}</option>)}</select><select aria-label="Filter by source" value={filters.source} onChange={e=>setFilter('source',e.target.value)}><option value="">All sources</option>{sources.map(o=><option key={o}>{o}</option>)}</select><select aria-label="Filter by verification" value={filters.verification} onChange={e=>setFilter('verification',e.target.value)}><option value="">All verification statuses</option><option value="verified">Verified</option><option value="unverified">Unverified</option></select><button className="button" onClick={()=>{setFilters(defaultFilters);setPage(0);setSelected([])}}>Clear filters</button></div>}
    {showCols&&view==='Table'&&<div className="filter-row">{columns.map(c=><label className="check-label" key={c}><input type="checkbox" checked={visible.includes(c)} onChange={()=>setVisible(visible.includes(c)?visible.filter(x=>x!==c):[...visible,c])}/>{c}</label>)}</div>}
    {!!selected.length&&<div className="filter-row selection"><strong>{selected.length} selected</strong><select aria-label="Bulk assign" value="" onChange={e=>move(selected,'owner',e.target.value)}><option value="">Assign owner</option>{owners.map(o=><option key={o}>{o}</option>)}</select><select aria-label="Bulk stage" value="" onChange={e=>move(selected,'stage',e.target.value)}><option value="">Change stage</option>{d.stages.map(s=><option key={s}>{s}</option>)}</select><button className="button danger" disabled={role==='Viewer'} onClick={()=>setDialog('delete')}><Trash2 size={15}/> Delete</button></div>}
-   {view==='Board'?<div className="board">{d.stages.map((stage,i)=>{
+   {view==='Board'?<div className="board" ref={boardRef}>{d.stages.map((stage,i)=>{
      const records=filtered.filter(l=>l.stage===stage)
      return <section className={`board-column ${over===stage?'drop-active':''}`} key={stage} onDragOver={e=>{e.preventDefault();setOver(stage)}} onDragLeave={e=>{if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))setOver('')}} onDrop={e=>{e.preventDefault();setOver('');move([e.dataTransfer.getData('text/plain')],'stage',stage)}}>
        <header><span><InboxDot index={i}/>{stage}</span><span className="badge">{records.length}</span></header><p>{money(records.reduce((n,l)=>n+l.value,0))}</p>
-       {records.map((l,j)=><article className="board-record panel" draggable={role!=='Viewer'} onDragStart={e=>{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',l.id)}} onDragEnd={()=>setOver('')} key={l.id}><button className="record-name" onClick={()=>openLead(l.id)}><Avatar name={l.name} index={j}/><span><strong>{l.name}</strong><small>{l.company}</small></span></button>{l.custom['next-action']&&<p className="next-line">Next: {l.custom['next-action']}</p>}<div><strong>{money(l.value)}</strong><select disabled={role==='Viewer'} aria-label={`Move ${l.name}`} value={l.stage} onChange={e=>move([l.id],'stage',e.target.value)}>{d.stages.map(s=><option key={s}>{s}</option>)}</select></div></article>)}
+       {records.map((l,j)=><article data-flip={l.id} className={`board-record panel${dragId===l.id?' is-dragging':''}`} draggable={role!=='Viewer'} onDragStart={e=>{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',l.id);setDragId(l.id)}} onDragEnd={()=>{setOver('');setDragId('')}} key={l.id}><button className="record-name" onClick={()=>openLead(l.id)}><Avatar name={l.name} index={j}/><span><strong>{l.name}</strong><small>{l.company}</small></span></button>{l.custom['next-action']&&<p className="next-line">Next: {l.custom['next-action']}</p>}<div><strong>{money(l.value)}</strong><select disabled={role==='Viewer'} aria-label={`Move ${l.name}`} value={l.stage} onChange={e=>move([l.id],'stage',e.target.value)}>{d.stages.map(s=><option key={s}>{s}</option>)}</select></div></article>)}
        {!records.length&&<p className="board-empty">No records in this stage</p>}
      </section>})}</div>:<section className="panel record-panel">
      {view==='Table'?<div className="table-wrap"><table><thead><tr><th><input type="checkbox" aria-label="Select page" checked={allShown} onChange={()=>setSelected(s=>allShown?s.filter(id=>!shown.some(l=>l.id===id)):[...new Set([...s,...shown.map(l=>l.id)])])}/></th><th><button onClick={()=>sortBy('name')}>Name {sort.id==='name'&&(sort.desc?<ArrowDown size={12}/>:<ArrowUp size={12}/>)}</button></th>{columns.filter(c=>visible.includes(c)).map(c=><th key={c}><button onClick={()=>sortBy(colKey[c])}>{c} {sort.id===colKey[c]&&(sort.desc?<ArrowDown size={12}/>:<ArrowUp size={12}/>)}</button></th>)}</tr></thead><tbody>{shown.map((l,i)=><tr key={l.id}><td><input type="checkbox" aria-label={`Select ${l.name}`} checked={selected.includes(l.id)} onChange={()=>toggleOne(l.id)}/></td><td><button className="record-name" onClick={()=>openLead(l.id)}><Avatar name={l.name} index={i}/><span><strong>{l.name}</strong><small>{l.email}</small></span></button></td>{columns.filter(c=>visible.includes(c)).map(c=><td key={c}>{renderValue(l,c)}</td>)}</tr>)}</tbody></table></div>:<div className="record-list">{shown.map((l,i)=><article key={l.id}><button className="record-name" onClick={()=>openLead(l.id)}><Avatar name={l.name} index={i}/><span><strong>{l.name}</strong><small>{l.company} · {l.owner}</small></span></button>{renderValue(l,'Stage')}{money(l.value)}</article>)}</div>}
@@ -293,7 +297,7 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
       {tab==='Related'&&<div className="customer-relationships">
        <section><h3>Quotations</h3><ul className="customer-related">{quotes.map(q=><li key={q.id}><button onClick={()=>navigate('quotes',q.id)}>{q.number} · {q.state}<small>{current(q).draft.title}</small></button></li>)}</ul>{!quotes.length&&<p className="muted">No quotations yet.</p>}<Button variant="secondary" onClick={()=>navigate('quotes','new-'+id)}>Create quotation</Button></section>
        <section><h3>Appointments</h3><ul className="customer-related">{tasks.filter(task=>task.kind==='Appointment').map(task=><li key={task.id}><button onClick={()=>navigate('calendar',task.id)}>{task.title}<small>{task.date} · {task.status}</small></button></li>)}{visits.map(visit=><li key={visit.id}><button onClick={()=>navigate('estate','visits~'+visit.id)}>Site visit · {visit.status}<small>{visit.location}</small></button></li>)}</ul></section>
-       {property&&<section><h3>Shortlisted properties</h3><ul className="customer-related">{units.map(unit=><li key={unit.id}><button onClick={()=>navigate('estate','inventory~'+unit.projectId)}>{property.projects.find(p=>p.id===unit.projectId)?.name} · {unit.name}<small>{money(unit.price)}</small></button></li>)}</ul><Button variant="secondary" onClick={()=>navigate('estate','match~'+id)}>Property matching</Button></section>}
+       {property&&<section><h3>Shortlisted properties</h3><ul className="customer-related">{units.map(unit=><li key={unit.id}><button onClick={()=>navigate('estate','inventory~'+unit.projectId)}>{property.projects.find(p=>p.id===unit.projectId)?.name} · {unit.name}<small>{money(unit.price)}</small></button></li>)}</ul><Button variant="secondary" onClick={()=>navigate('estate','match~'+id)}>Find more properties</Button></section>}
       </div>}
      </TabPanel>
     </Tabs>

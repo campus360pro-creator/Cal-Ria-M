@@ -15,13 +15,14 @@ function template(name:string,lead:string,deal:string,catalog:string,booking:str
   return {name,lead,deal,catalog,booking,appointment,stages,metrics,modules,workflow:`New ${lead.toLowerCase()} → Validate contact → Assign owner`,fields:fieldNames.map((label,i)=>({id:label.toLowerCase().replaceAll(' ','-'),label,type:i===1?'date':'text',required:false}))}
 }
 export const templates:Record<string,Template> = {
-  general:template('General business','Lead','Deal','Catalogue','Bookings','Meetings',['New lead','Contacted','Qualified','Proposal','Won'],['Business requirement','Decision date'],['Total leads','Pipeline value']),
+  general:template('Sales & services','Lead','Deal','Catalogue','Bookings','Meetings',['New lead','Contacted','Qualified','Proposal','Won'],['Business requirement','Decision date'],['Total leads','Pipeline value']),
   real:template('Real estate','Enquiry','Property deal','Properties','Bookings','Site visits',['New Lead','Contacted','Qualified','Interested','Properties Shared','Site Visit Scheduled','Site Visit Completed','Negotiation','Booking','Deal Closed','Lost','On Hold'],['Preferred locality','Site visit date','Unit preference'],['Property enquiries','Inventory pipeline']),
-  education:template('Education','Student enquiry','Admission','Courses','Admissions','Counselling',['New enquiry','Counselling','Application','Fee pending','Admitted'],['Course preference','Intake date'],['Student enquiries','Admission pipeline']),
+  education:template('Admissions','Student enquiry','Admission','Courses','Admissions','Counselling',['New enquiry','Counselling','Application','Fee pending','Admitted'],['Course preference','Intake date'],['Student enquiries','Admission pipeline']),
   auto:template('Automobile','Vehicle enquiry','Sales order','Vehicles','Reservations','Test drives',['New enquiry','Test drive','Quote sent','Finance','Delivered'],['Preferred vehicle','Test drive date'],['Vehicle enquiries','Order pipeline']),
-  interiors:template('Interior design','Client enquiry','Design project','Services','Projects','Consultations',['New enquiry','Consultation','Measurement','Proposal','Signed'],['Property type','Measurement date','Design brief'],['Client enquiries','Project pipeline']),
+  interiors:template('Interiors','Client enquiry','Design project','Services','Projects','Consultations',['New enquiry','Consultation','Measurement','Proposal','Signed'],['Property type','Measurement date','Design brief'],['Client enquiries','Project pipeline']),
   services:template('IT & professional services','Prospect','Engagement','Service catalogue','Contracts','Discovery meetings',['New prospect','Discovery','Scoping','Proposal','Contracted'],['Service requirement','Discovery date'],['Prospects','Engagement pipeline']),
-  health:template('Healthcare','Service enquiry','Service request','Services','Appointments','Appointments',['New request','Contacted','Scheduled','Confirmed','Completed'],['Service requested','Appointment date'],['Service enquiries','Service pipeline'],moduleIds.filter(id=>id!=='marketing')),
+  health:template('Hospital','Patient enquiry','Treatment plan','Departments','Appointments','Appointments',['New enquiry','Called back','Appointment booked','Visited','Follow-up due','Treatment started'],['Department','Preferred appointment date','Symptoms or reason'],['Patient enquiries','Treatment pipeline'],moduleIds.filter(id=>id!=='marketing')),
+  loans:template('Loans','Loan enquiry','Loan application','Loan products','Disbursals','Document pickups',['New enquiry','Eligibility check','Documents pending','Sent to lender','Sanctioned','Disbursed'],['Loan type','Document pickup date','Monthly income'],['Loan enquiries','Loan amount in process']),
   retail:template('Retail','Customer enquiry','Order','Products','Reservations','Consultations',['New enquiry','Contacted','Quoted','Payment pending','Fulfilled'],['Product interest','Delivery date'],['Customer enquiries','Order pipeline']),
   travel:template('Travel','Trip enquiry','Itinerary','Packages','Reservations','Trip planning',['New enquiry','Planning','Itinerary sent','Deposit due','Confirmed'],['Destination','Departure date'],['Trip enquiries','Itinerary pipeline']),
   recruitment:template('Recruitment','Candidate','Placement','Open roles','Placements','Interviews',['New candidate','Screening','Interview','Offer','Placed'],['Target role','Interview date'],['Candidates','Placement pipeline'],moduleIds.filter(id=>id!=='catalog')),
@@ -36,7 +37,16 @@ export const sources=['Website','Referral','Google Ads','WhatsApp','Meta Ads','W
 const people=['Ananya Rao','Rahul Desai','Kavya Menon','Rohan Iyer','Meera Shah','Arjun Nair','Diya Kapoor','Siddharth Jain','Sneha Kulkarni','Aditya Banerjee','Ishita Verma','Karan Malhotra','Aditi Sinha','Vikram Das','Nisha Pillai','Dev Joshi','Sana Khan','Kabir Roy','Ayesha Mirza','Harsh Gupta','Rekha Shetty','Yash Prasad','Nandini Bhat','Manav Sen']
 const intakeDays=[0,0.5,1,1.6,2.5,3,3.4,4,4.5,5,6,7,8,9,10,11,13,17,17.5,18,19,21,23,26]
 const companies=['Aster & Co.','Bluepeak Systems','Meridian Labs','Solstice Advisory','Evergreen Ventures','Terraworks','Cedarline Studio','Nexora Technologies']
-const workspaces:Workspace[]=[{id:'hq',name:'Sales workspace',org:'Caliberont Technologies',industry:'general'},{id:'habitat',name:'Hyderabad sales',org:'Habitat Collective',industry:'real'},{id:'academy',name:'Admissions desk',org:'Meridian Academy',industry:'education'}]
+// One demo per business type. `org` is only the sample business name printed on quotations.
+const workspaces:Workspace[]=[
+ {id:'habitat',name:'Real estate',org:'Habitat Collective',industry:'real'},
+ {id:'studio',name:'Interiors',org:'Nest & Grain Interiors',industry:'interiors'},
+ {id:'academy',name:'Admissions',org:'Meridian Academy',industry:'education'},
+ {id:'clinic',name:'Hospital',org:'Sunrise Multispeciality Hospital',industry:'health'},
+ {id:'hq',name:'Sales & services',org:'Caliberont Technologies',industry:'general'},
+ {id:'lending',name:'Loans',org:'Trustline Loan Services',industry:'loans'},
+]
+export const businessTypes:Record<string,string>={real:'Projects, site visits and bookings',interiors:'Consultations, designs and site work',education:'Enquiries, counselling and admissions',health:'Patient calls and appointments',general:'Leads, proposals and deals',loans:'Applications, documents and disbursals'}
 export const isSeedWorkspace=(id:string)=>workspaces.some(w=>w.id===id)
 const sampleRequirements:Record<string,string[]> = {
  general:['Vendor consolidation','Quarterly support','New branch rollout'],
@@ -45,7 +55,8 @@ const sampleRequirements:Record<string,string[]> = {
  auto:['Hybrid crossover','City touring edition','Compact hatchback'],
  interiors:['2 BHK apartment','Independent villa','Commercial office'],
  services:['Infrastructure migration','Product discovery','Managed support'],
- health:['Administrative registration','Appointment availability','Billing desk follow-up'],
+ health:['Cardiology','Orthopaedics','General medicine'],
+ loans:['Home loan','Personal loan','Business loan'],
  retail:['Commercial supply kit','Everyday supply bundle','Installation service'],
  travel:['Coorg','Munnar','Goa'],
  recruitment:['Account manager','Product designer','Operations analyst'],
@@ -63,7 +74,7 @@ function initial(workspace:Workspace,seed=true):WorkspaceData {
       custom[field.id]=field.type==='date'?new Date(stamp+(i%12+1)*86400000).toISOString().slice(0,10):index===0?requirements[segment]:detail
     }
     const realEstateStages=[0,1,2,3,4,5,6,7,8,9,10,11,0,2,4,6,8,9,1,3,5,7,9,10]
-    return {id:`${workspace.id}-${i}`,name,company:workspace.industry==='general'?companies[i%companies.length]:workspace.org,email:name.toLowerCase().replace(' ','.')+'@example.com',phone:`+91 90000 ${10000+i}`,stage:workspace.industry==='real'?t.stages[realEstateStages[i%realEstateStages.length]]:t.stages[[0,2,1,3,2,4,1,0][i%8]],owner:owners[i%4],source,value:(65000+(i*37000)%430000)*(workspace.industry==='real'?18:1),intent:45+(i*13)%55,risk:(i*17)%76,verified:i%4!==0,created,tags:[['Inbound','Priority','Partner'][i%3]],custom,activity:[{id:`seed-${i}`,text:`Received via ${source}`,date:created}]}
+    return {id:`${workspace.id}-${i}`,name,company:workspace.industry==='general'?companies[i%companies.length]:workspace.org,email:name.toLowerCase().replace(' ','.')+'@example.com',phone:`+91 90000 ${10000+i}`,stage:workspace.industry==='real'?t.stages[realEstateStages[i%realEstateStages.length]]:t.stages[[0,2,1,3,2,4,1,0][i%8]],owner:owners[i%4],source,value:(65000+(i*37000)%430000)*(workspace.industry==='real'?18:workspace.industry==='loans'?6:workspace.industry==='health'?0.4:1),intent:45+(i*13)%55,risk:(i*17)%76,verified:i%4!==0,created,tags:[['Inbound','Priority','Partner'][i%3]],custom,activity:[{id:`seed-${i}`,text:`Received via ${source}`,date:created}]}
   }):[]
   return {leads,stages:[...t.stages],fields:t.fields,modules:[...t.modules],extra:{}}
 }
@@ -90,9 +101,13 @@ export const useCRM=create<State>()(persist((set)=>({
   return {db:{...s.db,[w.id]:initial(w,workspaces.some(item=>item.id===w.id))}}
  }),
  setRole:role=>set({role}),toggleTheme:()=>set(s=>({theme:s.theme==='light'?'dark':'light'}))
-}),{name:'cal-ria-workspaces-v1',skipHydration:true,version:1,migrate:(persisted)=>{
+}),{name:'cal-ria-workspaces-v1',skipHydration:true,version:3,migrate:(persisted,version)=>{
  const state=persisted as State
  if(!state?.db||!state.workspaces)return state
+ // v2: workspaces became business types; rename the seeded ones and add the new types.
+ const seeded=Object.fromEntries(workspaces.map(w=>[w.id,w]))
+ state.workspaces=[...workspaces.map(w=>({...w,industry:state.workspaces.find(x=>x.id===w.id)?.industry??w.industry})),...state.workspaces.filter(w=>!seeded[w.id])]
+ for(const w of workspaces)if(!state.db[w.id]||(version<3&&w.id==='lending'))state.db={...state.db,[w.id]:initial(w)}
  const legacy=['New enquiry','Contacted','Site visit','Negotiation','Booked']
  const names:Record<string,string>={'New enquiry':'New Lead','Site visit':'Site Visit Scheduled','Booked':'Booking'}
  const db={...state.db}

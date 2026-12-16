@@ -5,6 +5,7 @@ import './globals.css'
 import './design-system.css'
 import './business.css'
 import './workspace.css'
+import './lucent.css'
 
 export const metadata:Metadata={title:'Cal-Ria-M | CRM Workspace',description:'Caliberont Technologies CRM workspace'}
 export default function RootLayout({children}:{children:React.ReactNode}) {

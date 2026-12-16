@@ -6,7 +6,8 @@ import {Pagination} from '@/components/base/pagination/pagination'
 import {Chip} from '@/components/base/badges/chip'
 import {Avatar} from '@/components/base/avatar/avatar'
 import { Dialog as WorkspaceDialog } from "./records";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useFlip } from "./flip";
 import {
   ArrowDownToLine, ArrowLeft, ArrowRight, Building2, CalendarDays, Check, ChevronDown,
   CircleCheck, Inbox, Mail, MessageCircle, Paperclip, Phone, Plus,
@@ -165,7 +166,10 @@ function Editor({ collection, row, title, owners, data, people, customFields, sa
   </Dialog>;
 }
 
-function Calendar({ rows, view, create }: { rows: LocalRecord[]; view: (row: LocalRecord) => void; create: (date: string) => void }) {
+function Calendar({ rows, view, create, move }: { rows: LocalRecord[]; view: (row: LocalRecord) => void; create: (date: string) => void; move?: (id: string, date: string) => void }) {
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [over, setOver] = useState(""), [dragId, setDragId] = useState("");
+  useFlip(gridRef, rows.map(r => r.id + r.date).join());
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const shift = (offset: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + offset, 1));
   const offset = (month.getDay() + 6) % 7;
@@ -175,14 +179,14 @@ function Calendar({ rows, view, create }: { rows: LocalRecord[]; view: (row: Loc
       <button className="op-button" onClick={() => setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}>Today</button>
       <button className="op-icon" title="Previous month" onClick={() => shift(-1)}><ArrowLeft size={15}/></button><button className="op-icon" title="Next month" onClick={() => shift(1)}><ArrowRight size={15}/></button>
     </div></div>
-    <div className="op-calendar-scroll"><div className="op-calendar-grid">
+    <div className="op-calendar-scroll"><div className="op-calendar-grid" ref={gridRef}>
       {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(name => <span key={name} className="op-weekday">{name}</span>)}
       {Array.from({ length: Math.ceil((offset + count) / 7) * 7 }, (_, index) => {
         const date = dateKey(new Date(month.getFullYear(), month.getMonth(), index - offset + 1));
         const inMonth = index >= offset && index < offset + count;
-        return <div key={date} className={"op-day" + (inMonth ? "" : " outside")}>
+        return <div key={date} className={"op-day" + (inMonth ? "" : " outside") + (over === date ? " drop-active" : "")} onDragOver={move ? e => { e.preventDefault(); setOver(date); } : undefined} onDragLeave={e => { if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setOver(""); }} onDrop={move ? e => { e.preventDefault(); setOver(""); const id = e.dataTransfer.getData("text/plain"); if (id) move(id, date); } : undefined}>
           <button className={"op-day-number" + (date === day() ? " today" : "")} onClick={() => create(date)} title={"Create activity for " + formatDay(date)}>{Number(date.slice(-2))}</button>
-          {rows.filter(row => row.date === date).map(row => <button key={row.id} className="op-event" onClick={() => view(row)} title={row.title}>{row.title}</button>)}
+          {rows.filter(row => row.date === date).map(row => <button key={row.id} data-flip={row.id} data-kind={String(row.kind ?? "")} className={"op-event" + (dragId === row.id ? " is-dragging" : "")} draggable={!!move} onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", row.id); setDragId(row.id); }} onDragEnd={() => { setOver(""); setDragId(""); }} onClick={() => view(row)} title={row.title + (move ? " · drag to another day to reschedule" : "")}>{row.title}</button>)}
         </div>;
       })}
     </div></div>
@@ -456,7 +460,7 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
       {compare && period && <div className="op-panel op-insight"><strong>Previous {period} days</strong><p>{previousCampaigns.reduce((sum, row) => sum + Number(row.leads), 0)} leads · {rupees(previousCampaigns.reduce((sum, row) => sum + Number(row.amount), 0))} spend</p></div>}
     </>}
     {page === "marketing" && marketingTab === "Integrations" && <IntegrationSetup readOnly={readOnly} rows={data.integrations} update={change => update("integrations", change)} notify={notify}/>}
-    {page === "calendar" && <Calendar rows={rows} view={row => setViewId(row.id)} create={date => { if (!readOnly) create(date); }}/>}
+    {page === "calendar" && <Calendar rows={rows} view={row => setViewId(row.id)} create={date => { if (!readOnly) create(date); }} move={readOnly ? undefined : (id, date) => { const row = rows.find(r => r.id === id); if (!row || row.date === date) return; update(collection, list => list.map(r => r.id === id ? { ...r, date } : r)); notify(`${row.title || itemName} moved to ${formatDay(date)}`); }}/>}
     {isList && marketingTab !== "Integrations" && <div className="op-panel">
       <div className="op-toolbar"><SearchField shape="rounded" aria-label={"Search " + title.toLowerCase()} placeholder={"Search " + title.toLowerCase()} value={query} onChange={value=>{setQuery(value);setPart(0);}}/>
       {page === "tasks" && <select aria-label="Task scope" value={scope} onChange={event => { setScope(event.target.value); setPart(0); }}><option>All tasks</option><option>My tasks</option><option>Team tasks</option></select>}

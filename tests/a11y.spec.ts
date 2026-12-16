@@ -7,7 +7,7 @@ async function scan(page:Page,label:string){
  const bad=r.violations.filter(v=>['serious','critical'].includes(v.impact??''))
  expect(bad.map(v=>`${label}: ${v.id} (${v.impact}) ${v.nodes.slice(0,3).map(n=>n.target.join(' ')).join(' | ')}`),label).toEqual([])
 }
-const pages:[string,string][]=[['Overview','dashboard'],['Leads table','leads'],['Lead detail','leads/hq-1'],['Quotations overview','quotes'],['Quotation composer','quotes/new'],['Customers','contacts'],['Companies','companies'],['Telecalling today','telecalling'],['Inbox','inbox'],['Tasks','tasks'],['Calendar','calendar']]
+const pages:[string,string][]=[['Overview','dashboard'],['Leads table','leads'],['Lead detail','leads/hq-1'],['Quotations overview','quotes'],['Quotation composer','quotes/new'],['Customers','contacts'],['Companies','companies'],['Telecalling call desk','telecalling'],['Inbox','inbox'],['Tasks','tasks'],['Calendar','calendar']]
 for(const dark of [false,true])for(const [label,route] of pages)test(`axe ${dark?'dark':'light'}: ${label}`,async({page})=>{
  await page.goto('/#'+route)
  if(dark)await page.evaluate(()=>document.documentElement.classList.add('dark'))
@@ -35,7 +35,9 @@ test('axe: board, stage-move dialog (manual and auto), quotation options, call p
  await page.goto('/#telecalling')
  await page.getByRole('button',{name:'Call history',exact:true}).click();await scan(page,'Call history')
  await page.locator('tbody .text-link').first().click();await page.waitForTimeout(500);await scan(page,'Call page')
- await page.goto('/#telecalling');await page.getByRole('button',{name:'Campaigns',exact:true}).click();await scan(page,'Campaigns')
+ await page.goto('/#telecalling');await scan(page,'Calls overview')
+ await page.getByRole('button',{name:'Call desk',exact:true}).click();await expect(page.getByText('Up next',{exact:true})).toBeVisible();await scan(page,'Call desk')
+ await page.goto('/#telecalling');await page.getByRole('button',{name:'Campaigns',exact:true}).click();await expect(page.getByRole('heading',{name:'Call campaigns'})).toBeVisible();await scan(page,'Campaigns')
 })
 test('keyboard: stage dialog opens, traps focus, Escape closes and returns focus',async({page})=>{
  await page.goto('/#leads')
