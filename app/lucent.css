@@ -453,6 +453,9 @@
 .app-shell.lq .business-tabs button{border-radius:999px;padding:7px 16px;border:0;color:var(--color-text-secondary)}
 .app-shell.lq .business-tabs button[aria-selected=true],.app-shell.lq .business-tabs button[aria-current=page],.app-shell.lq .business-tabs button[aria-pressed=true]{background:var(--color-accent-800);color:var(--color-text-white)}
 .app-shell.lq .business-tabs button::after{display:none}
+/* The selected pill is teal with white text; the label span carries its own utility colour (dark), which fails contrast on teal. Inherit instead, and do not fade colours so a scan right after a click never sees a half-way colour. */
+.app-shell.lq .business-tabs button,.app-shell.lq .business-tabs button span{transition:none}
+.app-shell.lq .business-tabs button[aria-selected=true] span,.app-shell.lq .business-tabs button[aria-current=page] span,.app-shell.lq .business-tabs button[aria-pressed=true] span{color:inherit}
 .app-shell.lq :is(.business-page>.panel,.business-page section.panel){border-radius:22px}
 .app-shell.lq .business-page{display:grid;gap:18px}
 
