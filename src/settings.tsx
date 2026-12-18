@@ -9,7 +9,10 @@ import { Palette,
   ShieldCheck, Users, Wallet
 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCRM, templates, uid } from "./crm";
+import { api, ApiError, keys, type Res } from "./api/client";
+import { useSession } from "./api/session";
 import {getPack} from "./business/industry";
 import {extractionService, saveBusinessSettings, saveTemplate} from "./business/model";
 import "./settings.css";
@@ -587,8 +590,8 @@ type AuthMode = "signin" | "signup" | "forgot" | "reset" | "workspace" | "config
 type Review = { stages: string; fieldLabels: string; agents: string; followUp: string; reply: string; dashboards: string[] };
 
 const authCopy: Record<AuthMode, { title: string; description: string }> = {
-  signin: { title: "Sign in to Cal-Ria-M", description: "Open your demonstration CRM workspace." },
-  signup: { title: "Create a demo account", description: "Set up a workspace for your business." },
+  signin: { title: "Sign in to Cal-Ria-M", description: "Open your CRM workspace." },
+  signup: { title: "Create your account", description: "Set up a workspace for your business." },
   forgot: { title: "Reset your password", description: "Use a sample email address to preview the recovery flow." },
   reset: { title: "Set a new password", description: "Choose a demonstration password to complete the recovery preview." },
   workspace: { title: "Set up your workspace", description: "Choose an industry and invite the people who will use your CRM." },
@@ -651,6 +654,27 @@ export function Auth({ onClose }: { onClose: () => void }) {
   }, []);
   useEffect(() => { heading.current?.focus(); }, [mode]);
   const nav = (next: AuthMode, nextStatus = "") => { setMode(next); setStatus(nextStatus); };
+  // Live auth (CRM-0197/0198): every step below that has an API calls it; the session then drives the shell.
+  const client = useQueryClient();
+  const session = useSession().data;
+  const providers = useQuery({ queryKey: keys.providers, queryFn: () => api<Res<"authProviders">>("GET", "/v1/auth/providers"), retry: false });
+  const catalog = useQuery({ queryKey: keys.catalog, queryFn: () => api<Res<"industryTemplates">>("GET", "/v1/catalog/industry-templates", { query: { limit: 100 } }), enabled: Boolean(session) && mode === "workspace", retry: false });
+  const [busy, setBusy] = useState(false);
+  // No reachable server (proxy error or network): the dialog runs as the offline demo and says so; nothing is saved.
+  const offline = providers.error instanceof ApiError && (providers.error.status === 0 || providers.error.status >= 500);
+  const live = async (request: () => Promise<unknown>, then: () => void) => {
+    setBusy(true); setStatus("");
+    try { await request(); await client.invalidateQueries(); then(); }
+    catch (error) { setStatus(error instanceof ApiError ? error.display : "Something went wrong. Try again."); }
+    finally { setBusy(false); }
+  };
+  const authError = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("auth_error");
+  useEffect(() => {
+    if (!authError) return;
+    const reasons: Record<string, string> = { cancelled: "Google sign-in was cancelled.", expired: "That sign-in link expired. Try again.", email_unverified: "Your Google account's email is not verified.", conflict: "An account with this email already exists. Sign in with your password.", rate_limited: "Too many attempts. Try again in a few minutes." };
+    setStatus(reasons[authError] ?? "Google sign-in failed. Try again.");
+    window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+  }, [authError]);
   const allModules = Array.from(new Set(Object.values(templates).flatMap(template => template.modules)));
 
   const complete = async (nextReview: Review) => {
@@ -707,28 +731,32 @@ export function Auth({ onClose }: { onClose: () => void }) {
       <form key={mode} className="settings-form" onSubmit={event => {
         const form = submitData(event);
         const email = reset ? account.email : valueOf(form, "email");
+        const password = String(form.get("password") ?? "");
         if (signup) {
           const name = valueOf(form, "name");
           if (!name) return setStatus("Enter your full name.");
-          setAccount({ name, email });
-          nav("workspace");
+          if (password !== form.get("confirm")) return setStatus("The two passwords must match.");
+          if (offline) { setAccount({ name, email }); return nav("workspace"); }
+          void live(() => api("POST", "/v1/auth/signup", { body: { name, email, password } }), () => { setAccount({ name, email }); nav("workspace"); });
         } else if (forgot) {
+          // shortcut: no email provider yet (tracker "Choose transactional email provider"), so no reset link can be sent.
           setAccount(item => ({ ...item, email }));
-          nav("reset", `Simulated reset link for ${email} opened.`);
+          setStatus("Password reset by email is not available yet. Ask your workspace owner, or sign in with Google.");
         } else if (reset) {
-          if (form.get("password") !== form.get("confirm")) return setStatus("The two passwords must match.");
-          nav("signin", "Demo password reset complete.");
+          if (password !== form.get("confirm")) return setStatus("The two passwords must match.");
+          nav("signin");
         } else {
-          notify("Signed in to the demo workspace");
-          onClose();
+          if (offline) { notify("Signed in to the offline demo"); return onClose(); }
+          void live(() => api("POST", "/v1/auth/login", { body: { email, password } }), () => { notify("Signed in"); onClose(); });
         }
       }}>
         {signup && <label>Full name<input name="name" autoComplete="name" required /></label>}
         {!reset && <label>Work email<input name="email" defaultValue={account.email} type="email" autoComplete="username" placeholder="you@example.test" required /></label>}
         {!forgot && <label>{reset ? "New password" : "Password"}<input name="password" type="password" autoComplete={signup || reset ? "new-password" : "current-password"} minLength={signup || reset ? 8 : 1} required /></label>}
-        {reset && <label>Confirm password<input name="confirm" type="password" autoComplete="new-password" minLength={8} required /></label>}
-        <Btn submit primary>{signup ? "Continue to setup" : forgot ? "Preview recovery link" : reset ? "Reset password" : "Sign in"}<ArrowRight size={14} /></Btn>
+        {(reset || signup) && <label>Confirm password<input name="confirm" type="password" autoComplete="new-password" minLength={8} required /></label>}
+        <Btn submit primary disabled={busy}>{busy ? "Please wait…" : signup ? "Continue to setup" : forgot ? "Send recovery link" : reset ? "Reset password" : "Sign in"}<ArrowRight size={14} /></Btn>
       </form>
+      {(mode === "signin" || signup) && providers.data?.google && <a className="settings-text-btn" href={`/api/v1/auth/oauth/google/start?returnTo=${encodeURIComponent("/")}`}>Continue with Google</a>}
       <div className="settings-auth-actions">
         {mode === "signin" ? <>
           <button type="button" className="settings-text-btn" onClick={() => nav("signup")}>Create an account</button>
@@ -741,6 +769,13 @@ export function Auth({ onClose }: { onClose: () => void }) {
       const form = submitData(event);
       const next = { org: valueOf(form, "org"), name: valueOf(form, "workspace"), industry: valueOf(form, "industry"), businessType: valueOf(form, "businessType"), invite: valueOf(form, "invite"), brandName: valueOf(form, "brandName") };
       if (!next.org || !next.name) return setStatus("Enter your business name.");
+      if (session) {
+        // Live: the organisation and its first business unit are created now; the demo-only setup steps are skipped.
+        const segmentName = segment || getPack(next.industry).segments[0];
+        const segmentKey = catalog.data?.items.find(t => t.key === next.industry)?.segments.find(x => x.name === segmentName)?.key;
+        void live(() => api("POST", "/v1/orgs", { body: { name: next.org, industry: next.industry, ...(segmentKey ? { segment: segmentKey } : {}) } }), () => { setWorkspace(next); setModules(templates[next.industry].modules); nav("complete"); });
+        return;
+      }
       setWorkspace(next);
       setModules(templates[next.industry].modules);
       setReview(proposal(next.industry));
@@ -755,7 +790,7 @@ export function Auth({ onClose }: { onClose: () => void }) {
       <label>Sub-industry<select aria-label="Sub-industry" value={segment||getPack(workspace.industry).segments[0]} onChange={e=>setSegment(e.target.value)}>{getPack(workspace.industry).segments.map(name=><option key={name}>{name}</option>)}</select></label>
       <label>Brand display name<input name="brandName" defaultValue={workspace.brandName} placeholder="Optional" /></label>
       <label>Invite team members<input name="invite" type="email" multiple defaultValue={workspace.invite} placeholder="Separate sample email addresses with commas" /></label>
-      <div className="settings-auth-actions"><Btn onClick={() => nav("signup")}><ArrowLeft size={14} />Back</Btn><Btn submit primary>Continue<ArrowRight size={14} /></Btn></div>
+      <div className="settings-auth-actions"><Btn onClick={() => nav("signup")}><ArrowLeft size={14} />Back</Btn><Btn submit primary disabled={busy}>{session ? "Create workspace" : "Continue"}<ArrowRight size={14} /></Btn></div>
     </form>;
   } else if (mode === "configuration") {
     body = <form className="settings-form" onSubmit={event => {
@@ -808,6 +843,7 @@ export function Auth({ onClose }: { onClose: () => void }) {
       <section className="settings-section">
         <header><h1 ref={heading} tabIndex={-1} id="settings-auth-title">{authCopy[mode].title}</h1><p className="settings-muted">{authCopy[mode].description}</p></header>
         <div className="settings-section-body">
+          {offline && <div className="settings-message" role="note">The server is not reachable, so this runs as the offline demo: nothing is saved to an account.</div>}
           {status && <div className="settings-message" role="status">{status}</div>}
           {body}
         </div>

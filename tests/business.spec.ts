@@ -19,6 +19,7 @@ for(const industry of industries){
   await page.getByLabel('Full name').fill('Divya Rao')
   await page.getByLabel('Work email').fill('divya@example.test')
   await page.getByLabel('Password',{exact:true}).fill('example-password')
+  await page.getByLabel('Confirm password').fill('example-password')
   await page.getByRole('button',{name:'Continue to setup'}).click()
   await page.getByLabel('Business name').fill('Indus '+industry.id)
   await page.getByLabel('Industry',{exact:true}).selectOption(industry.id)

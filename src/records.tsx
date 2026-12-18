@@ -24,10 +24,21 @@ import {Requirements} from './business/lead-requirements'
 import {Avatar,InboxDot} from './dashboard'
 import {useFlip} from './flip'
 import {seedOperations,type OpsData} from './operations-data'
+import {useLeadActions,useLeadTimeline,useLiveLeads} from './api/leads'
+import {ApiError} from './api/client'
+
+const errorText=(e:unknown)=>e instanceof ApiError?e.display:'Something went wrong. Try again.'
+/** Shown on lead actions that have no API yet, so live mode never fakes a save. */
+const NOT_LIVE='Not available for live records yet'
 
 function useData(){
  const state=useCRM(), workspace=state.workspaces.find(w=>w.id===state.workspaceId)!
- return {...state,workspace,t:templates[workspace.industry],d:state.db[state.workspaceId],scope:{workspaceId:workspace.id,organisationId:workspace.org}}
+ // Live mode (signed in): leads and stages come from the API for the selected business unit; the rest stays demo data.
+ const liveLeads=useLiveLeads(), local=state.db[state.workspaceId]
+ const d=liveLeads?{...local,leads:liveLeads.leads,stages:liveLeads.stages.length?liveLeads.stages:local.stages}:local
+ // Demo builders (calls, quotations, tasks, property data) get no leads in live mode, so nothing invented attaches to real records.
+ const demo=liveLeads?{...local,leads:[]}:d
+ return {...state,workspace,t:templates[workspace.industry],d,demo,liveLeads,scope:{workspaceId:workspace.id,organisationId:workspace.org}}
 }
 export function Dialog({title,onClose,children,size="lg"}:{title:string;onClose:()=>void;children:ReactNode;size?:ModalSize}) {
  return <Modal isOpen onOpenChange={open=>{if(!open)onClose()}} aria-label={title} size={size}>
@@ -38,7 +49,8 @@ export function Dialog({title,onClose,children,size="lg"}:{title:string;onClose:
 
 type Suggest={text:string;from:string}
 export function StageMoveDialog({ids,target,onClose}:{ids:string[];target:string;onClose:()=>void}){
- const {d,workspace,patch,notify}=useData(),related=business(d,workspace)
+ const {d,demo,workspace,patch,notify,liveLeads}=useData(),related=business(demo,workspace),actions=useLeadActions()
+ const [error,setError]=useState(''),[busy,setBusy]=useState(false)
  const leads=d.leads.filter(l=>ids.includes(l.id)),lead=leads[0]
  const [mode,setMode]=useState<'Manual'|'Auto'>('Manual'),[outcome,setOutcome]=useState(''),[next,setNext]=useState(''),[autoStage,setAutoStage]=useState('')
  const call=related.calls.filter(c=>c.leadId===lead.id).sort((a,b)=>b.date.localeCompare(a.date))[0]
@@ -51,6 +63,11 @@ export function StageMoveDialog({ids,target,onClose}:{ids:string[];target:string
  const auto={outcome:source?(source.length>160?source.slice(0,157)+'…':source):`No recent call or note found for ${lead.name}.`,next:call?.callback?`Call back ${call.callback}`:/quote|price/.test(lower)?'Send quotation':'Call to confirm details',stage:proposed??target}
  const chosenStage=autoStage||auto.stage
  const confirm=(o:string,n:string,st:string)=>{
+  if(liveLeads){
+   setBusy(true);setError('')
+   actions.move(liveLeads,ids,st,o,n,mode==='Auto').then(()=>{notify(`${leads.length===1?lead.name:leads.length+' records'} moved to ${st}`);onClose()},e=>setError(errorText(e))).finally(()=>setBusy(false))
+   return
+  }
   const when=new Date().toISOString()
   patch(prev=>({...prev,leads:prev.leads.map(l=>ids.includes(l.id)?{...l,stage:st,custom:{...l.custom,'next-action':n},activity:[{id:uid(),text:`Moved from ${l.stage} to ${st}. Outcome: ${o}. Next: ${n}${mode==='Auto'?' (suggested automatically, confirmed by you)':''}`,date:when},...l.activity]}:l)}))
   notify(`${leads.length===1?lead.name:leads.length+' records'} moved to ${st}`);onClose()
@@ -65,18 +82,20 @@ export function StageMoveDialog({ids,target,onClose}:{ids:string[];target:string
    {chips(outcomes,setOutcome,'Suggested outcomes')}
    <label>What is the next action? <span className="req">Required</span><input value={next} onChange={e=>setNext(e.target.value)} placeholder="e.g. Send quotation by Friday"/></label>
    {chips(nexts,setNext,'Suggested next actions')}
-   <footer className="dialog-actions"><button type="button" className="button" onClick={onClose}>Cancel</button><button type="button" className="button primary" disabled={!ready} onClick={()=>confirm(outcome.trim(),next.trim(),target)}>Move to {target}</button></footer>
+   {error&&<p role="alert" className="form-error">{error}</p>}<footer className="dialog-actions"><button type="button" className="button" onClick={onClose}>Cancel</button><button type="button" className="button primary" disabled={!ready||busy} onClick={()=>confirm(outcome.trim(),next.trim(),target)}>Move to {target}</button></footer>
   </>:<>
    <div className="auto-box"><span className="badge">Simulated suggestion</span>
     <dl><dt>Outcome</dt><dd>{auto.outcome}</dd><dt>Next action</dt><dd>{auto.next}</dd><dt>Suggested stage</dt><dd><select aria-label="Suggested stage" value={chosenStage} onChange={e=>setAutoStage(e.target.value)}>{d.stages.map(s=><option key={s}>{s}</option>)}</select></dd></dl>
     <p className="muted">Based on {call?'the latest call summary':note?'the latest note':'the stage you chose'}. Nothing moves until you confirm.</p></div>
-   <footer className="dialog-actions"><button type="button" className="button" onClick={onClose}>Don’t move</button><button type="button" className="button primary" onClick={()=>confirm(auto.outcome,auto.next,chosenStage)}>Confirm move to {chosenStage}</button></footer>
+   {error&&<p role="alert" className="form-error">{error}</p>}<footer className="dialog-actions"><button type="button" className="button" onClick={onClose}>Don’t move</button><button type="button" className="button primary" disabled={busy} onClick={()=>confirm(auto.outcome,auto.next,chosenStage)}>Confirm move to {chosenStage}</button></footer>
   </>}
  </div></Dialog>
 }
 export function LeadEditor({record,onClose,onSave}:{record?:Lead;onClose:()=>void;onSave:(id:string)=>void}) {
- const {d,t,scope,notify}=useData()
- const {register,handleSubmit}=useForm<LeadInput>({defaultValues:record??{stage:d.stages[0],owner:owners[0],source:sources[0],value:0}})
+ const {d,t,scope,notify,liveLeads}=useData(),actions=useLeadActions()
+ const sourceOptions=liveLeads?liveLeads.sourceNames:sources
+ const {register,handleSubmit}=useForm<LeadInput>({defaultValues:record??{stage:d.stages[0],owner:liveLeads?'Unassigned':owners[0],source:sourceOptions[0]??'',value:0}})
+ const contactLocked=Boolean(liveLeads&&record)
  const [custom,setCustom]=useState(record?.custom??{}),[tags,setTags]=useState(record?.tags.join(', ')??''),[error,setError]=useState(''),[duplicateConfirmed,setDuplicateConfirmed]=useState(false)
  const submit=handleSubmit(async input=>{
    const parsed=leadInput.safeParse(input)
@@ -84,16 +103,26 @@ export function LeadEditor({record,onClose,onSave}:{record?:Lead;onClose:()=>voi
    const v=parsed.data
    const duplicate=d.leads.find(l=>l.id!==record?.id&&((v.email&&l.email.toLowerCase()===v.email.toLowerCase())||(v.phone&&l.phone.replace(/\D/g,'')===v.phone.replace(/\D/g,''))))
    if(duplicate&&!duplicateConfirmed){setError(`Possible duplicate of ${duplicate.name}. Review the details and submit again to confirm.`);setDuplicateConfirmed(true);return}
+   const tagList=tags.split(',').map(s=>s.trim()).filter(Boolean)
+   if(liveLeads){
+    const existing=record&&liveLeads.byId.get(record.id)
+    try{
+     const created=existing?await actions.update(existing,liveLeads,v,tagList):await actions.create(liveLeads,v,tagList)
+     notify(`${t.lead} ${record?'updated':'created'}`);onSave(existing?existing.id:(created as {id:string}).id)
+    }catch(e){setError(errorText(e))}
+    return
+   }
    const time=new Date().toISOString()
    const saved={...{id:uid(),intent:50,risk:0,verified:false,created:time},...record,...v,custom,tags:tags.split(',').map(s=>s.trim()).filter(Boolean),activity:[{id:uid(),text:record?'Updated record':'Created record',date:time},...(record?.activity??[])]}
    try{await mockCRM.save(scope,saved);notify(`${t.lead} ${record?'updated':'created'}`);onSave(saved.id)}catch{setError('The record could not be saved. Try again.')}
  })
  return <Dialog title={`${record?'Edit':'New'} ${t.lead.toLowerCase()}`} onClose={onClose}><form onSubmit={submit} onChange={()=>setDuplicateConfirmed(false)} className="dialog-form"><div className="form-grid">
-   <label>Name<InputBase required {...register('name')}/></label><label>Company<input {...register('company')}/></label>
-   <label>Email<input type="email" {...register('email')}/></label><label>Phone<input type="tel" {...register('phone')}/></label>
-   <label>Stage<select {...register('stage')}>{d.stages.map(s=><option key={s}>{s}</option>)}</select></label><label>Owner<select {...register('owner')}>{owners.map(x=><option key={x}>{x}</option>)}</select></label>
-   <label>Source<select {...register('source')}>{sources.map(x=><option key={x}>{x}</option>)}</select></label><label>Value (INR)<input type="number" min="0" required {...register('value',{valueAsNumber:true})}/></label>
-   {visibleFields(d).map(f=><label key={f.id}>{f.label}{f.type==='select'?<select required={f.required} value={custom[f.id]??''} onChange={e=>setCustom({...custom,[f.id]:e.target.value})}><option value="">Select an option</option>{f.options?.map(o=><option key={o}>{o}</option>)}</select>:<input required={f.required} type={f.type} value={custom[f.id]??''} onChange={e=>setCustom({...custom,[f.id]:e.target.value})}/>}</label>)}
+   <label>Name<InputBase required disabled={contactLocked} {...register('name')}/></label><label>Company<input {...register('company')}/></label>
+   <label>Email<input type="email" disabled={contactLocked} {...register('email')}/></label><label>Phone<input type="tel" disabled={contactLocked} {...register('phone')}/></label>
+   {contactLocked&&<p className="muted">Name, email and phone belong to the customer record: change them under Customers.</p>}
+   <label>Stage<select {...register('stage')}>{d.stages.map(s=><option key={s}>{s}</option>)}</select></label><label>Owner<select disabled={Boolean(liveLeads)} title={liveLeads?NOT_LIVE:undefined} {...register('owner')}>{(liveLeads?[record?.owner??'Unassigned']:owners).map(x=><option key={x}>{x}</option>)}</select></label>
+   <label>Source<select {...register('source')}>{sourceOptions.map(x=><option key={x}>{x}</option>)}</select></label><label>Value (INR)<input type="number" min="0" required {...register('value',{valueAsNumber:true})}/></label>
+   {!liveLeads&&visibleFields(d).map(f=><label key={f.id}>{f.label}{f.type==='select'?<select required={f.required} value={custom[f.id]??''} onChange={e=>setCustom({...custom,[f.id]:e.target.value})}><option value="">Select an option</option>{f.options?.map(o=><option key={o}>{o}</option>)}</select>:<input required={f.required} type={f.type} value={custom[f.id]??''} onChange={e=>setCustom({...custom,[f.id]:e.target.value})}/>}</label>)}
    <label>Tags<input value={tags} onChange={e=>setTags(e.target.value)} placeholder="Separate tags with commas"/></label></div>
    {error&&<p role="alert" className="form-error">{error}</p>}<footer className="dialog-actions"><Button variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit">{record?'Save changes':'Create record'}</Button></footer>
  </form></Dialog>
@@ -120,7 +149,7 @@ function parseCsv(raw:string) {
  return rows.filter(r=>r.some(Boolean))
 }
 export function Records({deals,openLead,create}:{deals:boolean;openLead:(id:string)=>void;create:()=>void}) {
- const {d,t,scope,role,patch,notify}=useData()
+ const {d,t,scope,role,patch,notify,liveLeads}=useData(),actions=useLeadActions()
  const [view,setView]=useState(deals?'Board':'Table'),[filters,setFilters]=useState(defaultFilters),[showFilters,setShowFilters]=useState(false),[showCols,setShowCols]=useState(false),[visible,setVisible]=useState<Column[]>([...columns]),[sorting,setSorting]=useState<SortingState>([{id:'created',desc:true}]),[page,setPage]=useState(0),[selected,setSelected]=useState<string[]>([]),[dialog,setDialog]=useState(''),[viewName,setViewName]=useState(''),[importRows,setImportRows]=useState<string[][]>([]),[importError,setImportError]=useState(''),[over,setOver]=useState('')
  const boardRef=useRef<HTMLDivElement>(null),[dragId,setDragId]=useState('')
  useFlip(boardRef,d.leads.map(l=>l.id+l.stage).join())
@@ -176,7 +205,7 @@ export function Records({deals,openLead,create}:{deals:boolean;openLead:(id:stri
  const toggleOne=(id:string)=>setSelected(s=>s.includes(id)?s.filter(x=>x!==id):[...s,id])
  const allShown=shown.length>0&&shown.every(l=>selected.includes(l.id))
  return <>
-   <div className="page-heading"><div><h1>{deals?`${t.deal} pipeline`:plural(t.lead)}</h1><p>{deals?'Manage stages and track opportunity value.':'Manage prospects, ownership and qualification in one place.'}</p></div><div className="page-actions"><button className="button" onClick={csv}><Download size={15}/> Export</button><button className="button" disabled={role==='Viewer'} onClick={()=>{setImportRows([]);setImportError('');setDialog('import')}}><Upload size={15}/> Import</button><button className="button primary" disabled={role==='Viewer'} onClick={create}><Plus size={16}/> New {t.lead.toLowerCase()}</button></div></div>
+   <div className="page-heading"><div><h1>{deals?`${t.deal} pipeline`:plural(t.lead)}</h1><p>{deals?'Manage stages and track opportunity value.':'Manage prospects, ownership and qualification in one place.'}</p></div><div className="page-actions"><button className="button" onClick={csv}><Download size={15}/> Export</button><button className="button" disabled={role==='Viewer'||Boolean(liveLeads)} title={liveLeads?NOT_LIVE:undefined} onClick={()=>{setImportRows([]);setImportError('');setDialog('import')}}><Upload size={15}/> Import</button><button className="button primary" disabled={role==='Viewer'} onClick={create}><Plus size={16}/> New {t.lead.toLowerCase()}</button></div></div>
    <div className="lq-stage-strip" role="group" aria-label="Filter by stage"><button type="button" aria-pressed={!filters.stage} onClick={()=>setFilter('stage','')}><span>All</span><strong>{d.leads.length}</strong></button>{d.stages.map((stage,i)=><button type="button" key={stage} aria-pressed={filters.stage===stage} onClick={()=>setFilter('stage',filters.stage===stage?'':stage)}><InboxDot index={i}/><span>{stage} <strong>{d.leads.filter(l=>l.stage===stage).length}</strong></span></button>)}</div>
    {deals&&<div className="deal-summary panel"><span><strong>{money(filtered.reduce((n,l)=>n+l.value,0))}</strong> Pipeline value</span><span><strong>{money(filtered.reduce((n,l)=>n+l.value*(['Lost','On Hold'].includes(l.stage)?0:l.stage==='Deal Closed'?1:Math.max(0.15,(d.stages.indexOf(l.stage)+1)/d.stages.length)),0))}</strong> Weighted forecast</span><span><strong>{filtered.length}</strong> Opportunities</span></div>}
    <div className="record-toolbar">
@@ -189,7 +218,7 @@ export function Records({deals,openLead,create}:{deals:boolean;openLead:(id:stri
    </div>
    {showFilters&&<div className="filter-row"><select aria-label="Filter by stage" value={filters.stage} onChange={e=>setFilter('stage',e.target.value)}><option value="">All stages</option>{d.stages.map(s=><option key={s}>{s}</option>)}</select><select aria-label="Filter by owner" value={filters.owner} onChange={e=>setFilter('owner',e.target.value)}><option value="">All owners</option>{owners.map(o=><option key={o}>{o}</option>)}</select><select aria-label="Filter by source" value={filters.source} onChange={e=>setFilter('source',e.target.value)}><option value="">All sources</option>{sources.map(o=><option key={o}>{o}</option>)}</select><select aria-label="Filter by verification" value={filters.verification} onChange={e=>setFilter('verification',e.target.value)}><option value="">All verification statuses</option><option value="verified">Verified</option><option value="unverified">Unverified</option></select><button className="button" onClick={()=>{setFilters(defaultFilters);setPage(0);setSelected([])}}>Clear filters</button></div>}
    {showCols&&view==='Table'&&<div className="filter-row">{columns.map(c=><label className="check-label" key={c}><input type="checkbox" checked={visible.includes(c)} onChange={()=>setVisible(visible.includes(c)?visible.filter(x=>x!==c):[...visible,c])}/>{c}</label>)}</div>}
-   {!!selected.length&&<div className="filter-row selection"><strong>{selected.length} selected</strong><select aria-label="Bulk assign" value="" onChange={e=>move(selected,'owner',e.target.value)}><option value="">Assign owner</option>{owners.map(o=><option key={o}>{o}</option>)}</select><select aria-label="Bulk stage" value="" onChange={e=>move(selected,'stage',e.target.value)}><option value="">Change stage</option>{d.stages.map(s=><option key={s}>{s}</option>)}</select><button className="button danger" disabled={role==='Viewer'} onClick={()=>setDialog('delete')}><Trash2 size={15}/> Delete</button></div>}
+   {!!selected.length&&<div className="filter-row selection"><strong>{selected.length} selected</strong><select aria-label="Bulk assign" value="" disabled={Boolean(liveLeads)} title={liveLeads?NOT_LIVE:undefined} onChange={e=>move(selected,'owner',e.target.value)}><option value="">Assign owner</option>{owners.map(o=><option key={o}>{o}</option>)}</select><select aria-label="Bulk stage" value="" onChange={e=>move(selected,'stage',e.target.value)}><option value="">Change stage</option>{d.stages.map(s=><option key={s}>{s}</option>)}</select><button className="button danger" disabled={role==='Viewer'} onClick={()=>setDialog('delete')}><Trash2 size={15}/> Delete</button></div>}
    {view==='Board'?<div className="board" ref={boardRef}>{d.stages.map((stage,i)=>{
      const records=filtered.filter(l=>l.stage===stage)
      return <section className={`board-column ${over===stage?'drop-active':''}`} key={stage} onDragOver={e=>{e.preventDefault();setOver(stage)}} onDragLeave={e=>{if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))setOver('')}} onDrop={e=>{e.preventDefault();setOver('');move([e.dataTransfer.getData('text/plain')],'stage',stage)}}>
@@ -202,19 +231,27 @@ export function Records({deals,openLead,create}:{deals:boolean;openLead:(id:stri
      <footer className="pagination"><span>{filtered.length?currentPage*limit+1:0}–{Math.min((currentPage+1)*limit,filtered.length)} of {filtered.length} records</span><div><button className="button" aria-label="Previous page" disabled={!currentPage} onClick={()=>setPage(currentPage-1)}><ArrowLeft size={15}/></button><button className="button" aria-label="Next page" disabled={currentPage+1>=pageCount} onClick={()=>setPage(currentPage+1)}><ArrowRight size={15}/></button></div></footer>
    </section>}
    {pending&&<StageMoveDialog ids={pending.ids} target={pending.stage} onClose={()=>setPending(null)}/>}
-   {dialog==='delete'&&<Dialog title="Delete records?" onClose={()=>setDialog('')}><div className="dialog-form"><p>Delete {selected.length} selected records from this workspace?</p><footer className="dialog-actions"><button className="button" onClick={()=>setDialog('')}>Cancel</button><button className="button danger" onClick={async()=>{await mockCRM.remove(scope,selected);setSelected([]);setDialog('');notify('Records deleted')}}>Delete records</button></footer></div></Dialog>}
+   {dialog==='delete'&&<Dialog title="Delete records?" onClose={()=>setDialog('')}><div className="dialog-form"><p>Delete {selected.length} selected records from this workspace?</p><footer className="dialog-actions"><button className="button" onClick={()=>setDialog('')}>Cancel</button><button className="button danger" onClick={async()=>{try{await (liveLeads?actions.remove(selected):mockCRM.remove(scope,selected));setSelected([]);setDialog('');notify('Records deleted')}catch(e){notify(errorText(e))}}}>Delete records</button></footer></div></Dialog>}
    {dialog==='view'&&<Dialog title="Save current view" onClose={()=>setDialog('')}><form className="dialog-form" onSubmit={e=>{e.preventDefault();const name=viewName.trim();if(!name||name==='all')return;patch(prev=>({...prev,extra:{...prev.extra,leadViews:[...quickViews.filter(v=>v.name!==name),{name,filters}]}}));setDialog('');notify('View saved')}}><label>View name<input required value={viewName} onChange={e=>setViewName(e.target.value)} autoFocus/></label><footer className="dialog-actions"><button className="button primary">Save view</button></footer></form></Dialog>}
    {dialog==='import'&&<Dialog title="Import records from CSV" onClose={()=>setDialog('')}><div className="dialog-form"><p className="muted">Use Name, Company, Email and Phone columns. Preview up to 500 rows.</p><label>CSV file<input type="file" accept=".csv,text/csv" onChange={e=>void readImport(e.target.files?.[0])}/></label>{importError&&<p role="alert" className="form-error">{importError}</p>}{!!importRows.length&&<div className="table-wrap"><table><thead><tr><th>Name</th><th>Company</th><th>Email</th><th>Phone</th></tr></thead><tbody>{importRows.slice(0,6).map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table></div>}<footer className="dialog-actions"><button className="button primary" disabled={!importRows.length} onClick={importRecords}>Import {importRows.length||''} records</button></footer></div></Dialog>}
  </>
 }
 export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:string;onClose:()=>void;onEdit:()=>void;onAI:()=>void;onFavourite:()=>void;favourite:boolean}){
- const {d,t,workspace,role,patch,notify}=useData(),record=d.leads.find(l=>l.id===id)
+ const {d,demo,t,workspace,role,patch,notify,liveLeads}=useData(),actions=useLeadActions(),timeline=useLeadTimeline(liveLeads?id:'')
+ const found=d.leads.find(l=>l.id===id),record=found&&liveLeads?{...found,activity:timeline.data??[]}:found
  const [tab,setTab]=useState('Timeline'),[filter,setFilter]=useState('all'),[note,setNote]=useState(''),[taskDate,setTaskDate]=useState(''),[moveTo,setMoveTo]=useState('')
  if(!record)return <div className="empty-state">This record is unavailable.<button className="button" onClick={onClose}>Back to records</button></div>
- const related=business(d,workspace)
+ const related=business(demo,workspace)
  const qualification=related.qualifications.find(q=>q.leadId===id)
- const log=(text:string,update:Partial<Lead>={})=>patch(prev=>({...prev,leads:prev.leads.map(l=>l.id===id?{...l,...update,activity:[{id:uid(),text,date:new Date().toISOString()},...l.activity]}:l)}))
+ const liveLog=(text:string)=>{
+  const report=(e:unknown)=>notify(errorText(e)),apiLead=liveLeads?.byId.get(id)
+  if(text.startsWith('Note: '))return void actions.note(id,text.slice(6)).catch(report)
+  if(text.startsWith('Done: ')&&apiLead)return void actions.completeNext(apiLead).catch(report)
+  notify(NOT_LIVE)
+ }
+ const log=(text:string,update:Partial<Lead>={})=>liveLeads?liveLog(text):patch(prev=>({...prev,leads:prev.leads.map(l=>l.id===id?{...l,...update,activity:[{id:uid(),text,date:new Date().toISOString()},...l.activity]}:l)}))
  const followUp=()=>{
+   if(liveLeads)return notify(NOT_LIVE)
    const title=`Follow up with ${record.name}`
    const activity={id:uid(),text:`Scheduled follow-up for ${dateLabel(taskDate)}`,date:new Date().toISOString()}
    patch(prev=>{
@@ -228,9 +265,9 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
  }
  const quotes=related.quotes.filter(q=>!q.archivedAt&&current(q).draft.leadId===id)
  const calls=related.calls.filter(call=>call.leadId===id)
- const tasks=taskSeed(d,workspace).filter(task=>task.customer===id)
+ const tasks=taskSeed(demo,workspace).filter(task=>task.customer===id)
  const upcoming=tasks.filter(task=>task.status!=='Done').sort((a,b)=>a.date.localeCompare(b.date))
- const property=workspace.industry==='real'?estate(d):undefined
+ const property=workspace.industry==='real'?estate(demo):undefined
  const units=property?.units.filter(unit=>property.shortlists[id]?.includes(unit.id))??[]
  const visits=property?.visits.filter(visit=>visit.leadId===id)??[]
  const properties=property?.requirements[id]
@@ -310,7 +347,7 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
        <div><dt>Source</dt><dd>{record.source}</dd></div>{record.tags.length>0&&<div><dt>Tags</dt><dd>{record.tags.join(', ')}</dd></div>}
       </dl></AccordionItem>
      </Accordion>
-     <Requirements lead={record}/>
+     <Requirements lead={record} readOnly={liveLeads?`${NOT_LIVE}: qualification answers are saved with the qualification API (CRM-0221).`:undefined}/>
     </section>
    </div>
    <aside className="customer-rail">
