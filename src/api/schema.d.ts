@@ -288,6 +288,26 @@ export interface paths {
         patch: operations["businessUnitUpdate"];
         trace?: never;
     };
+    "/v1/business-units/{unitId}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Members who can see the business unit (owner pickers and owner names)
+         * @description Active members of the current workspace with access to this unit: members with all units plus those granted it. Sorted by name; not paged (bounded by seats). 404 not_found when the unit is not visible to the caller.
+         */
+        get: operations["unitMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/members/{userId}/business-units": {
         parameters: {
             query?: never;
@@ -1787,6 +1807,56 @@ export interface operations {
                         createdAt: string;
                         /** Format: date-time */
                         updatedAt: string;
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    unitMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            userId: string;
+                            name: string;
+                            email: string;
+                            role: {
+                                key: string;
+                                name: string;
+                            };
+                        }[];
                     };
                 };
             };

@@ -6,7 +6,7 @@ import {Pagination} from '@/components/base/pagination/pagination'
 import {Chip} from '@/components/base/badges/chip'
 import {Avatar} from '@/components/base/avatar/avatar'
 import { Dialog as WorkspaceDialog } from "./records";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useFlip } from "./flip";
 import {
   ArrowDownToLine, ArrowLeft, ArrowRight, Building2, CalendarDays, Check, ChevronDown,
@@ -17,7 +17,7 @@ import { downloadCsv, money as rupees, owners as sharedOwners, templates, uid, u
 import {channels,day,dateKey,timeLabel,record,seedOperations,type LocalRecord,type OpsData,type Person} from "./operations-data";
 import "./modules.css";
 import { navigate } from "./business/ui";
-import { useLiveOps, type LiveOps } from "./api/ops";
+import { LIVE_SORTS, LIVE_STATUSES, useLiveOps, useLiveRow, useLiveRows, useLiveTaskRange, type LiveOps } from "./api/ops";
 import { useLiveLeads } from "./api/leads";
 import { ApiError } from "./api/client";
 
@@ -172,7 +172,7 @@ function Editor({ collection, row, title, owners, data, people, customFields, sa
   </Dialog>;
 }
 
-function Calendar({ rows, view, create, move }: { rows: LocalRecord[]; view: (row: LocalRecord) => void; create: (date: string) => void; move?: (id: string, date: string) => void }) {
+function Calendar({ rows, view, create, move, onRange }: { rows: LocalRecord[]; view: (row: LocalRecord) => void; create: (date: string) => void; move?: (id: string, date: string) => void; onRange?: (range: { from: string; to: string }) => void }) {
   const gridRef = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState(""), [dragId, setDragId] = useState("");
   useFlip(gridRef, rows.map(r => r.id + r.date).join());
@@ -180,6 +180,10 @@ function Calendar({ rows, view, create, move }: { rows: LocalRecord[]; view: (ro
   const shift = (offset: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + offset, 1));
   const offset = (month.getDay() + 6) % 7;
   const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const cells = Math.ceil((offset + count) / 7) * 7;
+  const from = dateKey(new Date(month.getFullYear(), month.getMonth(), 1 - offset)), to = dateKey(new Date(month.getFullYear(), month.getMonth(), cells - offset));
+  // Live mode loads only the tasks of the visible grid (including the spill-over days of the neighbouring months).
+  useEffect(() => { onRange?.({ from, to }); }, [from, to, onRange]);
   return <div className="op-panel op-calendar">
     <div className="op-calendar-bar"><h2>{new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" }).format(month)}</h2><div className="op-actions">
       <button className="op-button" onClick={() => setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}>Today</button>
@@ -187,7 +191,7 @@ function Calendar({ rows, view, create, move }: { rows: LocalRecord[]; view: (ro
     </div></div>
     <div className="op-calendar-scroll"><div className="op-calendar-grid" ref={gridRef}>
       {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(name => <span key={name} className="op-weekday">{name}</span>)}
-      {Array.from({ length: Math.ceil((offset + count) / 7) * 7 }, (_, index) => {
+      {Array.from({ length: cells }, (_, index) => {
         const date = dateKey(new Date(month.getFullYear(), month.getMonth(), index - offset + 1));
         const inMonth = index >= offset && index < offset + count;
         return <div key={date} className={"op-day" + (inMonth ? "" : " outside") + (over === date ? " drop-active" : "")} onDragOver={move ? e => { e.preventDefault(); setOver(date); } : undefined} onDragLeave={e => { if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setOver(""); }} onDrop={move ? e => { e.preventDefault(); setOver(""); const id = e.dataTransfer.getData("text/plain"); if (id) move(id, date); } : undefined}>
@@ -404,13 +408,20 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
   const [part, setPart] = useState(0);
   const [sort, setSort] = useState({ field: "title", ascending: true });
   const [editing, setEditing] = useState<LocalRecord|undefined>(()=>route.startsWith("new")&&!readOnly?record(uid(),"",{date:day(),kind:page==="calendar"?"Appointment":"Task",customer:route.startsWith("new-")?route.slice(4):""}):undefined);
-  const [viewId, setViewId] = useState(() => data[collection]?.some(row => row.id === route) ? route : "");
+  const [viewId, setViewId] = useState(() => data[collection]?.some(row => row.id === route) || (live && route && !route.startsWith("new") && route !== "overdue") ? route : "");
   const [deleteId, setDeleteId] = useState("");
   const [period, setPeriod] = useState("30");
   const [compare, setCompare] = useState(false);
   const [marketingTab, setMarketingTab] = useState("Campaigns");
-  const rows = data[collection] || [];
-  const active = rows.find(row => row.id === viewId);
+  // Live mode: the API searches, filters, sorts and pages; the calendar loads its visible range; links open by id.
+  const liveCollection = collection as keyof typeof LIVE_SORTS;
+  const liveParams = live ? { ...live.listParams(liveCollection, { query, status: filter, scope, sort }), overdue: route === "overdue" ? "true" : undefined } : {};
+  const livePage = useLiveRows(live && page !== "calendar" ? live : null, collection, liveParams, 10);
+  const [range, setRange] = useState<{ from: string; to: string } | null>(null);
+  const calendarRows = useLiveTaskRange(live && page === "calendar" ? live : null, range);
+  const linked = useLiveRow(live ?? null, collection, viewId);
+  const rows = live ? (page === "calendar" ? calendarRows : livePage.rows) : data[collection] || [];
+  const active = rows.find(row => row.id === viewId) ?? linked;
   const target = rows.find(row => row.id === deleteId);
   const isReport = page === "marketing" || page === "analytics";
   const isList = page !== "calendar" && page !== "analytics";
@@ -418,8 +429,8 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
   const columnNames = (columns[collection] || []).map(key => ({ key, label: fields.find(field => field.key === key)?.label || ({ customer: "Customer", booking: "Booking", total: "Total", balance: "Outstanding" })[key as "customer" | "booking" | "total" | "balance"] || key }));
   const campaigns = data.marketing.filter(row => !period || (row.date >= day(-Number(period)) && row.date <= day()));
   const previousCampaigns = period ? data.marketing.filter(row => row.date >= day(-2 * Number(period)) && row.date < day(-Number(period))) : [];
-  const filters = [...new Set(rows.map(row => row.status).filter(Boolean))];
-  const visible = rows.filter(row => (route!=="overdue"||row.status!=="Done"&&row.date<day()) && (!filter || row.status === filter) && (scope === "All tasks" || (scope === "My tasks" ? row.owner === owners[0] : row.owner !== owners[0])) &&
+  const filters = live ? LIVE_STATUSES[liveCollection] ?? [] : [...new Set(rows.map(row => row.status).filter(Boolean))];
+  const visible = live ? rows : rows.filter(row => (route!=="overdue"||row.status!=="Done"&&row.date<day()) && (!filter || row.status === filter) && (scope === "All tasks" || (scope === "My tasks" ? row.owner === owners[0] : row.owner !== owners[0])) &&
     (page !== "marketing" || !period || campaigns.some(campaign => campaign.id === row.id)) &&
     (!query || Object.values(row).some(value => value?.toLowerCase().includes(query.trim().toLowerCase()))));
   const raw = (row: LocalRecord, key: string) => {
@@ -430,8 +441,12 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
     if (key === "amount" || ["leads", "qualified", "conversions"].includes(key)) return Number(row[key]);
     return row[key] || "";
   };
-  const sorted = [...visible].sort((a, b) => String(raw(a, sort.field)).localeCompare(String(raw(b, sort.field)), undefined, { numeric: true }) * (sort.ascending ? 1 : -1));
-  const pageIndex = Math.min(part, Math.max(0, Math.ceil(sorted.length / 10) - 1));
+  const sorted = live ? visible : [...visible].sort((a, b) => String(raw(a, sort.field)).localeCompare(String(raw(b, sort.field)), undefined, { numeric: true }) * (sort.ascending ? 1 : -1));
+  const pageIndex = live ? 0 : Math.min(part, Math.max(0, Math.ceil(sorted.length / 10) - 1));
+  const sortable = (key: string) => !live || key in (LIVE_SORTS[liveCollection] ?? {});
+  // Company drawer: its people come from the API (contacts of that company), not from the current page.
+  const companyPeople = useLiveRows(live && collection === "companies" && active ? live : null, "contacts", { accountId: active?.id }, 100);
+  const detailData = live && collection === "companies" && active ? { ...data, contacts: companyPeople.rows.map(row => ({ ...row, company: active.title })) } : data;
   const inPeriod = (date?: string) => !period || (!!date && date.slice(0, 10) >= day(-Number(period)) && date.slice(0, 10) <= day());
   const render = (row: LocalRecord, key: string) => {
     const value = raw(row, key);
@@ -441,7 +456,7 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
     return String(value || (value === 0 ? "0" : "—"));
   };
   const save = (row: LocalRecord) => {
-    if (live) { void live.save(collection, row).then(() => { setEditing(undefined); notify(itemName + " saved."); }, e => notify(errorText(e))); return; }
+    if (live) { void live.save(liveCollection, row, !rows.some(item => item.id === row.id) && linked?.id !== row.id).then(() => { setEditing(undefined); notify(itemName + " saved."); }, e => notify(errorText(e))); return; }
     update(collection, current => current.some(item => item.id === row.id) ? current.map(item => item.id === row.id ? row : item) : [row, ...current]);
     if (collection === "companies") {
       const before = rows.find(item => item.id === row.id);
@@ -451,7 +466,7 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
   };
   const remove = () => {
     if (!target) return;
-    if (live) { void live.remove(collection, target).then(() => { setDeleteId(""); notify(itemName + " deleted."); }, e => notify(errorText(e))); return; }
+    if (live) { void live.remove(liveCollection, target).then(() => { setDeleteId(""); notify(itemName + " deleted."); }, e => notify(errorText(e))); return; }
     if (collection === "bookings" && data.payments.some(payment => payment.booking === target.id)) { setDeleteId(""); notify("Remove the related payments before deleting this booking."); return; }
     update(collection, current => current.filter(row => row.id !== target.id)); setDeleteId(""); notify(itemName + " deleted.");
   };
@@ -470,14 +485,14 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
       {compare && period && <div className="op-panel op-insight"><strong>Previous {period} days</strong><p>{previousCampaigns.reduce((sum, row) => sum + Number(row.leads), 0)} leads · {rupees(previousCampaigns.reduce((sum, row) => sum + Number(row.amount), 0))} spend</p></div>}
     </>}
     {page === "marketing" && marketingTab === "Integrations" && <IntegrationSetup readOnly={readOnly} rows={data.integrations} update={change => update("integrations", change)} notify={notify}/>}
-    {page === "calendar" && <Calendar rows={rows} view={row => setViewId(row.id)} create={date => { if (!readOnly) create(date); }} move={readOnly ? undefined : (id, date) => { const row = rows.find(r => r.id === id); if (!row || row.date === date) return; if (live) { void live.move(row, date).then(() => notify(`${row.title || itemName} moved to ${formatDay(date)}`), e => notify(errorText(e))); return; } update(collection, list => list.map(r => r.id === id ? { ...r, date } : r)); notify(`${row.title || itemName} moved to ${formatDay(date)}`); }}/>}
+    {page === "calendar" && <Calendar rows={rows} onRange={live ? setRange : undefined} view={row => setViewId(row.id)} create={date => { if (!readOnly) create(date); }} move={readOnly ? undefined : (id, date) => { const row = rows.find(r => r.id === id); if (!row || row.date === date) return; if (live) { void live.move(row, date).then(() => notify(`${row.title || itemName} moved to ${formatDay(date)}`), e => notify(errorText(e))); return; } update(collection, list => list.map(r => r.id === id ? { ...r, date } : r)); notify(`${row.title || itemName} moved to ${formatDay(date)}`); }}/>}
     {isList && marketingTab !== "Integrations" && <div className="op-panel">
       <div className="op-toolbar"><SearchField shape="rounded" aria-label={"Search " + title.toLowerCase()} placeholder={"Search " + title.toLowerCase()} value={query} onChange={value=>{setQuery(value);setPart(0);}}/>
       {page === "tasks" && <select aria-label="Task scope" value={scope} onChange={event => { setScope(event.target.value); setPart(0); }}><option>All tasks</option><option>My tasks</option><option>Team tasks</option></select>}
       {filters.length > 0 && <select aria-label="Filter by status" value={filter} onChange={event => { setFilter(event.target.value); setPart(0); }}><option value="">All statuses</option>{filters.map(value => <option key={value}>{value}</option>)}</select>}
-      <span className="op-muted">{sorted.length} {sorted.length === 1 ? "record" : "records"}</span></div>
+      <span className="op-muted">{live ? `Page ${livePage.page}${livePage.fetching ? " · loading…" : ""}` : `${sorted.length} ${sorted.length === 1 ? "record" : "records"}`}</span></div>
       {sorted.length ? <div className="op-table-wrap"><table className="op-table">
-        <thead><tr>{[{ key: "title", label: "Name" }, ...columnNames].map(column => <th key={column.key} aria-sort={sort.field === column.key ? sort.ascending ? "ascending" : "descending" : "none"}><button onClick={() => setSort(current => ({ field: column.key, ascending: current.field === column.key ? !current.ascending : true }))}>{column.label} {sort.field === column.key && <ChevronDown size={12} className={sort.ascending ? "op-ascending" : ""}/>}</button></th>)}<th>Actions</th></tr></thead>
+        <thead><tr>{[{ key: "title", label: "Name" }, ...columnNames].map(column => <th key={column.key} aria-sort={sort.field === column.key ? sort.ascending ? "ascending" : "descending" : "none"}><button disabled={!sortable(column.key)} onClick={() => setSort(current => ({ field: column.key, ascending: current.field === column.key ? !current.ascending : true }))}>{column.label} {sort.field === column.key && <ChevronDown size={12} className={sort.ascending ? "op-ascending" : ""}/>}</button></th>)}<th>Actions</th></tr></thead>
         <tbody>{sorted.slice(pageIndex * 10, pageIndex * 10 + 10).map(row => <tr key={row.id}>
           <td><button className="op-record-link" onClick={() => setViewId(row.id)}>{collection === "contacts" && <Avatar size="sm" color="blue" initials={initials(row.title)} aria-hidden="true"/>}{collection === "companies" && <Building2 size={15}/>} {row.title}</button></td>
           {columnNames.map(column => <td key={column.key}>{render(row, column.key)}</td>)}
@@ -494,9 +509,10 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
           }}><Check size={15}/></button>}
           {!readOnly && <button className="op-button op-small" onClick={() => setEditing(row)}>Edit</button>}{!readOnly && <button className="op-icon" title={"Delete " + row.title} onClick={() => setDeleteId(row.id)}><X size={15}/></button>}</div></td>
         </tr>)}</tbody></table></div> : <Empty>{query || filter ? "No records match these filters." : "No records yet. Create one to get started."}</Empty>}
-      {sorted.length > 10 && <div className="op-pagination"><Pagination page={pageIndex+1} totalPages={Math.ceil(sorted.length/10)} onChange={next=>setPart(next-1)}/></div>}
+      {live && (livePage.hasPrev || livePage.hasNext) && <div className="op-pagination op-actions"><button className="op-button" disabled={!livePage.hasPrev} onClick={livePage.prev}><ArrowLeft size={14}/> Previous</button><span className="op-muted">Page {livePage.page}</span><button className="op-button" disabled={!livePage.hasNext} onClick={livePage.next}>Next <ArrowRight size={14}/></button></div>}
+      {!live && sorted.length > 10 && <div className="op-pagination"><Pagination page={pageIndex+1} totalPages={Math.ceil(sorted.length/10)} onChange={next=>setPart(next-1)}/></div>}
     </div>}
-    {active && !editing && <Detail collection={collection} row={active} data={data} people={people} owners={owners} customFields={customFields} close={() => setViewId("")} edit={readOnly ? undefined : () => setEditing(active)} openLead={openLead}/>}
+    {active && !editing && <Detail collection={collection} row={active} data={detailData} people={people} owners={owners} customFields={customFields} close={() => setViewId("")} edit={readOnly ? undefined : () => setEditing(active)} openLead={openLead}/>}
     {editing && <Editor collection={collection} row={editing} title={(rows.some(row => row.id === editing.id) ? "Edit " : "New ") + itemName.toLowerCase()} data={data} people={people} owners={owners} customFields={customFields} save={save} close={() => setEditing(undefined)}/>}
     {target && <Dialog title={"Delete " + itemName.toLowerCase()} close={() => setDeleteId("")}><p>Delete “{target.title}” from this workspace?</p><div className="op-dialog-actions"><button className="op-button" onClick={() => setDeleteId("")}>Cancel</button><button className="op-button op-danger" onClick={remove}>Delete record</button></div></Dialog>}
   </section>;
@@ -515,7 +531,8 @@ export function Modules({ page, route="", openLead }: { page: string; route?: st
   const people = live && liveLeads ? liveLeads.leads : source.leads;
   const owners = live ? live.owners : [...new Set([...sharedOwners, ...people.map(person => person.owner).filter(Boolean), "Unassigned"])];
   const standard = seedOperations(live ? [] : people, owners, industry);
-  const data: OpsData = live ? { ...standard, ...live.data } : { ...standard, ...(source.extra.ops as OpsData | undefined) };
+  // Live: list rows are fetched by the page itself; here only the company choices for the People editor.
+  const data: OpsData = live ? { ...standard, contacts: [], companies: live.companyNames.map(name => record(name, name)), tasks: [] } : { ...standard, ...(source.extra.ops as OpsData | undefined) };
   // Template custom fields have no API yet, so they are not offered for live records.
   const customFields = live ? [] : source.fields.map(field => ({
     key: "custom:" + field.id, label: field.label, choices: field.options, required: field.required,
@@ -539,6 +556,5 @@ export function Modules({ page, route="", openLead }: { page: string; route?: st
     <header className="op-title"><div><h1>{title}</h1><p>{descriptions.inbox}</p></div><Status value="Simulation"/></header>
     <ConversationInbox data={data} update={update} people={people} owners={owners} notify={notify} openLead={openLead} readOnly={readOnly}/>
   </section>;
-  if (live?.loading) return <section className="op-page"><p className="op-muted" role="status">Loading {title.toLowerCase()}…</p></section>;
   return <OperationalPage key={workspaceId + page + industry + (live ? "live" : "")} page={page} route={route} title={title} itemName={itemName} people={people} owners={owners} data={data} update={update} openLead={openLead} notify={notify} customFields={customFields} readOnly={readOnly} live={live}/>;
 }

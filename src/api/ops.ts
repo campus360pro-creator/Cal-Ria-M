@@ -2,27 +2,24 @@
 import {useQuery,useQueryClient} from '@tanstack/react-query'
 import type {LocalRecord} from '../operations-data'
 import {api,keys,type Res} from './client'
+import {useUnitMembers} from './members'
+import {allPages,useCursorPages,type Params} from './paging'
 import {useLive} from './session'
 
 type Contact = Res<'contactList'>['items'][number]
 type Account = Res<'accountList'>['items'][number]
 type Task = Res<'taskList'>['items'][number]
+type Row = Contact|Account|Task
 
-// shortcut: loads up to 500 rows per list and lets the existing table search, filter and sort them in the browser;
-// move q/sort/cursor to the API (CRM-0217/0232 remainder) before a unit holds more than that.
-const MAX_ROWS = 500
-async function all<T>(path:string):Promise<T[]>{
- const items:T[] = []
- let cursor:string|null = null
- do{
-  const page:{items:T[];nextCursor:string|null} = await api('GET',path,{query:{limit:100,cursor}})
-  items.push(...page.items)
-  cursor = page.nextCursor
- }while(cursor&&items.length<MAX_ROWS)
- return items
-}
+/** The operational screens backed by the API, and the API resource behind each. */
+export const LIVE_COLLECTIONS = {contacts:'contacts',companies:'accounts',tasks:'tasks'} as const
+type Collection = keyof typeof LIVE_COLLECTIONS
+const isLive = (c:string):c is Collection => c in LIVE_COLLECTIONS
+// shortcut: the company picker and company names on People cover the first 200 companies by name; upgrade by
+// returning the company name with each contact (contacts API) or a searchable picker, before a unit has more.
+const COMPANY_CHOICES = 200
 
-/** UI label ↔ API value for the task and company choice fields the screens already show. */
+/** UI label ↔ API value for the choice fields the screens already show. */
 const pairs = <T extends string>(entries:[string,T][]) => ({label:(v:T|null|undefined)=>entries.find(e=>e[1]===v)?.[0]??'', value:(l?:string)=>entries.find(e=>e[0]===l)?.[1]})
 const taskType = pairs<Task['type']>([['Task','task'],['Follow-up','follow_up'],['Appointment','appointment'],['Callback','callback'],['Site visit','site_visit']])
 const taskStatus = pairs<Task['status']>([['Open','open'],['Done','done'],['Cancelled','cancelled']])
@@ -30,65 +27,113 @@ const priority = pairs<Task['priority']>([['Low','low'],['Normal','normal'],['Hi
 const reminder = pairs<Task['reminder']>([['None','none'],['On due date','on_due_date'],['30 minutes before','minutes_30_before'],['1 day before','day_before']])
 const recurrence = pairs<Task['recurrence']>([['Once','once'],['Daily','daily'],['Weekly','weekly'],['Monthly','monthly']])
 const accountStatus = pairs<Account['status']>([['Active','active'],['Prospect','prospect'],['Archived','archived']])
+const scopes:Record<string,string> = {'All tasks':'all','My tasks':'my','Team tasks':'team'}
+/** Columns each API can sort by (screen key → API field). Other columns are not sortable in live mode. */
+export const LIVE_SORTS:Record<Collection,Record<string,string>> = {contacts:{title:'name'},companies:{title:'name'},tasks:{date:'dueDate'}}
+/** Status filter choices in live mode (the demo derives them from the rows it holds). */
+export const LIVE_STATUSES:Record<Collection,string[]> = {contacts:[],companies:['Active','Prospect','Archived'],tasks:['Open','Done','Cancelled']}
 const text = (v?:string|null) => v??''
 const orNull = (v?:string) => v?.trim()?v.trim():null
 
+/** What the operational screen asks for; turned into API query parameters by `listParams`. */
+export type ListState = {query:string;status:string;scope:string;sort:{field:string;ascending:boolean}}
+
 export type LiveOps = NonNullable<ReturnType<typeof useLiveOps>>
 
-/** People, companies and tasks of the selected business unit, in the row shape of the operational screens. Null in demo mode. */
+/** Mappers, choices and writes for People, Companies and Tasks of the selected unit. Null in demo mode. */
 export function useLiveOps(){
- const live = useLive(), client = useQueryClient()
+ const live = useLive(), members = useUnitMembers(), client = useQueryClient()
  const org = live?.session.org.id??'', unit = live?.unit.id??''
  const base = `/v1/business-units/${unit}`
- const enabled = Boolean(live)
- const contacts = useQuery({queryKey:[...keys.unit(org,unit),'contacts'],enabled,queryFn:()=>all<Contact>(`${base}/contacts`)})
- const accounts = useQuery({queryKey:[...keys.unit(org,unit),'accounts'],enabled,queryFn:()=>all<Account>(`${base}/accounts`)})
- const tasks = useQuery({queryKey:[...keys.unit(org,unit),'tasks'],enabled,queryFn:()=>all<Task>(`${base}/tasks`)})
- if(!live) return null
+ const unitKey = keys.unit(org,unit)
+ const companies = useQuery({queryKey:[...unitKey,'accounts','choices'],enabled:Boolean(live),queryFn:()=>allPages<Account>(`${base}/accounts`,{sort:'name:asc'},COMPANY_CHOICES)})
+ if(!live||!members) return null
 
  const me = live.session.user
- const ownerName = (id?:string|null) => !id?'Unassigned':id===me.id?me.name:'Team member'
- // 'Team member' (someone else) keeps the current owner: only the caller and 'Unassigned' can be chosen here.
- const ownerId = (name?:string,prev?:string|null) => name===me.name?me.id:name==='Team member'?prev??null:null
- const accountName = new Map((accounts.data??[]).map(a=>[a.id,a.name]))
- const byId = {
-  contacts:new Map((contacts.data??[]).map(c=>[c.id,c])),
-  companies:new Map((accounts.data??[]).map(a=>[a.id,a])),
-  tasks:new Map((tasks.data??[]).map(t=>[t.id,t])),
+ const accountName = new Map((companies.data??[]).map(a=>[a.id,a.name]))
+ const accountId = (name?:string) => (companies.data??[]).find(a=>a.name===name)?.id??null
+ /** Keeps the current owner when the form still shows them (also a 'Former member'); otherwise the chosen member. */
+ const ownerId = (name:string|undefined,prev?:string|null) => prev!==undefined&&name===members.nameOf(prev)?prev:members.idOf(name)
+ const toRow = {
+  contacts:(c:Contact):LocalRecord=>({id:c.id,title:c.name,email:text(c.email),phone:text(c.phone),company:c.accountId?text(accountName.get(c.accountId)):'',owner:members.nameOf(c.ownerUserId),relation:text(c.relation),notes:text(c.notes)}),
+  companies:(a:Account):LocalRecord=>({id:a.id,title:a.name,sector:text(a.sector),city:text(a.city),owner:members.nameOf(a.ownerUserId),status:accountStatus.label(a.status),website:text(a.website),notes:text(a.notes)}),
+  tasks:(t:Task):LocalRecord=>({id:t.id,title:t.title,kind:taskType.label(t.type),date:t.dueDate,owner:members.nameOf(t.ownerUserId),priority:priority.label(t.priority),status:taskStatus.label(t.status),reminder:reminder.label(t.reminder),recurrence:recurrence.label(t.recurrence),notes:text(t.notes),customer:text(t.leadId)}),
  }
- const data = {
-  contacts:(contacts.data??[]).map((c):LocalRecord=>({id:c.id,title:c.name,email:text(c.email),phone:text(c.phone),company:c.accountId?text(accountName.get(c.accountId)):'',owner:ownerName(c.ownerUserId),relation:text(c.relation),notes:text(c.notes)})),
-  companies:(accounts.data??[]).map((a):LocalRecord=>({id:a.id,title:a.name,sector:text(a.sector),city:text(a.city),owner:ownerName(a.ownerUserId),status:accountStatus.label(a.status),website:text(a.website),notes:text(a.notes)})),
-  tasks:(tasks.data??[]).map((t):LocalRecord=>({id:t.id,title:t.title,kind:taskType.label(t.type),date:t.dueDate,owner:ownerName(t.ownerUserId),priority:priority.label(t.priority),status:taskStatus.label(t.status),reminder:reminder.label(t.reminder),recurrence:recurrence.label(t.recurrence),notes:text(t.notes),customer:text(t.leadId)})),
- }
- const refresh = () => client.invalidateQueries({queryKey:keys.unit(org,unit)})
- const run = async (fn:()=>Promise<unknown>) => {try{await fn()}finally{await refresh()}}
- const accountId = (name?:string) => (accounts.data??[]).find(a=>a.name===name)?.id??null
-
  const bodies = {
   contacts:(r:LocalRecord,prev?:Contact) => ({name:r.title,email:orNull(r.email),phone:orNull(r.phone),accountId:accountId(r.company),ownerUserId:ownerId(r.owner,prev?.ownerUserId),relation:orNull(r.relation),notes:orNull(r.notes),tags:prev?.tags??[]}),
   companies:(r:LocalRecord,prev?:Account) => ({name:r.title,sector:orNull(r.sector),city:orNull(r.city),website:orNull(r.website),status:accountStatus.value(r.status)??'active',ownerUserId:ownerId(r.owner,prev?.ownerUserId),notes:orNull(r.notes)}),
-  tasks:(r:LocalRecord,prev?:Task) => ({title:r.title,dueDate:r.date,type:taskType.value(r.kind)??'task',priority:priority.value(r.priority)??'normal',reminder:reminder.value(r.reminder)??'on_due_date',recurrence:recurrence.value(r.recurrence)??'once',notes:orNull(r.notes),leadId:r.customer||null,ownerUserId:prev?.ownerUserId??me.id}),
+  // Tasks always have an owner: an unknown choice keeps the current one (or the caller for a new task).
+  tasks:(r:LocalRecord,prev?:Task) => ({title:r.title,dueDate:r.date,type:taskType.value(r.kind)??'task',priority:priority.value(r.priority)??'normal',reminder:reminder.value(r.reminder)??'on_due_date',recurrence:recurrence.value(r.recurrence)??'once',notes:orNull(r.notes),leadId:r.customer||null,ownerUserId:ownerId(r.owner,prev?.ownerUserId)??prev?.ownerUserId??me.id}),
  }
- const path = (collection:string) => collection==='companies'?'accounts':collection
+ const refresh = () => client.invalidateQueries({queryKey:unitKey})
+ const run = async (fn:()=>Promise<unknown>) => {try{await fn()}finally{await refresh()}}
+ const path = (c:Collection) => `${base}/${LIVE_COLLECTIONS[c]}`
+ /** The current server row: writes use its rowVersion (If-Match), whichever page the row was shown on. */
+ const fetchOne = <T,>(c:Collection,id:string) => api<T>('GET',`${path(c)}/${id}`)
 
  return {
-  data,
-  owners:[me.name,'Unassigned'],
-  loading:contacts.isPending||accounts.isPending||tasks.isPending,
-  /** Create or update. A task saved as Done is completed through the complete endpoint (recurrence is handled there). */
-  save:(collection:string,row:LocalRecord) => run(async()=>{
-   const map = byId[collection as keyof typeof byId] as Map<string,{rowVersion:number;status?:string}>
-   const prev = map.get(row.id)
-   if(collection==='tasks'&&prev?.status==='done'&&row.status!=='Done') throw new Error('A completed task cannot be reopened.')
-   const body = collection==='contacts'?bodies.contacts(row,prev as Contact|undefined):collection==='companies'?bodies.companies(row,prev as Account|undefined):bodies.tasks(row,prev as Task|undefined)
+  unitKey, path, toRow,
+  owners:[...members.names,'Unassigned'],
+  companyNames:(companies.data??[]).map(a=>a.name),
+  /** Server query parameters for a list screen's search, status filter, task scope and sort. */
+  listParams:(c:Collection,s:ListState):Params=>{
+   const field = LIVE_SORTS[c][s.sort.field]
+   return {
+    q:s.query.trim()||undefined,
+    status:s.status?(c==='tasks'?taskStatus.value(s.status):accountStatus.value(s.status)):undefined,
+    scope:c==='tasks'?scopes[s.scope]:undefined,
+    sort:field?`${field}:${s.sort.ascending?'asc':'desc'}`:undefined,
+   }
+  },
+  /** Create (`isNew`) or update. A task saved as Done is completed through the complete endpoint (it handles recurrence). */
+  save:(c:Collection,row:LocalRecord,isNew:boolean) => run(async()=>{
+   const prev = isNew?undefined:await fetchOne<Row>(c,row.id)
+   if(c==='tasks'&&(prev as Task|undefined)?.status==='done'&&row.status!=='Done') throw new Error('A completed task cannot be reopened.')
+   const body = c==='contacts'?bodies.contacts(row,prev as Contact|undefined):c==='companies'?bodies.companies(row,prev as Account|undefined):bodies.tasks(row,prev as Task|undefined)
    const saved = prev
-    ? await api<{id:string;rowVersion:number}>('PATCH',`${base}/${path(collection)}/${row.id}`,{ifMatch:prev.rowVersion,body:collection==='tasks'&&row.status==='Cancelled'?{...body,status:'cancelled'}:body})
-    : await api<{id:string;rowVersion:number}>('POST',`${base}/${path(collection)}`,{body})
-   if(collection==='tasks'&&row.status==='Done'&&prev?.status!=='done') await api('POST',`${base}/tasks/${saved.id}/complete`,{ifMatch:saved.rowVersion})
+    ? await api<{id:string;rowVersion:number}>('PATCH',`${path(c)}/${row.id}`,{ifMatch:prev.rowVersion,body:c==='tasks'&&row.status==='Cancelled'?{...body,status:'cancelled'}:body})
+    : await api<{id:string;rowVersion:number}>('POST',path(c),{body})
+   if(c==='tasks'&&row.status==='Done'&&(prev as Task|undefined)?.status!=='done') await api('POST',`${path('tasks')}/${saved.id}/complete`,{ifMatch:saved.rowVersion})
   }),
-  remove:(collection:string,row:LocalRecord) => run(()=>api('DELETE',`${base}/${path(collection)}/${row.id}`)),
-  complete:(row:LocalRecord) => run(()=>api('POST',`${base}/tasks/${row.id}/complete`,{ifMatch:byId.tasks.get(row.id)?.rowVersion})),
-  move:(row:LocalRecord,date:string) => run(()=>api('PATCH',`${base}/tasks/${row.id}`,{ifMatch:byId.tasks.get(row.id)?.rowVersion,body:{...bodies.tasks(row,byId.tasks.get(row.id)),dueDate:date}})),
+  remove:(c:Collection,row:LocalRecord) => run(()=>api('DELETE',`${path(c)}/${row.id}`)),
+  complete:(row:LocalRecord) => run(async()=>{
+   const t = await fetchOne<Task>('tasks',row.id)
+   await api('POST',`${path('tasks')}/${row.id}/complete`,{ifMatch:t.rowVersion})
+  }),
+  move:(row:LocalRecord,date:string) => run(async()=>{
+   const t = await fetchOne<Task>('tasks',row.id)
+   await api('PATCH',`${path('tasks')}/${row.id}`,{ifMatch:t.rowVersion,body:{...bodies.tasks(row,t),dueDate:date}})
+  }),
  }
+}
+
+/** One page of People, Companies or Tasks with server-side search, filters, sort and paging. */
+export function useLiveRows(ops:LiveOps|null, collection:string, params:Params, limit:number){
+ const c = isLive(collection)?collection:'contacts'
+ const pages = useCursorPages<Row>([...(ops?.unitKey??['demo']),LIVE_COLLECTIONS[c],'page'],ops?ops.path(c):'',params,limit,Boolean(ops&&isLive(collection)))
+ const map = ops?.toRow[c] as ((r:Row)=>LocalRecord)|undefined
+ return {...pages,rows:map?pages.items.map(map):[]}
+}
+
+/** Every task due in a date range (the visible calendar grid). */
+export function useLiveTaskRange(ops:LiveOps|null, range:{from:string;to:string}|null){
+ const q = useQuery({
+  queryKey:[...(ops?.unitKey??['demo']),'tasks','range',range],
+  enabled:Boolean(ops&&range),
+  queryFn:()=>allPages<Task>(ops?.path('tasks')??'',{from:range?.from,to:range?.to,sort:'dueDate:asc'}),
+ })
+ return ops?(q.data??[]).map(ops.toRow.tasks):[]
+}
+
+/** One row by id: opened from a link (notification, URL) when it is not on the current page. */
+export function useLiveRow(ops:LiveOps|null, collection:string, id:string){
+ const live = Boolean(ops&&isLive(collection)&&id)
+ const q = useQuery({
+  queryKey:[...(ops?.unitKey??['demo']),collection,'one',id],
+  enabled:live,
+  retry:false,
+  queryFn:()=>api<Row>('GET',`${ops&&isLive(collection)?ops.path(collection):''}/${id}`),
+ })
+ const map = ops&&isLive(collection)?ops.toRow[collection] as (r:Row)=>LocalRecord:undefined
+ return q.data&&map?map(q.data):undefined
 }
