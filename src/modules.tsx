@@ -17,6 +17,12 @@ import { downloadCsv, money as rupees, owners as sharedOwners, templates, uid, u
 import {channels,day,dateKey,timeLabel,record,seedOperations,type LocalRecord,type OpsData,type Person} from "./operations-data";
 import "./modules.css";
 import { navigate } from "./business/ui";
+import { useLiveOps, type LiveOps } from "./api/ops";
+import { useLiveLeads } from "./api/leads";
+import { ApiError } from "./api/client";
+
+const LIVE_PAGES = ["contacts", "companies", "tasks", "calendar"];
+const errorText = (e: unknown) => e instanceof ApiError ? e.display : e instanceof Error ? e.message : "Something went wrong. Try again.";
 
 type Field = { key: string; label: string; kind?: "date" | "number" | "email" | "textarea"; choices?: string[]; required?: boolean };
 
@@ -385,8 +391,10 @@ const columns: Record<string, string[]> = {
   payments: ["booking", "date", "amount", "method", "status"], marketing: ["source", "amount", "leads", "qualified", "conversions", "status"]
 };
 
-function OperationalPage({ page, route, title, itemName, people, owners, data, update, openLead, notify, readOnly, customFields }: {
+function OperationalPage({ page, route, title, itemName, people, owners, data, update, openLead, notify, readOnly, customFields, live }: {
   page: string; route: string; title: string; itemName: string; people: Person[]; owners: string[]; data: OpsData; readOnly: boolean; customFields: Field[];
+  /** Live mode: writes go to the API instead of the local store. */
+  live?: LiveOps;
   update: (collection: string, change: (rows: LocalRecord[]) => LocalRecord[]) => void; openLead: (id: string) => void; notify: (message: string) => void;
 }) {
   const collection = page === "calendar" ? "tasks" : page;
@@ -433,6 +441,7 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
     return String(value || (value === 0 ? "0" : "—"));
   };
   const save = (row: LocalRecord) => {
+    if (live) { void live.save(collection, row).then(() => { setEditing(undefined); notify(itemName + " saved."); }, e => notify(errorText(e))); return; }
     update(collection, current => current.some(item => item.id === row.id) ? current.map(item => item.id === row.id ? row : item) : [row, ...current]);
     if (collection === "companies") {
       const before = rows.find(item => item.id === row.id);
@@ -442,6 +451,7 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
   };
   const remove = () => {
     if (!target) return;
+    if (live) { void live.remove(collection, target).then(() => { setDeleteId(""); notify(itemName + " deleted."); }, e => notify(errorText(e))); return; }
     if (collection === "bookings" && data.payments.some(payment => payment.booking === target.id)) { setDeleteId(""); notify("Remove the related payments before deleting this booking."); return; }
     update(collection, current => current.filter(row => row.id !== target.id)); setDeleteId(""); notify(itemName + " deleted.");
   };
@@ -460,7 +470,7 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
       {compare && period && <div className="op-panel op-insight"><strong>Previous {period} days</strong><p>{previousCampaigns.reduce((sum, row) => sum + Number(row.leads), 0)} leads · {rupees(previousCampaigns.reduce((sum, row) => sum + Number(row.amount), 0))} spend</p></div>}
     </>}
     {page === "marketing" && marketingTab === "Integrations" && <IntegrationSetup readOnly={readOnly} rows={data.integrations} update={change => update("integrations", change)} notify={notify}/>}
-    {page === "calendar" && <Calendar rows={rows} view={row => setViewId(row.id)} create={date => { if (!readOnly) create(date); }} move={readOnly ? undefined : (id, date) => { const row = rows.find(r => r.id === id); if (!row || row.date === date) return; update(collection, list => list.map(r => r.id === id ? { ...r, date } : r)); notify(`${row.title || itemName} moved to ${formatDay(date)}`); }}/>}
+    {page === "calendar" && <Calendar rows={rows} view={row => setViewId(row.id)} create={date => { if (!readOnly) create(date); }} move={readOnly ? undefined : (id, date) => { const row = rows.find(r => r.id === id); if (!row || row.date === date) return; if (live) { void live.move(row, date).then(() => notify(`${row.title || itemName} moved to ${formatDay(date)}`), e => notify(errorText(e))); return; } update(collection, list => list.map(r => r.id === id ? { ...r, date } : r)); notify(`${row.title || itemName} moved to ${formatDay(date)}`); }}/>}
     {isList && marketingTab !== "Integrations" && <div className="op-panel">
       <div className="op-toolbar"><SearchField shape="rounded" aria-label={"Search " + title.toLowerCase()} placeholder={"Search " + title.toLowerCase()} value={query} onChange={value=>{setQuery(value);setPart(0);}}/>
       {page === "tasks" && <select aria-label="Task scope" value={scope} onChange={event => { setScope(event.target.value); setPart(0); }}><option>All tasks</option><option>My tasks</option><option>Team tasks</option></select>}
@@ -472,6 +482,7 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
           <td><button className="op-record-link" onClick={() => setViewId(row.id)}>{collection === "contacts" && <Avatar size="sm" color="blue" initials={initials(row.title)} aria-hidden="true"/>}{collection === "companies" && <Building2 size={15}/>} {row.title}</button></td>
           {columnNames.map(column => <td key={column.key}>{render(row, column.key)}</td>)}
           <td><div className="op-actions">{collection === "tasks" && row.status !== "Done" && !readOnly && <button className="op-icon" title={"Complete " + row.title} onClick={() => {
+            if (live) { void live.complete(row).then(() => notify("Task completed."), e => notify(errorText(e))); return; }
             update(collection, current => {
               const next = current.map(item => item.id === row.id ? { ...item, status: "Done" } : item);
               if (!["Daily", "Weekly", "Monthly"].includes(row.recurrence)) return next;
@@ -493,16 +504,20 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
 
 export function Modules({ page, route="", openLead }: { page: string; route?: string; openLead: (id: string) => void }) {
   const { workspaceId, workspaces, db, role, patch, notify } = useCRM();
+  // Hooks run before the early return below. Live mode covers Customers and Tasks/Calendar; other pages stay demo.
+  const liveOps = useLiveOps(), liveLeads = useLiveLeads();
   const workspace = workspaces.find(item => item.id === workspaceId);
   const source = db[workspaceId];
   if (!workspace || !source || !labels[page]) return null;
   const industry = workspace.industry;
   const template = templates[industry] || templates.general;
-  const people = source.leads;
-  const owners = [...new Set([...sharedOwners, ...people.map(person => person.owner).filter(Boolean), "Unassigned"])];
-  const standard = seedOperations(people, owners, industry);
-  const data: OpsData = { ...standard, ...(source.extra.ops as OpsData | undefined) };
-  const customFields = source.fields.map(field => ({
+  const live = liveOps && liveLeads && LIVE_PAGES.includes(page) ? liveOps : undefined;
+  const people = live && liveLeads ? liveLeads.leads : source.leads;
+  const owners = live ? live.owners : [...new Set([...sharedOwners, ...people.map(person => person.owner).filter(Boolean), "Unassigned"])];
+  const standard = seedOperations(live ? [] : people, owners, industry);
+  const data: OpsData = live ? { ...standard, ...live.data } : { ...standard, ...(source.extra.ops as OpsData | undefined) };
+  // Template custom fields have no API yet, so they are not offered for live records.
+  const customFields = live ? [] : source.fields.map(field => ({
     key: "custom:" + field.id, label: field.label, choices: field.options, required: field.required,
     kind: field.type === "number" || field.type === "date" ? field.type : undefined
   }));
@@ -524,5 +539,6 @@ export function Modules({ page, route="", openLead }: { page: string; route?: st
     <header className="op-title"><div><h1>{title}</h1><p>{descriptions.inbox}</p></div><Status value="Simulation"/></header>
     <ConversationInbox data={data} update={update} people={people} owners={owners} notify={notify} openLead={openLead} readOnly={readOnly}/>
   </section>;
-  return <OperationalPage key={workspaceId + page + industry} page={page} route={route} title={title} itemName={itemName} people={people} owners={owners} data={data} update={update} openLead={openLead} notify={notify} customFields={customFields} readOnly={readOnly}/>;
+  if (live?.loading) return <section className="op-page"><p className="op-muted" role="status">Loading {title.toLowerCase()}…</p></section>;
+  return <OperationalPage key={workspaceId + page + industry + (live ? "live" : "")} page={page} route={route} title={title} itemName={itemName} people={people} owners={owners} data={data} update={update} openLead={openLead} notify={notify} customFields={customFields} readOnly={readOnly} live={live}/>;
 }
