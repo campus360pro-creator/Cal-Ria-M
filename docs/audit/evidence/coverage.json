@@ -1,0 +1,527 @@
+{
+ "generatedAt": "2026-12-17T20:38:55.619Z",
+ "units": {
+  "academy": {
+   "routes": 43,
+   "rendered": 43,
+   "failed": 0,
+   "controls": 1696,
+   "clicked": 723,
+   "pageErrors": 1,
+   "outcomes": {
+    "no visible change": 175,
+    "menu": 23,
+    "redirect": 289,
+    "overlay": 101,
+    "download": 13,
+    "view change": 105,
+    "not clickable": 17
+   }
+  },
+  "clinic": {
+   "routes": 43,
+   "rendered": 43,
+   "failed": 0,
+   "controls": 1703,
+   "clicked": 729,
+   "pageErrors": 1,
+   "outcomes": {
+    "no visible change": 170,
+    "menu": 8,
+    "redirect": 318,
+    "overlay": 98,
+    "download": 12,
+    "view change": 107,
+    "not clickable": 16
+   }
+  },
+  "habitat": {
+   "routes": 52,
+   "rendered": 52,
+   "failed": 0,
+   "controls": 2140,
+   "clicked": 939,
+   "pageErrors": 1,
+   "outcomes": {
+    "no visible change": 218,
+    "menu": 8,
+    "redirect": 409,
+    "overlay": 126,
+    "not clickable": 24,
+    "download": 15,
+    "view change": 139
+   }
+  },
+  "hq": {
+   "routes": 43,
+   "rendered": 43,
+   "failed": 0,
+   "controls": 1718,
+   "clicked": 746,
+   "pageErrors": 1,
+   "outcomes": {
+    "no visible change": 183,
+    "menu": 8,
+    "redirect": 228,
+    "overlay": 115,
+    "download": 13,
+    "view change": 182,
+    "not clickable": 17
+   }
+  },
+  "lending": {
+   "routes": 43,
+   "rendered": 43,
+   "failed": 0,
+   "controls": 1702,
+   "clicked": 728,
+   "pageErrors": 1,
+   "outcomes": {
+    "no visible change": 177,
+    "menu": 8,
+    "redirect": 303,
+    "overlay": 103,
+    "download": 13,
+    "view change": 107,
+    "not clickable": 17
+   }
+  },
+  "studio": {
+   "routes": 43,
+   "rendered": 43,
+   "failed": 0,
+   "controls": 1699,
+   "clicked": 725,
+   "pageErrors": 1,
+   "outcomes": {
+    "no visible change": 177,
+    "menu": 7,
+    "redirect": 304,
+    "overlay": 101,
+    "download": 13,
+    "view change": 106,
+    "not clickable": 17
+   }
+  }
+ },
+ "totals": {
+  "routes": 267,
+  "rendered": 267,
+  "failed": 0,
+  "controls": 10658,
+  "clicked": 4590,
+  "pageErrors": 6,
+  "outcomes": {
+   "no visible change": 1100,
+   "menu": 62,
+   "redirect": 1851,
+   "overlay": 644,
+   "download": 79,
+   "view change": 746,
+   "not clickable": 108
+  }
+ },
+ "routeMatrix": {
+  "dashboard": {
+   "academy": "Overview",
+   "clinic": "Overview",
+   "habitat": "Real estate overview",
+   "hq": "Overview",
+   "lending": "Overview",
+   "studio": "Overview"
+  },
+  "leads": {
+   "academy": "Student enquiries",
+   "clinic": "Patient enquiries",
+   "habitat": "Enquiries",
+   "hq": "Leads",
+   "lending": "Loan enquiries",
+   "studio": "Client enquiries"
+  },
+  "deals": {
+   "academy": "Admission pipeline",
+   "clinic": "Treatment plan pipeline",
+   "habitat": "Property deal pipeline",
+   "hq": "Deal pipeline",
+   "lending": "Loan application pipeline",
+   "studio": "Design project pipeline"
+  },
+  "contacts": {
+   "academy": "Customers",
+   "clinic": "Customers",
+   "habitat": "Customers",
+   "hq": "Customers",
+   "lending": "Customers",
+   "studio": "Customers"
+  },
+  "companies": {
+   "academy": "Customers",
+   "clinic": "Customers",
+   "habitat": "Customers",
+   "hq": "Customers",
+   "lending": "Customers",
+   "studio": "Customers"
+  },
+  "qualification": {
+   "academy": "Lead qualification",
+   "clinic": "Lead qualification",
+   "habitat": "Lead qualification",
+   "hq": "Lead qualification",
+   "lending": "Lead qualification",
+   "studio": "Lead qualification"
+  },
+  "qualification/qualified": {
+   "academy": "Lead qualification",
+   "clinic": "Lead qualification",
+   "habitat": "Lead qualification",
+   "hq": "Lead qualification",
+   "lending": "Lead qualification",
+   "studio": "Lead qualification"
+  },
+  "telecalling": {
+   "academy": "Calls",
+   "clinic": "Calls",
+   "habitat": "Calls",
+   "hq": "Calls",
+   "lending": "Calls",
+   "studio": "Calls"
+  },
+  "voice": {
+   "academy": "Voice studio",
+   "clinic": "Voice studio",
+   "habitat": "Voice studio",
+   "hq": "Voice studio",
+   "lending": "Voice studio",
+   "studio": "Voice studio"
+  },
+  "calendar": {
+   "academy": "Calendar",
+   "clinic": "Calendar",
+   "habitat": "Calendar",
+   "hq": "Calendar",
+   "lending": "Calendar",
+   "studio": "Calendar"
+  },
+  "tasks": {
+   "academy": "Tasks",
+   "clinic": "Tasks",
+   "habitat": "Tasks",
+   "hq": "Tasks",
+   "lending": "Tasks",
+   "studio": "Tasks"
+  },
+  "tasks/overdue": {
+   "academy": "Tasks",
+   "clinic": "Tasks",
+   "habitat": "Tasks",
+   "hq": "Tasks",
+   "lending": "Tasks",
+   "studio": "Tasks"
+  },
+  "quotes": {
+   "academy": "Quotations",
+   "clinic": "Quotations",
+   "habitat": "Quotations",
+   "hq": "Quotations",
+   "lending": "Quotations",
+   "studio": "Quotations"
+  },
+  "quotes/new": {
+   "academy": "Let’s create your quotation.",
+   "clinic": "Let’s create your quotation.",
+   "habitat": "Let’s create your quotation.",
+   "hq": "Let’s create your quotation.",
+   "lending": "Let’s create your quotation.",
+   "studio": "Let’s create your quotation."
+  },
+  "quotes/templates": {
+   "academy": "Quotation templates",
+   "clinic": "Quotation templates",
+   "habitat": "Quotation templates",
+   "hq": "Quotation templates",
+   "lending": "Quotation templates",
+   "studio": "Quotation templates"
+  },
+  "quotes/price-books": {
+   "academy": "Price books",
+   "clinic": "Price books",
+   "habitat": "Price books",
+   "hq": "Price books",
+   "lending": "Price books",
+   "studio": "Price books"
+  },
+  "quotes/approvals": {
+   "academy": "Quotations",
+   "clinic": "Quotations",
+   "habitat": "Quotations",
+   "hq": "Quotations",
+   "lending": "Quotations",
+   "studio": "Quotations"
+  },
+  "quotes/accepted": {
+   "academy": "Quotations",
+   "clinic": "Quotations",
+   "habitat": "Quotations",
+   "hq": "Quotations",
+   "lending": "Quotations",
+   "studio": "Quotations"
+  },
+  "quotes/archived": {
+   "academy": "Quotations",
+   "clinic": "Quotations",
+   "habitat": "Quotations",
+   "hq": "Quotations",
+   "lending": "Quotations",
+   "studio": "Quotations"
+  },
+  "quotes/reports": {
+   "academy": "Quotations",
+   "clinic": "Quotations",
+   "habitat": "Quotations",
+   "hq": "Quotations",
+   "lending": "Quotations",
+   "studio": "Quotations"
+  },
+  "quotes/history": {
+   "academy": "Quotations",
+   "clinic": "Quotations",
+   "habitat": "Quotations",
+   "hq": "Quotations",
+   "lending": "Quotations",
+   "studio": "Quotations"
+  },
+  "bookings": {
+   "academy": "Admissions",
+   "clinic": "Appointments",
+   "habitat": "Bookings",
+   "hq": "Bookings",
+   "lending": "Disbursals",
+   "studio": "Projects"
+  },
+  "payments": {
+   "academy": "Payments",
+   "clinic": "Payments",
+   "habitat": "Payments",
+   "hq": "Payments",
+   "lending": "Payments",
+   "studio": "Payments"
+  },
+  "projects": {
+   "academy": "Operations",
+   "clinic": "Operations",
+   "habitat": "Operations",
+   "hq": "Operations",
+   "lending": "Operations",
+   "studio": "Operations"
+  },
+  "catalog": {
+   "academy": "Courses",
+   "clinic": "Departments",
+   "habitat": "Properties",
+   "hq": "Catalogue",
+   "lending": "Loan products",
+   "studio": "Services"
+  },
+  "inbox": {
+   "academy": "Inbox",
+   "clinic": "Inbox",
+   "habitat": "Inbox",
+   "hq": "Inbox",
+   "lending": "Inbox",
+   "studio": "Inbox"
+  },
+  "owner-assistant": {
+   "academy": "WhatsApp owner assistant",
+   "clinic": "WhatsApp owner assistant",
+   "habitat": "WhatsApp owner assistant",
+   "hq": "WhatsApp owner assistant",
+   "lending": "WhatsApp owner assistant",
+   "studio": "WhatsApp owner assistant"
+  },
+  "analytics": {
+   "academy": "Analytics",
+   "clinic": "Analytics",
+   "habitat": "Analytics",
+   "hq": "Analytics",
+   "lending": "Analytics",
+   "studio": "Analytics"
+  },
+  "marketing": {
+   "academy": "Marketing",
+   "clinic": "Overview",
+   "habitat": "Marketing",
+   "hq": "Marketing",
+   "lending": "Marketing",
+   "studio": "Marketing"
+  },
+  "intelligence": {
+   "academy": "Lead intelligence",
+   "clinic": "Lead intelligence",
+   "habitat": "Lead intelligence",
+   "hq": "Lead intelligence",
+   "lending": "Lead intelligence",
+   "studio": "Lead intelligence"
+  },
+  "research": {
+   "academy": "Research studio",
+   "clinic": "Research studio",
+   "habitat": "Research studio",
+   "hq": "Research studio",
+   "lending": "Research studio",
+   "studio": "Research studio"
+  },
+  "agents": {
+   "academy": "Agent studio",
+   "clinic": "Agent studio",
+   "habitat": "Agent studio",
+   "hq": "Agent studio",
+   "lending": "Agent studio",
+   "studio": "Agent studio"
+  },
+  "automation": {
+   "academy": "Automation studio",
+   "clinic": "Automation studio",
+   "habitat": "Automation studio",
+   "hq": "Automation studio",
+   "lending": "Automation studio",
+   "studio": "Automation studio"
+  },
+  "knowledge": {
+   "academy": "Knowledge base",
+   "clinic": "Knowledge base",
+   "habitat": "Knowledge base",
+   "hq": "Knowledge base",
+   "lending": "Knowledge base",
+   "studio": "Knowledge base"
+  },
+  "memory": {
+   "academy": "Business memory",
+   "clinic": "Business memory",
+   "habitat": "Business memory",
+   "hq": "Business memory",
+   "lending": "Business memory",
+   "studio": "Business memory"
+  },
+  "settings": {
+   "academy": "Workspace settings",
+   "clinic": "Workspace settings",
+   "habitat": "Workspace settings",
+   "hq": "Workspace settings",
+   "lending": "Workspace settings",
+   "studio": "Workspace settings"
+  },
+  "admin": {
+   "academy": "Administration",
+   "clinic": "Administration",
+   "habitat": "Administration",
+   "hq": "Administration",
+   "lending": "Administration",
+   "studio": "Administration"
+  },
+  "platform": {
+   "academy": "Overview",
+   "clinic": "Overview",
+   "habitat": "Real estate overview",
+   "hq": "Overview",
+   "lending": "Overview",
+   "studio": "Overview"
+  },
+  "commercial": {
+   "academy": "Subscription and usage",
+   "clinic": "Subscription and usage",
+   "habitat": "Subscription and usage",
+   "hq": "Subscription and usage",
+   "lending": "Subscription and usage",
+   "studio": "Subscription and usage"
+  },
+  "security-controls": {
+   "academy": "Security and data",
+   "clinic": "Security and data",
+   "habitat": "Security and data",
+   "hq": "Security and data",
+   "lending": "Security and data",
+   "studio": "Security and data"
+  },
+  "leads/academy-0": {
+   "academy": "Ananya Rao"
+  },
+  "telecalling/call-academy-0": {
+   "academy": "Calls"
+  },
+  "quotes/new-academy-0": {
+   "academy": "Let’s create your quotation."
+  },
+  "leads/clinic-0": {
+   "clinic": "Ananya Rao"
+  },
+  "telecalling/call-clinic-0": {
+   "clinic": "Calls"
+  },
+  "quotes/new-clinic-0": {
+   "clinic": "Let’s create your quotation."
+  },
+  "estate/intake": {
+   "habitat": "Property lead inbox"
+  },
+  "estate/match": {
+   "habitat": "Find properties for a buyer"
+  },
+  "estate/inventory": {
+   "habitat": "Projects and property inventory"
+  },
+  "estate/inventory~cedar": {
+   "habitat": "Cedar Heights"
+  },
+  "estate/visits": {
+   "habitat": "Site visits"
+  },
+  "estate/reservations": {
+   "habitat": "Property reservations & bookings"
+  },
+  "estate/team": {
+   "habitat": "Property agents & channel partners"
+  },
+  "estate/automation": {
+   "habitat": "Real estate follow-up automation"
+  },
+  "estate/integrations": {
+   "habitat": "Property integrations"
+  },
+  "leads/habitat-0": {
+   "habitat": "Ananya Rao"
+  },
+  "telecalling/call-habitat-0": {
+   "habitat": "Calls"
+  },
+  "quotes/new-habitat-0": {
+   "habitat": "Let’s create your quotation."
+  },
+  "leads/hq-0": {
+   "hq": "Ananya Rao"
+  },
+  "telecalling/call-hq-0": {
+   "hq": "Calls"
+  },
+  "quotes/new-hq-0": {
+   "hq": "Let’s create your quotation."
+  },
+  "leads/lending-0": {
+   "lending": "Ananya Rao"
+  },
+  "telecalling/call-lending-0": {
+   "lending": "Calls"
+  },
+  "quotes/new-lending-0": {
+   "lending": "Let’s create your quotation."
+  },
+  "leads/studio-0": {
+   "studio": "Ananya Rao"
+  },
+  "telecalling/call-studio-0": {
+   "studio": "Calls"
+  },
+  "quotes/new-studio-0": {
+   "studio": "Let’s create your quotation."
+  }
+ }
+}
