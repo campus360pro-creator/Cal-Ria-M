@@ -1,7 +1,10 @@
 "use client";
 import { useState, type FormEvent } from "react";
+import type { TeamRole } from "./api/team";
 import { ApiError } from "./api/client";
 import { useWorkspaceTeam } from "./api/team";
+import { usePreferences } from "./api/preferences";
+import { CheckField } from "./settings-ui";
 import { useCRM } from "./crm";
 import { Btn, Section, Table } from "./settings-ui";
 
@@ -62,5 +65,62 @@ export function LiveTeams() {
         <div><Btn submit primary disabled={team.createTeam.isPending}>Create team</Btn></div>
       </form>
     </div>}
+  </Section>;
+}
+
+const label = (key: string) => key.charAt(0).toUpperCase() + key.slice(1).replaceAll("_", " ");
+type Draft = Pick<TeamRole, "permissions" | "dataScope">;
+const OWNER = "owner";
+
+/** Settings → Permissions for a signed-in workspace: the module × level matrix per role, plus each role's data scope. */
+export function LivePermissions() {
+  const team = useWorkspaceTeam(), { notify } = useCRM();
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  if (!team) return null;
+  const blocked = team.forbidden || Boolean(team.error) || team.loading;
+  const draftOf = (r: TeamRole): Draft => drafts[r.id] ?? { permissions: r.permissions, dataScope: r.dataScope };
+  const dirty = (r: TeamRole) => Boolean(drafts[r.id]) && JSON.stringify(drafts[r.id]) !== JSON.stringify({ permissions: r.permissions, dataScope: r.dataScope });
+  const edit = (r: TeamRole, next: Partial<Draft>) => setDrafts(d => ({ ...d, [r.id]: { ...draftOf(r), ...next } }));
+  const setCell = (r: TeamRole, module: string, level: string) => {
+    const permissions = { ...draftOf(r).permissions } as Record<string, string>;
+    if (level === "none") delete permissions[module]; else permissions[module] = level;
+    edit(r, { permissions: permissions as Draft["permissions"] });
+  };
+  const save = (r: TeamRole) => team.setPermissions.mutate({ roleId: r.id, body: draftOf(r) }, {
+    onSuccess: () => { setDrafts(d => Object.fromEntries(Object.entries(d).filter(([id]) => id !== r.id))); notify(`${r.name} permissions saved`); },
+    onError: e => notify(message(e)),
+  });
+  return <Section title="Permission matrix" description="What each role can do in every module. Changes apply to members on their next request. The Owner role always has full access.">
+    <State team={team} />
+    {!blocked && <>
+      <Table headers={["Module", ...team.roles.map(r => r.name)]}>
+        <tr><td><strong>Data scope</strong><div className="settings-muted">Which records a role sees</div></td>{team.roles.map(r => <td key={r.id}>
+          <select className="settings-control" aria-label={`Data scope for ${r.name}`} value={draftOf(r).dataScope} disabled={r.key === OWNER} onChange={e => edit(r, { dataScope: e.target.value as Draft["dataScope"] })}>
+            <option value="own">Own records</option><option value="team">Own and team</option><option value="all">Everything</option></select></td>)}</tr>
+        {team.modules.map(module => <tr key={module}><td>{label(module)}</td>{team.roles.map(r => <td key={r.id}>
+          <select className="settings-control" aria-label={`${r.name}: ${label(module)}`} value={draftOf(r).permissions[module as keyof Draft["permissions"]] ?? "none"} disabled={r.key === OWNER} onChange={e => setCell(r, module, e.target.value)}>
+            {team.levels.map(l => <option key={l} value={l}>{label(l)}</option>)}</select></td>)}</tr>)}
+        <tr><td />{team.roles.map(r => <td key={r.id}>{r.key !== OWNER && <Btn primary disabled={!dirty(r) || team.setPermissions.isPending} onClick={() => save(r)}>Save {r.name}</Btn>}</td>)}</tr>
+      </Table>
+      <p className="settings-muted">{team.roles.map(r => `${r.name}: ${r.memberCount} member${r.memberCount === 1 ? "" : "s"}`).join(" · ")}</p>
+    </>}
+  </Section>;
+}
+
+/** Settings → Notifications for a signed-in user: the switches are the user's own, saved on the server. */
+export function LiveNotificationPreferences() {
+  const prefs = usePreferences(), { notify } = useCRM();
+  if (!prefs) return null;
+  const n = prefs.data?.notifications;
+  const set = (key: "inApp" | "email" | "taskReminders" | "assignments", on: boolean, done: string) =>
+    prefs.save.mutate({ notifications: { [key]: on } }, { onSuccess: () => notify(done), onError: e => notify(message(e)) });
+  return <Section title="Notification preferences" description="Your own choices; they follow you across workspaces.">
+    {prefs.error ? <p role="alert" className="form-error">{message(prefs.error)}</p> : !n ? <p className="settings-muted" role="status">Loading…</p> :
+      <div className="settings-form">
+        <CheckField checked={n.inApp} onChange={on => set("inApp", on, "In-app notifications saved")}>In-app notifications (the bell)</CheckField>
+        <CheckField checked={n.assignments} onChange={on => set("assignments", on, "Assignment preference saved")}>New record assignments</CheckField>
+        <CheckField checked={n.taskReminders} onChange={on => set("taskReminders", on, "Reminder preference saved")}>Follow-up reminders</CheckField>
+        <CheckField checked={n.email} onChange={on => set("email", on, "Email preference saved")}>Email notifications (sent once email is set up)</CheckField>
+      </div>}
   </Section>;
 }

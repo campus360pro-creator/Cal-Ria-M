@@ -27,7 +27,7 @@ const priority = pairs<Task['priority']>([['Low','low'],['Normal','normal'],['Hi
 const reminder = pairs<Task['reminder']>([['None','none'],['On due date','on_due_date'],['30 minutes before','minutes_30_before'],['1 day before','day_before']])
 const recurrence = pairs<Task['recurrence']>([['Once','once'],['Daily','daily'],['Weekly','weekly'],['Monthly','monthly']])
 const accountStatus = pairs<Account['status']>([['Active','active'],['Prospect','prospect'],['Archived','archived']])
-const scopes:Record<string,string> = {'All tasks':'all','My tasks':'my','Team tasks':'team'}
+const scopes:Record<string,string> = {'All tasks':'all','My tasks':'my','Team tasks':'team','Due today':'all'}
 /** Columns each API can sort by (screen key → API field). Other columns are not sortable in live mode. */
 export const LIVE_SORTS:Record<Collection,Record<string,string>> = {contacts:{title:'name'},companies:{title:'name'},tasks:{date:'dueDate'}}
 /** Status filter choices in live mode (the demo derives them from the rows it holds). */
@@ -82,6 +82,8 @@ export function useLiveOps(){
     q:s.query.trim()||undefined,
     status:s.status?(c==='tasks'?taskStatus.value(s.status):accountStatus.value(s.status)):undefined,
     scope:c==='tasks'?scopes[s.scope]:undefined,
+    // The agenda: open tasks due today in the unit's time zone.
+    due:c==='tasks'&&s.scope==='Due today'?'today':undefined,
     sort:field?`${field}:${s.sort.ascending?'asc':'desc'}`:undefined,
    }
   },
@@ -136,4 +138,14 @@ export function useLiveRow(ops:LiveOps|null, collection:string, id:string){
  })
  const map = ops&&isLive(collection)?ops.toRow[collection] as (r:Row)=>LocalRecord:undefined
  return q.data&&map?map(q.data):undefined
+}
+
+/** Open, overdue and due-today tasks per owner (the Tasks workload strip). Empty in demo mode. */
+export function useTaskWorkload(ops:LiveOps|null){
+ const q = useQuery({
+  queryKey:[...(ops?.unitKey??['demo']),'tasks','workload'],
+  enabled:Boolean(ops),
+  queryFn:()=>api<Res<'taskWorkload'>>('GET',`${ops?.path('tasks')??''}/workload`),
+ })
+ return ops?(q.data?.items??[]).map(i=>({...i,name:i.name??'Unassigned'})):[]
 }

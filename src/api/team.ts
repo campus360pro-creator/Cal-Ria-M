@@ -27,6 +27,10 @@ export function useWorkspaceTeam(){
   mutationFn:(body:Req<'teamCreate'>)=>api<Res<'teamCreate'>>('POST','/v1/teams',{body}),
   onSettled:refresh,
  })
+ const setPermissions = useMutation({
+  mutationFn:(a:{roleId:string;body:Req<'rolePermissionsSet'>})=>api<Res<'rolePermissionsSet'>>('PUT',`/v1/roles/${a.roleId}/permissions`,{body:a.body}),
+  onSettled:refresh,
+ })
  if(!live) return null
  const failed = [members,roles,teams].find(q=>q.error)?.error
  return {
@@ -34,6 +38,7 @@ export function useWorkspaceTeam(){
   loading:members.isPending||roles.isPending||teams.isPending,
   error:failed, forbidden:(failed as {status?:number}|undefined)?.status===403,
   me:live.session.user.id,
-  update, createTeam,
+  update, createTeam, setPermissions,
+ modules:roles.data?.modules??[], levels:roles.data?.levels??[],
  }
 }

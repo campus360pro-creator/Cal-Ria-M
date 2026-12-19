@@ -24,9 +24,10 @@ import {Requirements} from './business/lead-requirements'
 import {Avatar,InboxDot} from './dashboard'
 import {useFlip} from './flip'
 import {seedOperations,type OpsData} from './operations-data'
-import {LEAD_SORTS,useLead,useLeadActions,useLeadPage,useLeadTimeline,useLiveLeads,type LeadPool} from './api/leads'
+import {LEAD_SORTS,leadTasks,useLead,useLeadActions,useLeadPage,useLeadTimeline,useLiveLeads,type LeadPool} from './api/leads'
 import {ApiError} from './api/client'
-import {useLiveLeadViews} from './api/saved-views'
+import {useLiveViews} from './api/saved-views'
+import {SavedViewsManager} from './saved-views-manager'
 
 const errorText=(e:unknown)=>e instanceof ApiError?e.display:'Something went wrong. Try again.'
 /** Shown on lead actions that have no API yet, so live mode never fakes a save. */
@@ -170,7 +171,7 @@ export function Records({deals,openLead,create}:{deals:boolean;openLead:(id:stri
  const boardRef=useRef<HTMLDivElement>(null),[dragId,setDragId]=useState('')
  useFlip(boardRef,d.leads.map(l=>l.id+l.stage).join())
  // Live: the member's own saved views from the API (private to them); demo: kept in the local data.
- const liveViews=useLiveLeadViews()
+ const liveViews=useLiveViews('lead')
  const quickViews=liveViews?liveViews.views.map(v=>({name:v.name,filters:{...defaultFilters,...v.filters}})):(d.extra.leadViews as SavedView[]|undefined)??[]
  const matching=useMemo(()=>livePage?d.leads:d.leads.filter(l=>(!filters.stage||l.stage===filters.stage)&&(!filters.owner||l.owner===filters.owner)&&(!filters.source||l.source===filters.source)&&(!filters.verification||l.verified===(filters.verification==='verified'))&&[l.name,l.company,l.email,l.phone,...l.tags].join(' ').toLowerCase().includes(filters.query.toLowerCase())),[d.leads,filters,livePage])
  // TanStack Table supplies the same ordered rows to the table, board and list.
@@ -238,6 +239,7 @@ export function Records({deals,openLead,create}:{deals:boolean;openLead:(id:stri
      {view==='Table'&&<button className="button" aria-expanded={showCols} onClick={()=>setShowCols(!showCols)}><Columns3 size={15}/> Columns</button>}
      <select aria-label="Saved views" value="" onChange={e=>{const item=quickViews.find(v=>v.name===e.target.value);setFilters(item?.filters??defaultFilters);setPage(0);setSelected([])}}><option value="">Saved views</option><option value="all">All records</option>{quickViews.map(v=><option key={v.name}>{v.name}</option>)}</select>
      <button className="button" onClick={()=>{setViewName('');setDialog('view')}}>Save view</button>
+   {quickViews.length>0&&<button className="button" onClick={()=>setDialog('views')}>Manage views</button>}
    </div>
    {showFilters&&<div className="filter-row"><select aria-label="Filter by stage" value={filters.stage} onChange={e=>setFilter('stage',e.target.value)}><option value="">All stages</option>{d.stages.map(s=><option key={s}>{s}</option>)}</select><select aria-label="Filter by owner" value={filters.owner} onChange={e=>setFilter('owner',e.target.value)}><option value="">All owners</option>{(liveLeads?liveLeads.members.names:owners).map(o=><option key={o}>{o}</option>)}</select><select aria-label="Filter by source" value={filters.source} onChange={e=>setFilter('source',e.target.value)}><option value="">All sources</option>{(liveLeads?liveLeads.sourceNames:sources).map(o=><option key={o}>{o}</option>)}</select><select aria-label="Filter by verification" disabled={Boolean(liveLeads)} title={liveLeads?NOT_LIVE:undefined} value={filters.verification} onChange={e=>setFilter('verification',e.target.value)}><option value="">All verification statuses</option><option value="verified">Verified</option><option value="unverified">Unverified</option></select><button className="button" onClick={()=>{setFilters(defaultFilters);setPage(0);setSelected([])}}>Clear filters</button></div>}
    {showCols&&view==='Table'&&<div className="filter-row">{columns.map(c=><label className="check-label" key={c}><input type="checkbox" checked={visible.includes(c)} onChange={()=>setVisible(visible.includes(c)?visible.filter(x=>x!==c):[...visible,c])}/>{c}</label>)}</div>}
@@ -255,7 +257,11 @@ export function Records({deals,openLead,create}:{deals:boolean;openLead:(id:stri
    </section>}
    {pending&&<StageMoveDialog ids={pending.ids} target={pending.stage} pool={pool} onClose={()=>setPending(null)}/>}
    {dialog==='delete'&&<Dialog title="Delete records?" onClose={()=>setDialog('')}><div className="dialog-form"><p>Delete {selected.length} selected records from this workspace?</p><footer className="dialog-actions"><button className="button" onClick={()=>setDialog('')}>Cancel</button><button className="button danger" onClick={async()=>{try{await (liveLeads?actions.remove(selected):mockCRM.remove(scope,selected));setSelected([]);setDialog('');notify('Records deleted')}catch(e){notify(errorText(e))}}}>Delete records</button></footer></div></Dialog>}
-   {dialog==='view'&&<Dialog title="Save current view" onClose={()=>setDialog('')}><form className="dialog-form" onSubmit={e=>{e.preventDefault();const name=viewName.trim();if(!name||name==='all')return;if(liveViews){liveViews.save(name,filters,liveViews.views.find(v=>v.name.toLowerCase()===name.toLowerCase())?.id).then(()=>{setDialog('');notify('View saved')},err=>notify(errorText(err)));return};patch(prev=>({...prev,extra:{...prev.extra,leadViews:[...quickViews.filter(v=>v.name!==name),{name,filters}]}}));setDialog('');notify('View saved')}}><label>View name<input required value={viewName} onChange={e=>setViewName(e.target.value)} autoFocus/></label><footer className="dialog-actions"><button className="button primary">Save view</button></footer></form></Dialog>}
+   {dialog==='views'&&<Dialog title="Saved views" onClose={()=>setDialog('')} size="md"><SavedViewsManager
+     views={liveViews?liveViews.views:quickViews.map(v=>({id:v.name,name:v.name}))}
+     onRename={(id,name)=>liveViews?liveViews.rename(id,name):patch(prev=>({...prev,extra:{...prev.extra,leadViews:quickViews.map(v=>v.name===id?{...v,name}:v)}}))}
+     onDelete={id=>liveViews?liveViews.remove(id):patch(prev=>({...prev,extra:{...prev.extra,leadViews:quickViews.filter(v=>v.name!==id)}}))}/></Dialog>}
+   {dialog==='view'&&<Dialog title="Save current view" onClose={()=>setDialog('')}><form className="dialog-form" onSubmit={e=>{e.preventDefault();const name=viewName.trim();if(!name||name==='all')return;if(liveViews){liveViews.save(name,filters).then(()=>{setDialog('');notify('View saved')},err=>notify(errorText(err)));return};patch(prev=>({...prev,extra:{...prev.extra,leadViews:[...quickViews.filter(v=>v.name!==name),{name,filters}]}}));setDialog('');notify('View saved')}}><label>View name<input required value={viewName} onChange={e=>setViewName(e.target.value)} autoFocus/></label><footer className="dialog-actions"><button className="button primary">Save view</button></footer></form></Dialog>}
    {dialog==='import'&&<Dialog title="Import records from CSV" onClose={()=>setDialog('')}><div className="dialog-form"><p className="muted">Use Name, Company, Email and Phone columns. Preview up to 500 rows.</p><label>CSV file<input type="file" accept=".csv,text/csv" onChange={e=>void readImport(e.target.files?.[0])}/></label>{importError&&<p role="alert" className="form-error">{importError}</p>}{!!importRows.length&&<div className="table-wrap"><table><thead><tr><th>Name</th><th>Company</th><th>Email</th><th>Phone</th></tr></thead><tbody>{importRows.slice(0,6).map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table></div>}<footer className="dialog-actions"><button className="button primary" disabled={!importRows.length} onClick={importRecords}>Import {importRows.length||''} records</button></footer></div></Dialog>}
  </>
 }
@@ -276,8 +282,8 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
  }
  const log=(text:string,update:Partial<Lead>={})=>liveLeads?liveLog(text):patch(prev=>({...prev,leads:prev.leads.map(l=>l.id===id?{...l,...update,activity:[{id:uid(),text,date:new Date().toISOString()},...l.activity]}:l)}))
  const followUp=()=>{
-   if(liveLeads)return notify(NOT_LIVE)
    const title=`Follow up with ${record.name}`
+   if(liveLeads)return void actions.followUp(id,title,taskDate).then(()=>{notify('Follow-up scheduled');setTaskDate('')},e=>notify(errorText(e)))
    const activity={id:uid(),text:`Scheduled follow-up for ${dateLabel(taskDate)}`,date:new Date().toISOString()}
    patch(prev=>{
      const ops=(prev.extra.ops as OpsData|undefined)??{}
@@ -290,7 +296,7 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
  }
  const quotes=related.quotes.filter(q=>!q.archivedAt&&current(q).draft.leadId===id)
  const calls=related.calls.filter(call=>call.leadId===id)
- const tasks=taskSeed(demo,workspace).filter(task=>task.customer===id)
+ const tasks=liveLeads?leadTasks(one?.raw,liveLeads.members.nameOf):taskSeed(demo,workspace).filter(task=>task.customer===id)
  const upcoming=tasks.filter(task=>task.status!=='Done').sort((a,b)=>a.date.localeCompare(b.date))
  const property=workspace.industry==='real'?estate(demo):undefined
  const units=property?.units.filter(unit=>property.shortlists[id]?.includes(unit.id))??[]

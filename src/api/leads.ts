@@ -91,7 +91,8 @@ export function useLead(l:LiveLeads|null, id:string){
  const q = useQuery({
   queryKey:[...(live?keys.unit(live.session.org.id,live.unit.id):['demo']),'leads','one',id],
   enabled:Boolean(l&&id),
-  queryFn:()=>api<Res<'leadGet'>>('GET',`${unitPath(live?.unit.id??'')}/leads/${id}`),
+  // include=tasks: the lead's open tasks arrive with it (lead page follow-ups), in the same transaction.
+  queryFn:()=>api<Res<'leadGet'>>('GET',`${unitPath(live?.unit.id??'')}/leads/${id}`,{query:{include:'tasks'}}),
  })
  // undefined while loading; null when there is no such lead (or demo mode).
  if(l&&id&&q.isPending)return undefined
@@ -123,6 +124,8 @@ export function useLeadActions(){
   duplicates:async(v:LeadInput) => (v.phone||v.email)?(await api<Res<'leadDuplicateCheck'>>('POST',`${base()}/leads/duplicate-check`,{body:{...(v.phone?{phone:v.phone}:{}),...(v.email?{email:v.email}:{})}})).items:[],
   move:(l:LiveLeads,pool:LeadPool,ids:string[],stage:string,outcome:string,nextAction:string,suggested:boolean) => run(()=>Promise.all(ids.map(id=>
    api('POST',`${base()}/leads/${id}/stage`,{ifMatch:pool.byId.get(id)?.rowVersion,body:{stageId:l.stageId(stage),outcome,nextAction,mode:suggested?'suggested':'manual'}})))),
+  /** Schedules a follow-up task for the lead (due date, owner defaults to the signed-in member). */
+  followUp:(leadId:string,title:string,dueDate:string) => run(()=>api<Res<'taskCreate'>>('POST',`${base()}/tasks`,{body:{title,dueDate,type:'follow_up',leadId}})),
   note:(id:string,body:string) => run(()=>api('POST',`${base()}/leads/${id}/notes`,{body:{body}})),
   completeNext:(a:ApiLead) => run(()=>api('POST',`${base()}/leads/${a.id}/next-action/complete`,{ifMatch:a.rowVersion})),
  }
@@ -137,4 +140,10 @@ export function useLeadTimeline(leadId:string){
   queryFn:async()=>(await api<Timeline>('GET',`${unitPath(live?.unit.id??'')}/leads/${leadId}/timeline`,{query:{limit:100}})).items
    .map(e=>({id:e.id,text:e.type==='note'?`Note: ${e.body??e.subject??''}`:[e.subject,e.body].filter(Boolean).join(' · '),date:e.occurredAt})),
  })
+}
+
+/** A lead's open tasks (from `include=tasks`) in the shape the lead page lists them. */
+export function leadTasks(raw:Res<'leadGet'>|undefined,ownerName:(id:string|null)=>string){
+ const kinds:Record<string,string> = {task:'Task',follow_up:'Follow-up',appointment:'Appointment',callback:'Callback',site_visit:'Site visit'}
+ return (raw?.tasks??[]).map(t=>({id:t.id,title:t.title,date:t.dueDate,owner:ownerName(t.ownerUserId),status:'Open',kind:kinds[t.type]??'Task'}))
 }

@@ -1,4 +1,5 @@
 "use client";
+import { Switch } from "@/components/base/switch/switch";
 import type { ReactNode } from "react";
 
 /** Small building blocks of the settings screens, shared by the demo screens and the live ones. */
@@ -20,4 +21,8 @@ export function Table({ headers, children }: { headers: string[]; children: Reac
     <thead><tr>{headers.map(header => <th key={header} scope="col">{header}</th>)}</tr></thead>
     <tbody>{children}</tbody>
   </table></div>;
+}
+
+export function CheckField({ children, checked, disabled, onChange }: { children: ReactNode; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void }) {
+  return <Switch isSelected={checked} isDisabled={disabled} onChange={onChange}>{children}</Switch>;
 }

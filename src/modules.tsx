@@ -17,7 +17,7 @@ import { downloadCsv, money as rupees, owners as sharedOwners, templates, uid, u
 import {channels,day,dateKey,timeLabel,record,seedOperations,type LocalRecord,type OpsData,type Person} from "./operations-data";
 import "./modules.css";
 import { navigate } from "./business/ui";
-import { LIVE_SORTS, LIVE_STATUSES, useLiveOps, useLiveRow, useLiveRows, useLiveTaskRange, type LiveOps } from "./api/ops";
+import { LIVE_SORTS, LIVE_STATUSES, useLiveOps, useLiveRow, useLiveRows, useLiveTaskRange, useTaskWorkload, type LiveOps } from "./api/ops";
 import { useLiveLeads } from "./api/leads";
 import { ApiError } from "./api/client";
 
@@ -419,6 +419,7 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
   const livePage = useLiveRows(live && page !== "calendar" ? live : null, collection, liveParams, 10);
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const calendarRows = useLiveTaskRange(live && page === "calendar" ? live : null, range);
+  const workload = useTaskWorkload(live && page === "tasks" ? live : null);
   const linked = useLiveRow(live ?? null, collection, viewId);
   const rows = live ? (page === "calendar" ? calendarRows : livePage.rows) : data[collection] || [];
   const active = rows.find(row => row.id === viewId) ?? linked;
@@ -430,7 +431,7 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
   const campaigns = data.marketing.filter(row => !period || (row.date >= day(-Number(period)) && row.date <= day()));
   const previousCampaigns = period ? data.marketing.filter(row => row.date >= day(-2 * Number(period)) && row.date < day(-Number(period))) : [];
   const filters = live ? LIVE_STATUSES[liveCollection] ?? [] : [...new Set(rows.map(row => row.status).filter(Boolean))];
-  const visible = live ? rows : rows.filter(row => (route!=="overdue"||row.status!=="Done"&&row.date<day()) && (!filter || row.status === filter) && (scope === "All tasks" || (scope === "My tasks" ? row.owner === owners[0] : row.owner !== owners[0])) &&
+  const visible = live ? rows : rows.filter(row => (route!=="overdue"||row.status!=="Done"&&row.date<day()) && (!filter || row.status === filter) && (scope === "All tasks" || (scope === "Due today" ? row.status !== "Done" && row.date === day() : scope === "My tasks" ? row.owner === owners[0] : row.owner !== owners[0])) &&
     (page !== "marketing" || !period || campaigns.some(campaign => campaign.id === row.id)) &&
     (!query || Object.values(row).some(value => value?.toLowerCase().includes(query.trim().toLowerCase()))));
   const raw = (row: LocalRecord, key: string) => {
@@ -487,8 +488,9 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
     {page === "marketing" && marketingTab === "Integrations" && <IntegrationSetup readOnly={readOnly} rows={data.integrations} update={change => update("integrations", change)} notify={notify}/>}
     {page === "calendar" && <Calendar rows={rows} onRange={live ? setRange : undefined} view={row => setViewId(row.id)} create={date => { if (!readOnly) create(date); }} move={readOnly ? undefined : (id, date) => { const row = rows.find(r => r.id === id); if (!row || row.date === date) return; if (live) { void live.move(row, date).then(() => notify(`${row.title || itemName} moved to ${formatDay(date)}`), e => notify(errorText(e))); return; } update(collection, list => list.map(r => r.id === id ? { ...r, date } : r)); notify(`${row.title || itemName} moved to ${formatDay(date)}`); }}/>}
     {isList && marketingTab !== "Integrations" && <div className="op-panel">
+      {page === "tasks" && workload.length > 0 && <ul className="op-workload" aria-label="Workload by owner" style={{ display: "flex", flexWrap: "wrap", gap: 8, listStyle: "none", margin: "0 0 12px", padding: 0 }}>{workload.map(item => <li key={item.ownerUserId ?? "none"} className="op-muted"><strong>{item.name}</strong>: {item.open} open{item.overdue ? `, ${item.overdue} overdue` : ""}{item.dueToday ? `, ${item.dueToday} due today` : ""}</li>)}</ul>}
       <div className="op-toolbar"><SearchField shape="rounded" aria-label={"Search " + title.toLowerCase()} placeholder={"Search " + title.toLowerCase()} value={query} onChange={value=>{setQuery(value);setPart(0);}}/>
-      {page === "tasks" && <select aria-label="Task scope" value={scope} onChange={event => { setScope(event.target.value); setPart(0); }}><option>All tasks</option><option>My tasks</option><option>Team tasks</option></select>}
+      {page === "tasks" && <select aria-label="Task scope" value={scope} onChange={event => { setScope(event.target.value); setPart(0); }}><option>All tasks</option><option>My tasks</option><option>Team tasks</option><option>Due today</option></select>}
       {filters.length > 0 && <select aria-label="Filter by status" value={filter} onChange={event => { setFilter(event.target.value); setPart(0); }}><option value="">All statuses</option>{filters.map(value => <option key={value}>{value}</option>)}</select>}
       <span className="op-muted">{live ? `Page ${livePage.page}${livePage.fetching ? " · loading…" : ""}` : `${sorted.length} ${sorted.length === 1 ? "record" : "records"}`}</span></div>
       {sorted.length ? <div className="op-table-wrap"><table className="op-table">

@@ -20,6 +20,7 @@ import {Activity,AudioLines,Bell,BookOpen,Box,Briefcase,Building2,CalendarDays,C
 import {businessTypes,plural,templates,useCRM} from './crm'
 import {Avatar,Dashboard} from './dashboard'
 import {Dialog,LeadEditor,RecordDetail,Records} from './records'
+import {usePreferencesSync} from './api/preferences'
 const DemoWalkthrough=dynamic(()=>import('./demo').then(m=>m.DemoWalkthrough))
 const loading = () => <div className="space-y-4 p-4" role="status" aria-label="Loading workspace module"><Skeleton shape="text" className="h-6 w-44"/><Skeleton className="h-36 w-full"/></div>
 const WorkspaceSettings = dynamic(()=>import('./settings').then(m=>m.Settings),{loading})
@@ -64,6 +65,7 @@ export function Shell(){
  const state=useCRM()
  const {workspaceId,workspaces,db,notifications,theme,role,patch}=state
  const live=useLive(),signOut=useSignOut()
+ usePreferencesSync()
  // Live mode: the session's role drives permissions, and the demo screens not yet connected follow the unit's business type.
  useEffect(()=>{if(live?.session.role)state.setRole(live.session.role.name)},[live?.session.role?.name])
  useEffect(()=>{const match=live&&workspaces.find(x=>x.industry===live.unit.industry.key);if(match&&match.id!==workspaceId)state.switchWorkspace(match.id)},[live?.unit.id])

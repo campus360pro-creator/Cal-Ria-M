@@ -973,7 +973,11 @@ export interface paths {
         delete: operations["savedViewDelete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Rename one of my saved views
+         * @description Only the name changes (409 conflict when you already have a view with that name for the same list; 404 for a view that is not the caller's). To change the filters, save a new view. No audit row.
+         */
+        patch: operations["savedViewRename"];
         trace?: never;
     };
     "/v1/business-units/{unitId}/leads/duplicate-check": {
@@ -4887,6 +4891,59 @@ export interface operations {
                     "application/json": {
                         /** @constant */
                         ok: true;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    savedViewRename: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                viewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        entity: "lead" | "quote";
+                        name: string;
+                        filters: {
+                            [key: string]: string | number | boolean | null;
+                        };
+                        /** Format: date-time */
+                        createdAt: string;
                     };
                 };
             };

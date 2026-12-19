@@ -8,6 +8,8 @@ import {Copy,Mic} from 'lucide-react'
 import {dateLabel,downloadCsv,owners,uid} from '../crm'
 import {day} from '../operations-data'
 import {Dialog} from '../records'
+import {useLiveViews} from '../api/saved-views'
+import {SavedViewsManager} from '../saved-views-manager'
 import {getPack} from './industry'
 import {actor,blankLine,calculate,canApprove,createDraft,current,deliveryService,draftIssues,isUsablePrice,opsService,quoteService,statusOf,useBusiness,saveQuoteDefaults,manageQuotation,canArchiveQuotation,canDeleteQuotation,isEditableQuotation,canReviewQuotation,saveApprovalRules,hasBelowCost} from './model'
 import type {Quote,QuoteTemplate,QuoteDraft,QuoteLine,QuotePackage} from './contracts'
@@ -47,6 +49,9 @@ export function Quotations({route='',openLead}:{route?:string;openLead:(id:strin
  const ctx=useBusiness(),{b,role,workspace,scope,notify}=ctx
  const [tab,setTab]=useState('All quotations'),[search,setSearch]=useState(''),[creator,setCreator]=useState(''),[delivery,setDelivery]=useState(''),[selected,setSelected]=useState<string[]>([]),[saved,setSaved]=useState(false)
  const [deleteId,setDeleteId]=useState('')
+ // Live: the member's own saved views come from the API (entity quote); demo: one view kept in the browser.
+ const liveViews=useLiveViews('quote'),[viewDialog,setViewDialog]=useState<''|'save'|'manage'>(''),[viewName,setViewName]=useState('')
+ const applyView=(values:{search?:string;creator?:string;delivery?:string})=>{setSearch(values.search??'');setCreator(values.creator??'');setDelivery(values.delivery??'');setSelected([])}
  const [rulesOpen,setRulesOpen]=useState(false)
  const [threshold,setThreshold]=useState(String(b.approvalRules?.ownerAbove??0))
  const [explain,setExplain]=useState(!!b.approvalRules?.explainBelowCost)
@@ -111,8 +116,14 @@ export function Quotations({route='',openLead}:{route?:string;openLead:(id:strin
       <Select label="Created by" value={creator||'all'} onChange={key=>{setCreator(key==='all'?'':String(key));setSelected([])}}><SelectItem id="all">All creators</SelectItem>{[...new Set(b.quotes.map(q=>q.actor))].map(actor=><SelectItem key={actor} id={actor}>{actor}</SelectItem>)}</Select>
       <Select label="Delivery" value={delivery||'all'} onChange={key=>{setDelivery(key==='all'?'':String(key));setSelected([])}}><SelectItem id="all">All delivery states</SelectItem><SelectItem id="Delivered">Delivered</SelectItem><SelectItem id="Undelivered">Undelivered</SelectItem></Select>
      </div>
-     <DropdownItem onSelect={()=>{localStorage.setItem('quote-view:'+workspace.id,JSON.stringify({search,creator,delivery}));setSaved(true)}}>{saved?'Update saved view':'Save view'}</DropdownItem>
-     <DropdownItem onSelect={()=>{const values=JSON.parse(localStorage.getItem('quote-view:'+workspace.id)||'null') as {search:string;creator:string;delivery:string}|null;if(values){setSearch(values.search);setCreator(values.creator);setDelivery(values.delivery);setSelected([])}}}>Load saved view</DropdownItem>
+     {liveViews?<>
+      <DropdownItem onSelect={()=>{setViewName('');setViewDialog('save')}}>Save view</DropdownItem>
+      {liveViews.views.map(v=><DropdownItem key={v.id} onSelect={()=>applyView(v.filters)}>View: {v.name}</DropdownItem>)}
+      {liveViews.views.length>0&&<DropdownItem onSelect={()=>setViewDialog('manage')}>Manage views</DropdownItem>}
+     </>:<>
+      <DropdownItem onSelect={()=>{localStorage.setItem('quote-view:'+workspace.id,JSON.stringify({search,creator,delivery}));setSaved(true)}}>{saved?'Update saved view':'Save view'}</DropdownItem>
+      <DropdownItem onSelect={()=>{const values=JSON.parse(localStorage.getItem('quote-view:'+workspace.id)||'null') as {search:string;creator:string;delivery:string}|null;if(values)applyView(values)}}>Load saved view</DropdownItem>
+     </>}
      <DropdownItem onSelect={exportRows}>Export {selected.length?'selected':'CSV'}</DropdownItem>
     </DropdownPopover></Dropdown>
    </div>
@@ -127,6 +138,8 @@ export function Quotations({route='',openLead}:{route?:string;openLead:(id:strin
     </DropdownPopover></Dropdown></td></tr>
    })}</tbody></table></div>:<Empty text="No quotations match this view." action={!readOnly?()=>navigate('quotes','new'):undefined} label="Create quotation"/>}
   </section>}
+  {liveViews&&viewDialog==='save'&&<Dialog title="Save current view" onClose={()=>setViewDialog('')}><form className="dialog-form" onSubmit={e=>{e.preventDefault();const name=viewName.trim();if(!name)return;void feedback.run(async()=>{await liveViews.save(name,{search,creator,delivery});setViewDialog('');notify('View saved')})}}><label>View name<input required maxLength={80} value={viewName} onChange={e=>setViewName(e.target.value)} autoFocus/></label><footer className="dialog-actions"><button className="button primary">Save view</button></footer></form></Dialog>}
+  {liveViews&&viewDialog==='manage'&&<Dialog title="Saved views" onClose={()=>setViewDialog('')} size="md"><SavedViewsManager views={liveViews.views} onRename={liveViews.rename} onDelete={liveViews.remove}/></Dialog>}
   {rulesOpen&&<Drawer isOpen onOpenChange={setRulesOpen} aria-label="Approval rules">
    <DrawerHeader title="Approval rules"/>
    <DrawerBody><div className="flex flex-col gap-4">

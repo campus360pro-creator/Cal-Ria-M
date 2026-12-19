@@ -1,7 +1,6 @@
 "use client";
 import { AppearancePanel } from './appearance';
 
-import {Switch} from "@/components/base/switch/switch";
 
 import { Palette,
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bell, Building2, Check, ChevronRight, Columns3,
@@ -15,8 +14,8 @@ import { api, ApiError, keys, type Res } from "./api/client";
 import { useSession } from "./api/session";
 import {getPack} from "./business/industry";
 import {extractionService, saveBusinessSettings, saveTemplate} from "./business/model";
-import { Btn, Section, Table } from "./settings-ui";
-import { LiveMembers, LiveTeams } from "./settings-live";
+import { Btn, CheckField, Section, Table } from "./settings-ui";
+import { LiveMembers, LiveNotificationPreferences, LivePermissions, LiveTeams } from "./settings-live";
 import { useLive } from "./api/session";
 import "./settings.css";
 
@@ -92,10 +91,6 @@ const platformTabs = [
   { label: "Organisations", icon: Building2 }, { label: "Plans", icon: Wallet }, { label: "Entitlements", icon: ShieldCheck },
   { label: "Templates", icon: FileText }, { label: "Support", icon: Mail }, { label: "System activity", icon: History }, { label: "Preferences", icon: Settings2 }
 ];
-
-function CheckField({ children, checked, disabled, onChange }: { children: ReactNode; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void }) {
-  return <Switch isSelected={checked} isDisabled={disabled} onChange={onChange}>{children}</Switch>;
-}
 
 function submitData(event: FormEvent<HTMLFormElement>) {
   event.preventDefault();
@@ -391,7 +386,7 @@ function SettingsContent({ page }: { page: string }) {
       </Section>;
       break;
     case "Notifications":
-      content = <Section title="Notification preferences" description="Saved preferences for this prototype workspace.">
+      content = live ? <LiveNotificationPreferences /> : <Section title="Notification preferences" description="Saved preferences for this prototype workspace.">
         <div className="settings-form">
           <CheckField checked={config.assignments} onChange={on => save({ assignments: on }, "Assignment preference saved")}>New record assignments</CheckField>
           <CheckField checked={config.reminders} onChange={on => save({ reminders: on }, "Reminder preference saved")}>Follow-up reminders</CheckField>
@@ -441,7 +436,7 @@ function SettingsContent({ page }: { page: string }) {
       </Section>;
       break;
     case "Permissions":
-      content = <>
+      content = live ? <LivePermissions /> : <>
         <Section title="Demo role" description="Role switching affects the frontend demonstration. Production authorisation requires server-side checks.">
           <label className="settings-label">View the CRM as<select aria-label="View workspace as" className="settings-control" value={role} onChange={event => setRole(event.target.value)}>
             {Array.from(new Set([...demonstrationRoles, role])).map(item => <option key={item}>{item}</option>)}
