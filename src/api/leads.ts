@@ -147,3 +147,9 @@ export function leadTasks(raw:Res<'leadGet'>|undefined,ownerName:(id:string|null
  const kinds:Record<string,string> = {task:'Task',follow_up:'Follow-up',appointment:'Appointment',callback:'Callback',site_visit:'Site visit'}
  return (raw?.tasks??[]).map(t=>({id:t.id,title:t.title,date:t.dueDate,owner:ownerName(t.ownerUserId),status:'Open',kind:kinds[t.type]??'Task'}))
 }
+
+/** The API download for the leads Export button: the selected leads, or the filters on screen. */
+export function leadExportRequest(l:LiveLeads,f:ListFilters,selected:string[],unitId:string){
+ const filters = {q:f.query.trim()||undefined,sourceId:(f.source&&l.sourceId(f.source))||undefined,owner:(f.owner&&l.members.idOf(f.owner))||undefined,stageId:(f.stage&&l.stageId(f.stage))||undefined}
+ return {path:`${unitPath(unitId)}/leads/export`,query:selected.length?{ids:selected.slice(0,200).join(',')}:filters}
+}

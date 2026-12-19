@@ -1060,6 +1060,258 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/health/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liveness: the process is up
+         * @description Public. Answers 200 without touching any dependency, so a restart loop is never caused by a database blip.
+         */
+        get: operations["healthLive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/health/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Readiness: the dependencies this API needs are reachable
+         * @description Public. Checks PostgreSQL and Redis; 200 when both are up and 503 with the failing check marked `down` otherwise. File storage joins the checks once it is configured.
+         */
+        get: operations["healthReady"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/leads/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download leads as CSV
+         * @description The leads the caller can see (data scope applied), as `text/csv`: the current filters, or the selected ids (at most 200; filters are then ignored). Streams in batches of 500, so large exports do not load into memory. Cells that start with = + - @ are prefixed so a spreadsheet never runs them as formulas. Audits lead.export with the filter names and the row count; 10 exports per member and hour (429).
+         */
+        get: operations["leadExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/contacts/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download people as CSV
+         * @description The people the caller can see in this unit (data scope applied) as `text/csv`, with the list's filters. Streams in batches of 500; formula-safe cells; audits contact.export; 10 per member and hour.
+         */
+        get: operations["contactExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/tasks/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download tasks as CSV
+         * @description The tasks the caller can see in this unit (data scope applied) as `text/csv`, with the list's filters. Streams in batches of 500; formula-safe cells; audits task.export; 10 per member and hour.
+         */
+        get: operations["taskExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/pipelines/{pipelineId}/stages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a stage to a pipeline
+         * @description Appended after the last stage. Names are unique within the pipeline in any letter case (409). The category (open, won, lost, on_hold) sets the status of leads that enter the stage. Audits pipeline.stage_create and emits config.changed.
+         */
+        post: operations["stageCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/pipelines/{pipelineId}/stages/{stageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a stage, moving its leads
+         * @description The stage is archived (its history stays). When it holds leads, `moveTo` (another active stage of the same pipeline) is required: the leads move there with a stage-history row and a timeline entry each. The last stage of a pipeline cannot be removed (409). Audits pipeline.stage_remove and emits config.changed.
+         */
+        delete: operations["stageRemove"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename a stage or change its category
+         * @description A category change also updates the status (and won/lost time) of the leads currently in the stage. Audits pipeline.stage_update and emits config.changed.
+         */
+        patch: operations["stageUpdate"];
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/pipelines/{pipelineId}/stages-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder the stages of a pipeline
+         * @description Send every active stage id of the pipeline in the new order (400 if one is missing, repeated or foreign). Audits pipeline.stage_order and emits config.changed.
+         */
+        put: operations["stageOrder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/settings/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A typed setting of the business unit
+         * @description Keys: navigation, dashboard, approval_rules, quotation_defaults, notification_defaults. A key nobody saved returns its default with `isDefault: true`.
+         */
+        get: operations["settingGet"];
+        /**
+         * Replace a typed setting
+         * @description The value must match the key's schema (400 with the failing paths); the key is replaced as a whole and no other key is touched. Audits unit_setting.update and emits config.changed.
+         */
+        put: operations["settingSet"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Command palette search
+         * @description Up to 5 best matches each for leads, people, companies and tasks of this unit, by name, title, email or phone digits. A kind the caller may not read (permission) comes back empty; data scope applies inside each kind.
+         */
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/favourites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My favourite records
+         * @description The caller's starred leads, people, companies and tasks in this unit, newest first, with their current titles. Records that were deleted or are no longer visible are left out.
+         */
+        get: operations["favouriteList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/favourites/{type}/{recordId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Star a record
+         * @description Idempotent: starring twice is one favourite. 404 when the record does not exist in this unit or the caller cannot see it.
+         */
+        put: operations["favouriteAdd"];
+        post?: never;
+        /**
+         * Unstar a record
+         * @description Idempotent: removing a favourite that is not there answers 200 too.
+         */
+        delete: operations["favouriteRemove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2278,7 +2530,10 @@ export interface operations {
     contactCreate: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description A unique value (8 to 200 characters) you choose per attempt. Repeating the same key with the same body within 24 hours returns the first response (`Idempotency-Replayed: true`); the same key with a different body is a 409. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 unitId: string;
             };
@@ -2338,6 +2593,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             /** @description Any other error */
             default: {
                 headers: {
@@ -2589,7 +2845,10 @@ export interface operations {
     accountCreate: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description A unique value (8 to 200 characters) you choose per attempt. Repeating the same key with the same body within 24 hours returns the first response (`Idempotency-Replayed: true`); the same key with a different body is a 409. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 unitId: string;
             };
@@ -2639,6 +2898,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             /** @description Any other error */
             default: {
                 headers: {
@@ -2993,7 +3253,10 @@ export interface operations {
     leadCreate: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description A unique value (8 to 200 characters) you choose per attempt. Repeating the same key with the same body within 24 hours returns the first response (`Idempotency-Replayed: true`); the same key with a different body is a 409. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 unitId: string;
             };
@@ -3079,6 +3342,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             /** @description Any other error */
             default: {
                 headers: {
@@ -3768,7 +4032,10 @@ export interface operations {
     taskCreate: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description A unique value (8 to 200 characters) you choose per attempt. Repeating the same key with the same body within 24 hours returns the first response (`Idempotency-Replayed: true`); the same key with a different body is a 409. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 unitId: string;
             };
@@ -3839,6 +4106,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             /** @description Any other error */
             default: {
                 headers: {
@@ -5027,7 +5295,10 @@ export interface operations {
     leadBulkAssign: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description A unique value (8 to 200 characters) you choose per attempt. Repeating the same key with the same body within 24 hours returns the first response (`Idempotency-Replayed: true`); the same key with a different body is a 409. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 unitId: string;
             };
@@ -5058,6 +5329,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             /** @description Any other error */
             default: {
                 headers: {
@@ -5072,7 +5344,10 @@ export interface operations {
     leadBulkDelete: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description A unique value (8 to 200 characters) you choose per attempt. Repeating the same key with the same body within 24 hours returns the first response (`Idempotency-Replayed: true`); the same key with a different body is a 409. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 unitId: string;
             };
@@ -5101,6 +5376,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             /** @description Any other error */
             default: {
                 headers: {
@@ -5137,6 +5413,712 @@ export interface operations {
                             overdue: number;
                             dueToday: number;
                         }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    healthLive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    healthReady: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        checks: {
+                            [key: string]: "ok" | "down";
+                        };
+                    };
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    leadExport: {
+        parameters: {
+            query?: {
+                q?: string;
+                owner?: "me" | string;
+                sourceId?: string;
+                status?: "open" | "won" | "lost" | "on_hold";
+                stageId?: string;
+                ids?: string;
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    contactExport: {
+        parameters: {
+            query?: {
+                q?: string;
+                owner?: "me" | string;
+                accountId?: string;
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    taskExport: {
+        parameters: {
+            query?: {
+                scope?: "my" | "team" | "all";
+                status?: "open" | "done" | "cancelled";
+                overdue?: "true" | "false";
+                from?: string;
+                to?: string;
+                leadId?: string;
+                type?: "task" | "follow_up" | "appointment" | "callback" | "site_visit";
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    stageCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                pipelineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /**
+                     * @default open
+                     * @enum {string}
+                     */
+                    category?: "open" | "won" | "lost" | "on_hold";
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        isDefault: boolean;
+                        stages: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            position: number;
+                            /** @enum {string} */
+                            category: "open" | "won" | "lost" | "on_hold";
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    stageRemove: {
+        parameters: {
+            query?: {
+                moveTo?: string;
+            };
+            header?: never;
+            path: {
+                unitId: string;
+                pipelineId: string;
+                stageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        isDefault: boolean;
+                        stages: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            position: number;
+                            /** @enum {string} */
+                            category: "open" | "won" | "lost" | "on_hold";
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    stageUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                pipelineId: string;
+                stageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    /** @enum {string} */
+                    category?: "open" | "won" | "lost" | "on_hold";
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        isDefault: boolean;
+                        stages: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            position: number;
+                            /** @enum {string} */
+                            category: "open" | "won" | "lost" | "on_hold";
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    stageOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                pipelineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    stageIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        isDefault: boolean;
+                        stages: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            position: number;
+                            /** @enum {string} */
+                            category: "open" | "won" | "lost" | "on_hold";
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    settingGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "notification_defaults";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "notification_defaults";
+                        value: {
+                            [key: string]: unknown;
+                        };
+                        isDefault: boolean;
+                        updatedAt: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    settingSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "notification_defaults";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    value: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "notification_defaults";
+                        value: {
+                            [key: string]: unknown;
+                        };
+                        isDefault: boolean;
+                        updatedAt: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        leads: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            subtitle: string | null;
+                        }[];
+                        people: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            subtitle: string | null;
+                        }[];
+                        companies: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            subtitle: string | null;
+                        }[];
+                        tasks: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            subtitle: string | null;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    favouriteList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @enum {string} */
+                            type: "lead" | "contact" | "company" | "task" | "quote";
+                            /** Format: uuid */
+                            recordId: string;
+                            title: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    favouriteAdd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                type: "lead" | "contact" | "company" | "task" | "quote";
+                recordId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        type: "lead" | "contact" | "company" | "task" | "quote";
+                        /** Format: uuid */
+                        recordId: string;
+                        title: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    favouriteRemove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                type: "lead" | "contact" | "company" | "task" | "quote";
+                recordId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
                     };
                 };
             };

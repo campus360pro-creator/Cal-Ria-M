@@ -24,9 +24,10 @@ import {Requirements} from './business/lead-requirements'
 import {Avatar,InboxDot} from './dashboard'
 import {useFlip} from './flip'
 import {seedOperations,type OpsData} from './operations-data'
-import {LEAD_SORTS,leadTasks,useLead,useLeadActions,useLeadPage,useLeadTimeline,useLiveLeads,type LeadPool} from './api/leads'
+import {LEAD_SORTS,leadExportRequest,leadTasks,useLead,useLeadActions,useLeadPage,useLeadTimeline,useLiveLeads,type LeadPool} from './api/leads'
 import {ApiError} from './api/client'
 import {useLiveViews} from './api/saved-views'
+import {downloadFromApi} from './api/shell'
 import {SavedViewsManager} from './saved-views-manager'
 
 const errorText=(e:unknown)=>e instanceof ApiError?e.display:'Something went wrong. Try again.'
@@ -195,7 +196,7 @@ export function Records({deals,openLead,create}:{deals:boolean;openLead:(id:stri
    notify(`${ids.length} record${ids.length===1?'':'s'} updated`)
  }
  const colKey:Record<Column,keyof Lead>={Company:'company',Stage:'stage',Owner:'owner',Source:'source',Value:'value',Intent:'intent',Verification:'verified'}
- const csv=()=>downloadCsv('crm-records.csv',[['Name','Company','Email','Phone','Stage','Owner','Source','Value'],...filtered.filter(l=>!selected.length||selected.includes(l.id)).map(l=>[l.name,l.company,l.email,l.phone,l.stage,l.owner,l.source,l.value])])
+ const csv=()=>{if(liveLeads){const r=leadExportRequest(liveLeads,filters,selected,liveLeads.live.unit.id);downloadFromApi(r.path,r.query);return};downloadCsv('crm-records.csv',[['Name','Company','Email','Phone','Stage','Owner','Source','Value'],...filtered.filter(l=>!selected.length||selected.includes(l.id)).map(l=>[l.name,l.company,l.email,l.phone,l.stage,l.owner,l.source,l.value])])}
  const readImport=async(file?:File)=>{
    setImportRows([]);setImportError('')
    if(!file)return

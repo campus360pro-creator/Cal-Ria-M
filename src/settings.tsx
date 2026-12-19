@@ -15,8 +15,9 @@ import { useSession } from "./api/session";
 import {getPack} from "./business/industry";
 import {extractionService, saveBusinessSettings, saveTemplate} from "./business/model";
 import { Btn, CheckField, Section, Table } from "./settings-ui";
-import { LiveMembers, LiveNotificationPreferences, LivePermissions, LiveTeams } from "./settings-live";
+import { LiveMembers, LiveNotificationPreferences, LivePermissions, LivePipelines, LiveTeams } from "./settings-live";
 import { useLive } from "./api/session";
+import { saveUnitSetting } from "./api/config";
 import "./settings.css";
 
 type Config = {
@@ -164,6 +165,11 @@ function SettingsContent({ page }: { page: string }) {
       return { db: { ...state.db, [settingsId]: { ...current, extra: { ...current.extra, settings } } } };
     });
     notify(action);
+    // A signed-in workspace keeps these two on the server so they follow the business unit, not this browser.
+    if (live && (changes.navAliases || changes.widgets)) {
+      const request = changes.navAliases ? saveUnitSetting(live.unit.id, "navigation", { aliases: changes.navAliases }) : saveUnitSetting(live.unit.id, "dashboard", { widgets: changes.widgets ?? [] });
+      void request.catch(() => notify("Could not save this to the server. Try again."));
+    }
   };
   const updatePlatform = (changes: Partial<Platform>, title: string) => {
     const next = { ...platform, ...changes, activity: [{ id: uid(), title, date: new Date().toISOString() }, ...platform.activity].slice(0, 100) };
@@ -298,7 +304,7 @@ function SettingsContent({ page }: { page: string }) {
       </>;
       break;
     case "Pipelines":
-      content = <Section title={`${templates[workspace.industry]?.deal ?? "Deal"} pipeline stages`} description="Changes apply to the active workspace pipeline.">
+      content = live ? <LivePipelines /> : <Section title={`${templates[workspace.industry]?.deal ?? "Deal"} pipeline stages`} description="Changes apply to the active workspace pipeline.">
         <div className="settings-stack">
           <div className="settings-list">{data.stages.map((stage, index) => <div className="settings-line" key={stage}>
             <div className="settings-inline"><span className="settings-status">{index + 1}</span><strong>{stage}</strong></div>

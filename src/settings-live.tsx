@@ -4,6 +4,7 @@ import type { TeamRole } from "./api/team";
 import { ApiError } from "./api/client";
 import { useWorkspaceTeam } from "./api/team";
 import { usePreferences } from "./api/preferences";
+import { useLivePipeline } from "./api/config";
 import { CheckField } from "./settings-ui";
 import { useCRM } from "./crm";
 import { Btn, Section, Table } from "./settings-ui";
@@ -121,6 +122,49 @@ export function LiveNotificationPreferences() {
         <CheckField checked={n.assignments} onChange={on => set("assignments", on, "Assignment preference saved")}>New record assignments</CheckField>
         <CheckField checked={n.taskReminders} onChange={on => set("taskReminders", on, "Reminder preference saved")}>Follow-up reminders</CheckField>
         <CheckField checked={n.email} onChange={on => set("email", on, "Email preference saved")}>Email notifications (sent once email is set up)</CheckField>
+      </div>}
+  </Section>;
+}
+
+const CATEGORIES = [["open", "Open"], ["won", "Won"], ["lost", "Lost"], ["on_hold", "On hold"]] as const;
+
+/** Settings → Pipelines for a signed-in business unit: the real stages, edited through the API. */
+export function LivePipelines() {
+  const pipe = useLivePipeline(), { notify } = useCRM();
+  const [editing, setEditing] = useState(""), [removing, setRemoving] = useState(""), [error, setError] = useState("");
+  if (!pipe) return null;
+  const stages = pipe.pipeline?.stages ?? [];
+  const run = (action: () => Promise<unknown>, done: string) => { setError(""); action().then(() => notify(done), e => setError(message(e))); };
+  const move = (index: number, by: -1 | 1) => {
+    const ids = stages.map(s => s.id);
+    const [id] = ids.splice(index, 1);
+    ids.splice(index + by, 0, id!);
+    run(() => pipe.reorder(ids), "Stage moved");
+  };
+  return <Section title="Pipeline stages" description="Changes apply to this business unit's lead pipeline. Removing a stage moves its leads to another stage.">
+    {pipe.error ? <p role="alert" className="form-error">{message(pipe.error)}</p> : pipe.loading ? <p className="settings-muted" role="status">Loading…</p> :
+      <div className="settings-stack">
+        <div className="settings-list">{stages.map((stage, index) => <div className="settings-line" key={stage.id}>
+          {editing === stage.id
+            ? <form className="settings-inline" onSubmit={e => { e.preventDefault(); const name = String(new FormData(e.currentTarget).get("name") ?? "").trim(); if (name) run(() => pipe.update(stage.id, { name }).then(() => setEditing("")), "Stage renamed"); }}>
+                <input name="name" aria-label={`New name for ${stage.name}`} defaultValue={stage.name} maxLength={60} required autoFocus /><Btn submit primary disabled={pipe.busy}>Save</Btn><Btn onClick={() => setEditing("")}>Cancel</Btn></form>
+            : <div className="settings-inline"><span className="settings-status">{index + 1}</span><strong>{stage.name}</strong>
+                <select className="settings-control" aria-label={`Category of ${stage.name}`} value={stage.category} disabled={pipe.busy} onChange={e => run(() => pipe.update(stage.id, { category: e.target.value as typeof stage.category }), "Stage category saved")}>{CATEGORIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>}
+          <div className="settings-inline">
+            <Btn disabled={index === 0 || pipe.busy} onClick={() => move(index, -1)}>Up</Btn>
+            <Btn disabled={index === stages.length - 1 || pipe.busy} onClick={() => move(index, 1)}>Down</Btn>
+            <Btn onClick={() => setEditing(stage.id)}>Rename</Btn>
+            <Btn disabled={stages.length < 2 || pipe.busy} onClick={() => setRemoving(removing === stage.id ? "" : stage.id)}>Remove</Btn>
+          </div>
+          {removing === stage.id && <form className="settings-inline" onSubmit={e => { e.preventDefault(); const to = String(new FormData(e.currentTarget).get("moveTo") ?? ""); run(() => pipe.remove(stage.id, to).then(() => setRemoving("")), "Stage removed"); }}>
+            <label>Move its leads to<select name="moveTo" className="settings-control" defaultValue={stages.find(s => s.id !== stage.id)?.id}>{stages.filter(s => s.id !== stage.id).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+            <Btn submit primary disabled={pipe.busy}>Remove stage</Btn><Btn onClick={() => setRemoving("")}>Cancel</Btn></form>}
+        </div>)}</div>
+        <form className="settings-form" onSubmit={e => { e.preventDefault(); const form = e.currentTarget, name = String(new FormData(form).get("stage") ?? "").trim(); if (name) run(() => pipe.add({ name, category: "open" }).then(() => form.reset()), `${name} stage added`); }}>
+          <label>New stage<input name="stage" maxLength={60} required /></label>
+          {error && <p role="alert" className="form-error">{error}</p>}
+          <div><Btn submit primary disabled={pipe.busy}>Add stage</Btn></div>
+        </form>
       </div>}
   </Section>;
 }

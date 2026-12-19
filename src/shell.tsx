@@ -21,6 +21,8 @@ import {businessTypes,plural,templates,useCRM} from './crm'
 import {Avatar,Dashboard} from './dashboard'
 import {Dialog,LeadEditor,RecordDetail,Records} from './records'
 import {usePreferencesSync} from './api/preferences'
+import {useLiveFavourites,useLiveSearch} from './api/shell'
+import {useUnitSettingsSync} from './api/config'
 const DemoWalkthrough=dynamic(()=>import('./demo').then(m=>m.DemoWalkthrough))
 const loading = () => <div className="space-y-4 p-4" role="status" aria-label="Loading workspace module"><Skeleton shape="text" className="h-6 w-44"/><Skeleton className="h-36 w-full"/></div>
 const WorkspaceSettings = dynamic(()=>import('./settings').then(m=>m.Settings),{loading})
@@ -66,6 +68,7 @@ export function Shell(){
  const {workspaceId,workspaces,db,notifications,theme,role,patch}=state
  const live=useLive(),signOut=useSignOut()
  usePreferencesSync()
+ useUnitSettingsSync()
  // Live mode: the session's role drives permissions, and the demo screens not yet connected follow the unit's business type.
  useEffect(()=>{if(live?.session.role)state.setRole(live.session.role.name)},[live?.session.role?.name])
  useEffect(()=>{const match=live&&workspaces.find(x=>x.industry===live.unit.industry.key);if(match&&match.id!==workspaceId)state.switchWorkspace(match.id)},[live?.unit.id])
@@ -109,7 +112,8 @@ export function Shell(){
    document.addEventListener('pointerdown',dismiss)
    return ()=>document.removeEventListener('pointerdown',dismiss)
  },[menu])
- const favs=(d.extra.favourites as string[]|undefined)??[]
+ const liveFavs=useLiveFavourites()
+ const favs=liveFavs?liveFavs.items.filter(f=>f.type==='lead').map(f=>f.recordId):(d.extra.favourites as string[]|undefined)??[]
  const recent=(d.extra.recent as string[]|undefined)??[]
  const lead=d.leads.find(l=>l.id===record)
  const labels:Record<string,string>={leads:plural(t.lead),deals:t.deal==='Deal'?'Pipelines':`${t.deal} pipeline`,catalog:t.catalog,bookings:t.booking,calendar:t.appointment==='Meetings'?'Calendar':t.appointment}
@@ -135,6 +139,7 @@ export function Shell(){
    go('leads',id)
  }
  const updateFavourite=()=>{
+   if(liveFavs){liveFavs.toggle('lead',record,!favs.includes(record)).catch(()=>state.notify('Could not update the favourite. Try again.'));return}
    patch(prev=>({...prev,extra:{...prev.extra,favourites:favs.includes(record)?favs.filter(id=>id!==record):[...favs,record]}}))
  }
  const openSearch=()=>{setQuery('');setSearch(true);setMenu('')}
@@ -152,13 +157,14 @@ export function Shell(){
   ...(role!=='Viewer'&&d.modules.includes('tasks')?[{id:'create-task',label:'Create task',run:()=>go('tasks','new')}]:[]),
   {id:'copilot',label:'Open Copilot',run:()=>setAi(true)},
  ]
+ const liveHits=useLiveSearch(query,search)
  const resultGroups:{title:string;items:{id:string;label:string;description?:string;run:()=>void}[]}[]=[
-  {title:'Leads',items:ops?d.leads.filter(l=>matches(l.name,l.company,l.email,l.phone)).slice(0,6).map(l=>({id:'lead:'+l.id,label:l.name,description:l.company||l.email,run:()=>openLead(l.id)})):[]},
-  {title:'Customers',items:ops?.contacts.filter(l=>matches(l.title,l.company,l.email,l.phone)).slice(0,4).map(l=>({id:'contact:'+l.id,label:l.title,description:l.company,run:()=>go('contacts',l.id)}))??[]},
+  {title:'Leads',items:liveHits?liveHits.leads.map(h=>({id:'lead:'+h.id,label:h.title,description:h.subtitle??undefined,run:()=>openLead(h.id)})):ops?d.leads.filter(l=>matches(l.name,l.company,l.email,l.phone)).slice(0,6).map(l=>({id:'lead:'+l.id,label:l.name,description:l.company||l.email,run:()=>openLead(l.id)})):[]},
+  {title:'Customers',items:liveHits?[...liveHits.people.map(h=>({id:'contact:'+h.id,label:h.title,description:h.subtitle??undefined,run:()=>go('contacts',h.id)})),...liveHits.companies.map(h=>({id:'company:'+h.id,label:h.title,description:h.subtitle??undefined,run:()=>go('companies',h.id)}))]:ops?.contacts.filter(l=>matches(l.title,l.company,l.email,l.phone)).slice(0,4).map(l=>({id:'contact:'+l.id,label:l.title,description:l.company,run:()=>go('contacts',l.id)}))??[]},
   {title:'Quotations',items:ops&&d.modules.includes('quotes')?business(d,w).quotes.filter(q=>!q.archivedAt&&matches(q.number,current(q).draft.title,current(q).draft.customer)).slice(0,5).map(q=>({id:'quote:'+q.id,label:current(q).draft.title,description:q.number,run:()=>go('quotes',q.id)})):[]},
   {title:'Properties',items:propertyData?.projects.filter(p=>matches(p.name,p.location,p.builder)).slice(0,5).map(p=>({id:'property:'+p.id,label:p.name,description:p.location,run:()=>go('estate','inventory~'+p.id)}))??[]},
   {title:'Units and plots',items:propertyData?.units.filter(unit=>matches(unit.name,unit.tower,unit.block)).slice(0,5).map(unit=>({id:'unit:'+unit.id,label:unit.name,description:propertyData.projects.find(p=>p.id===unit.projectId)?.name,run:()=>go('estate','inventory~'+unit.projectId+':'+unit.id)}))??[]},
-  {title:'Tasks',items:ops&&d.modules.includes('tasks')?taskSeed(d,w).filter(task=>matches(task.title,task.owner)).slice(0,5).map(task=>({id:'task:'+task.id,label:task.title,description:task.owner,run:()=>go('tasks',task.id)})):[]},
+  {title:'Tasks',items:liveHits?liveHits.tasks.map(h=>({id:'task:'+h.id,label:h.title,description:h.subtitle??undefined,run:()=>go('tasks',h.id)})):ops&&d.modules.includes('tasks')?taskSeed(d,w).filter(task=>matches(task.title,task.owner)).slice(0,5).map(task=>({id:'task:'+task.id,label:task.title,description:task.owner,run:()=>go('tasks',task.id)})):[]},
   {title:'Quick actions',items:quickActions.filter(action=>matches(action.label)).map(action=>({...action,description:undefined}))},
   {title:'Pages',items:links.filter(l=>matches(l.label)).slice(0,searchText?8:4).map(l=>({id:l.id,label:l.label,description:undefined,run:()=>goLink(l.id)}))},
  ]

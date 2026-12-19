@@ -87,6 +87,12 @@ export function useLiveOps(){
     sort:field?`${field}:${s.sort.ascending?'asc':'desc'}`:undefined,
    }
   },
+  /** The API download for a screen's Export button, with the filters on screen; null for screens without a server export (companies). */
+  exportRequest:(c:Collection,s:ListState,overdue?:string):{path:string;query:Record<string,string|undefined>}|null=>{
+   if(c==='companies') return null
+   const p = (c==='contacts'?{q:s.query.trim()||undefined}:{status:s.status?taskStatus.value(s.status):undefined,scope:scopes[s.scope],overdue})
+   return {path:`${base}/${c}/export`,query:Object.fromEntries(Object.entries(p).map(([k,v])=>[k,v===undefined?undefined:String(v)]))}
+  },
   /** Create (`isNew`) or update. A task saved as Done is completed through the complete endpoint (it handles recurrence). */
   save:(c:Collection,row:LocalRecord,isNew:boolean) => run(async()=>{
    const prev = isNew?undefined:await fetchOne<Row>(c,row.id)

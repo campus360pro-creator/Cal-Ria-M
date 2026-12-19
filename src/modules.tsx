@@ -17,6 +17,7 @@ import { downloadCsv, money as rupees, owners as sharedOwners, templates, uid, u
 import {channels,day,dateKey,timeLabel,record,seedOperations,type LocalRecord,type OpsData,type Person} from "./operations-data";
 import "./modules.css";
 import { navigate } from "./business/ui";
+import { downloadFromApi } from "./api/shell";
 import { LIVE_SORTS, LIVE_STATUSES, useLiveOps, useLiveRow, useLiveRows, useLiveTaskRange, useTaskWorkload, type LiveOps } from "./api/ops";
 import { useLiveLeads } from "./api/leads";
 import { ApiError } from "./api/client";
@@ -476,7 +477,7 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
     {(page === "contacts" || page === "companies") && <div className="segmented" role="group" aria-label="Customer type"><button aria-pressed={page === "contacts"} onClick={() => navigate("contacts")}>People</button><button aria-pressed={page === "companies"} onClick={() => navigate("companies")}>Companies</button></div>}
     <header className="op-title"><div><h1>{title}</h1><p>{descriptions[page]}</p></div><div className="op-actions">
       {isReport && <select aria-label="Report period" value={period} onChange={event => { setPeriod(event.target.value); setPart(0); }}><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="">All time</option></select>}
-      {(isList || page === "analytics") && <button className="op-button" onClick={() => csv(page, page === "analytics" ? campaigns : sorted)}><ArrowDownToLine size={15}/> Export</button>}
+      {(isList || page === "analytics") && <button className="op-button" onClick={() => { const request = live && page !== "analytics" ? live.exportRequest(liveCollection, { query, status: filter, scope, sort }, route === "overdue" ? "true" : undefined) : null; if (request) downloadFromApi(request.path, request.query); else csv(page, page === "analytics" ? campaigns : sorted); }}><ArrowDownToLine size={15}/> Export</button>}
       {page !== "analytics" && !readOnly && <button className="op-button op-primary" onClick={() => create()}><Plus size={16}/> New {itemName.toLowerCase()}</button>}
     </div></header>
     {page === "marketing" && <nav className="op-tabs" aria-label="Marketing views">{["Campaigns", "Integrations"].map(tab => <button key={tab} aria-pressed={marketingTab === tab} onClick={() => setMarketingTab(tab)} className={"op-tab " + (marketingTab === tab ? "active" : "")}>{tab}</button>)}</nav>}
