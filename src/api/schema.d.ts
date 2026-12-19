@@ -11,7 +11,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Liveness and dependency checks */
+        /**
+         * Liveness and dependency checks
+         * @description Public. Pings PostgreSQL and Redis; answers 200 when both are up and 503 with the failing check marked `down` otherwise. Used by load balancers and uptime monitors.
+         */
         get: operations["health"];
         put?: never;
         post?: never;
@@ -30,7 +33,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sign in with email and password */
+        /**
+         * Sign in with email and password
+         * @description Returns the session and a bearer token, and sets the httpOnly `vai_session` cookie. Unknown email, wrong password, an account without a password and a suspended user all get the same 401 message. `org` (a workspace slug) picks the workspace; without it the first one is used, and a user with no workspace gets a session without one. 10 attempts per address and email per 15 minutes (429).
+         */
         post: operations["login"];
         delete?: never;
         options?: never;
@@ -65,7 +71,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Sign-in methods offered by this deployment */
+        /**
+         * Sign-in methods offered by this deployment
+         * @description Public. `google` is true only when the deployment has Google sign-in configured; the sign-in screen shows its button from this.
+         */
         get: operations["authProviders"];
         put?: never;
         post?: never;
@@ -124,7 +133,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sign out this session */
+        /**
+         * Sign out this session
+         * @description Ends the current session (denylisted until its expiry) and clears the cookie. Other sessions of the user stay signed in. Audits auth.logout.
+         */
         post: operations["logout"];
         delete?: never;
         options?: never;
@@ -141,7 +153,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sign out every session of the current user */
+        /**
+         * Sign out every session of the current user
+         * @description Raises the user's token version so every session on every device stops working, and clears the cookie. Audits auth.logout_all.
+         */
         post: operations["logoutAll"];
         delete?: never;
         options?: never;
@@ -158,7 +173,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Switch workspace */
+        /**
+         * Switch workspace
+         * @description Ends the current session and returns a new one in the workspace named by its slug (403 when the user is not a member). Sets the cookie. Audits auth.switch_org.
+         */
         post: operations["switchOrg"];
         delete?: never;
         options?: never;
@@ -193,7 +211,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Current session */
+        /**
+         * Current session
+         * @description The user, workspace, role, permissions (module to level), data scope, the user's other workspaces and when the session ends. `org` and `role` are null before a workspace exists.
+         */
         get: operations["me"];
         put?: never;
         post?: never;
@@ -210,7 +231,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Audit log for the current workspace */
+        /**
+         * Audit log for the current workspace
+         * @description Append-only entries (who did what, when), newest first, with keyset paging. Entries hold ids and field names only, never personal data. A malformed cursor is a 400.
+         */
         get: operations["auditList"];
         put?: never;
         post?: never;
@@ -529,7 +553,7 @@ export interface paths {
         };
         /**
          * One lead
-         * @description 404 when deleted, outside the caller's data scope, or in another unit or workspace.
+         * @description 404 when deleted, outside the caller's data scope, or in another unit or workspace. include=timeline,tasks adds the newest 20 timeline entries and the lead's open tasks (up to 50) to the response in one call.
          */
         get: operations["leadGet"];
         put?: never;
@@ -727,7 +751,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Number of unread notifications (bell badge) */
+        /**
+         * Number of unread notifications (bell badge)
+         * @description The caller's own unread count; cheap enough to poll. Never counts anyone else's notifications.
+         */
         get: operations["notificationUnreadCount"];
         put?: never;
         post?: never;
@@ -777,11 +804,328 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Members of the workspace
+         * @description Directory with role, team and status. Filters: q (name or email), status, roleId, teamId. sort=name|joinedAt:asc|desc (default name:asc); keyset cursor.
+         */
+        get: operations["memberList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a member's role, team or status
+         * @description Only the fields sent change. You cannot change your own role or status (403). The last active Owner cannot be demoted or suspended (409 conflict); only an Owner can grant or take away the Owner role (403). roleId and teamId must belong to the workspace (400). Suspending takes effect on the member's next request. Audits member.update.
+         */
+        patch: operations["memberUpdate"];
+        trace?: never;
+    };
+    "/v1/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Roles and the permission matrix
+         * @description Every role of the workspace with its permissions, data scope and member count, plus the module and level lists a matrix cell can hold.
+         */
+        get: operations["roleList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/roles/{roleId}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace a role's permissions and data scope
+         * @description Replaces the whole matrix (a module left out means none). The Owner role cannot be changed (409 conflict). Takes effect on each member's next request. Audits role.permissions.
+         */
+        put: operations["rolePermissionsSet"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Teams of the workspace
+         * @description By name, with the number of members in each. The department is free text.
+         */
+        get: operations["teamList"];
+        put?: never;
+        /**
+         * Create a team
+         * @description Team names are unique in a workspace in any letter case (409 conflict). Audits team.create.
+         */
+        post: operations["teamCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My preferences
+         * @description Theme, density and notification switches of the signed-in user, with defaults for anything never set. Works without a workspace.
+         */
+        get: operations["preferencesGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change my preferences
+         * @description Only the keys sent change (notification switches are merged key by key). Personal, so no audit row. Works without a workspace.
+         */
+        patch: operations["preferencesUpdate"];
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/saved-views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My saved views
+         * @description The caller's own saved filter sets in this unit, by name. Filter by entity (lead or quote). Never shows another member's views.
+         */
+        get: operations["savedViewList"];
+        put?: never;
+        /**
+         * Save a view
+         * @description Names are unique per member, unit and entity in any letter case (409 conflict); at most 50 views per member and unit (409). No audit row.
+         */
+        post: operations["savedViewCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/saved-views/{viewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete one of my saved views
+         * @description 404 for a view that is not the caller's.
+         */
+        delete: operations["savedViewDelete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/leads/duplicate-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find existing people before creating a lead
+         * @description Matches the normalised phone and the email against the people of this unit that the caller can see, and returns each person with their visible leads. Read-only (POST because the body carries personal data).
+         */
+        post: operations["leadDuplicateCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/leads/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign several leads to one owner
+         * @description All leads must be visible to the caller or the whole request is a 404. The owner follows the same rules as a single update (active member, inside the caller's data scope; null only for the all scope). Leads that already have that owner are left alone. One transaction: a timeline entry per lead, one audit row (lead.assign) and a notification to the new owner.
+         */
+        post: operations["leadBulkAssign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/leads/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete several leads
+         * @description Soft delete in one transaction; every lead must be visible to the caller or the whole request is a 404. One audit row (lead.bulk_delete). The people stay in Customers.
+         */
+        post: operations["leadBulkDelete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/tasks/workload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open tasks per owner
+         * @description Open, overdue and due-today counts per owner within the caller's data scope; overdue and today use the unit's time zone. Sorted by open count, largest first.
+         */
+        get: operations["taskWorkload"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
-    schemas: never;
-    responses: never;
+    schemas: {
+        ErrorBody: {
+            error: {
+                /** @enum {string} */
+                code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
+                message: string;
+                details?: unknown;
+                requestId: string;
+            };
+        };
+    };
+    responses: {
+        /** @description Invalid input: `validation_failed` with `details: [{ path, message }]`. */
+        BadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorBody"];
+            };
+        };
+        /** @description No session, or it ended: `unauthenticated`. */
+        Unauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorBody"];
+            };
+        };
+        /** @description Not allowed: `forbidden` (permission, data scope) or `workspace_required` (signed in, no workspace yet). */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorBody"];
+            };
+        };
+        /** @description `not_found`. A record in another workspace or outside your business unit access looks exactly like a missing one. */
+        NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorBody"];
+            };
+        };
+        /** @description `conflict` (duplicate, or a state rule) or `version_conflict` (the record changed since you read it; reload and retry). */
+        Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorBody"];
+            };
+        };
+        /** @description `rate_limited`. Wait and retry. */
+        TooManyRequests: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorBody"];
+            };
+        };
+    };
     parameters: never;
     requestBodies: never;
     headers: never;
@@ -815,21 +1159,13 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -844,7 +1180,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** Format: email */
                     email: string;
                     password: string;
                     org?: string;
@@ -895,21 +1230,15 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -925,7 +1254,6 @@ export interface operations {
             content: {
                 "application/json": {
                     name: string;
-                    /** Format: email */
                     email: string;
                     password: string;
                 };
@@ -975,21 +1303,15 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1010,27 +1332,19 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** @enum {boolean} */
+                        /** @constant */
                         password: true;
                         google: boolean;
                     };
                 };
             };
-            /** @description Error */
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1054,21 +1368,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1094,21 +1401,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1129,26 +1429,20 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** @enum {boolean} */
+                        /** @constant */
                         ok: true;
                     };
                 };
             };
-            /** @description Error */
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1169,26 +1463,20 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** @enum {boolean} */
+                        /** @constant */
                         ok: true;
                     };
                 };
             };
-            /** @description Error */
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1251,21 +1539,16 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1330,21 +1613,16 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1400,21 +1678,15 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1441,7 +1713,6 @@ export interface operations {
                         items: {
                             /** Format: uuid */
                             id: string;
-                            /** Format: uuid */
                             actorId: string | null;
                             action: string;
                             entity: string;
@@ -1453,21 +1724,16 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1499,7 +1765,10 @@ export interface operations {
                                 booking: string;
                                 appointment: string;
                             };
-                            metricLabels: (string)[];
+                            metricLabels: [
+                                string,
+                                string
+                            ];
                             defaultModules: string[];
                             handoverLabel: string;
                             quoteScope: string | null;
@@ -1513,21 +1782,15 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1538,7 +1801,7 @@ export interface operations {
                 cursor?: string;
                 limit?: number;
                 status?: "active" | "archived";
-                sort?: unknown;
+                sort?: "name:asc" | "name:desc" | "createdAt:asc" | "createdAt:desc";
             };
             header?: never;
             path?: never;
@@ -1585,21 +1848,16 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1662,21 +1920,16 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1728,21 +1981,17 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1751,7 +2000,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description rowVersion the client last read */
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
                 "If-Match": string;
             };
             path: {
@@ -1810,21 +2059,18 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1860,21 +2106,17 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1902,21 +2144,17 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1951,21 +2189,17 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1978,7 +2212,7 @@ export interface operations {
                 q?: string;
                 owner?: "me" | string;
                 accountId?: string;
-                sort?: unknown;
+                sort?: "name:asc" | "name:desc" | "addedAt:asc" | "addedAt:desc";
             };
             header?: never;
             path: {
@@ -2006,9 +2240,7 @@ export interface operations {
                             city: string | null;
                             /** @enum {string} */
                             verificationStatus: "unverified" | "verified" | "failed";
-                            /** Format: uuid */
                             ownerUserId: string | null;
-                            /** Format: uuid */
                             accountId: string | null;
                             relation: string | null;
                             jobTitle: string | null;
@@ -2024,21 +2256,17 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -2056,15 +2284,12 @@ export interface operations {
             content: {
                 "application/json": {
                     name: string;
-                    /** Format: email */
                     email?: string | null;
-                    phone?: unknown;
-                    alternatePhone?: unknown;
+                    phone?: string | null;
+                    alternatePhone?: string | null;
                     preferredLanguage?: string | null;
                     city?: string | null;
-                    /** Format: uuid */
                     ownerUserId?: string | null;
-                    /** Format: uuid */
                     accountId?: string | null;
                     relation?: string | null;
                     jobTitle?: string | null;
@@ -2091,9 +2316,7 @@ export interface operations {
                         city: string | null;
                         /** @enum {string} */
                         verificationStatus: "unverified" | "verified" | "failed";
-                        /** Format: uuid */
                         ownerUserId: string | null;
-                        /** Format: uuid */
                         accountId: string | null;
                         relation: string | null;
                         jobTitle: string | null;
@@ -2107,21 +2330,17 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -2155,9 +2374,7 @@ export interface operations {
                         city: string | null;
                         /** @enum {string} */
                         verificationStatus: "unverified" | "verified" | "failed";
-                        /** Format: uuid */
                         ownerUserId: string | null;
-                        /** Format: uuid */
                         accountId: string | null;
                         relation: string | null;
                         jobTitle: string | null;
@@ -2171,21 +2388,17 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -2209,26 +2422,22 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** @enum {boolean} */
+                        /** @constant */
                         ok: true;
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -2237,7 +2446,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description rowVersion the client last read */
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
                 "If-Match": string;
             };
             path: {
@@ -2250,15 +2459,12 @@ export interface operations {
             content: {
                 "application/json": {
                     name?: string;
-                    /** Format: email */
                     email?: string | null;
-                    phone?: unknown;
-                    alternatePhone?: unknown;
+                    phone?: string | null;
+                    alternatePhone?: string | null;
                     preferredLanguage?: string | null;
                     city?: string | null;
-                    /** Format: uuid */
                     ownerUserId?: string | null;
-                    /** Format: uuid */
                     accountId?: string | null;
                     relation?: string | null;
                     jobTitle?: string | null;
@@ -2285,9 +2491,7 @@ export interface operations {
                         city: string | null;
                         /** @enum {string} */
                         verificationStatus: "unverified" | "verified" | "failed";
-                        /** Format: uuid */
                         ownerUserId: string | null;
-                        /** Format: uuid */
                         accountId: string | null;
                         relation: string | null;
                         jobTitle: string | null;
@@ -2301,21 +2505,18 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -2328,7 +2529,7 @@ export interface operations {
                 q?: string;
                 status?: "active" | "prospect" | "archived";
                 owner?: "me" | string;
-                sort?: unknown;
+                sort?: "name:asc" | "name:desc" | "createdAt:asc" | "createdAt:desc";
             };
             header?: never;
             path: {
@@ -2354,7 +2555,6 @@ export interface operations {
                             website: string | null;
                             /** @enum {string} */
                             status: "active" | "prospect" | "archived";
-                            /** Format: uuid */
                             ownerUserId: string | null;
                             notes: string | null;
                             rowVersion: number;
@@ -2367,21 +2567,17 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -2401,11 +2597,9 @@ export interface operations {
                     name: string;
                     sector?: string | null;
                     city?: string | null;
-                    /** Format: uri */
                     website?: string | null;
                     /** @enum {string} */
                     status?: "active" | "prospect" | "archived";
-                    /** Format: uuid */
                     ownerUserId?: string | null;
                     notes?: string | null;
                 };
@@ -2427,7 +2621,6 @@ export interface operations {
                         website: string | null;
                         /** @enum {string} */
                         status: "active" | "prospect" | "archived";
-                        /** Format: uuid */
                         ownerUserId: string | null;
                         notes: string | null;
                         rowVersion: number;
@@ -2438,21 +2631,17 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -2484,7 +2673,6 @@ export interface operations {
                         website: string | null;
                         /** @enum {string} */
                         status: "active" | "prospect" | "archived";
-                        /** Format: uuid */
                         ownerUserId: string | null;
                         notes: string | null;
                         rowVersion: number;
@@ -2495,21 +2683,17 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -2533,26 +2717,22 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** @enum {boolean} */
+                        /** @constant */
                         ok: true;
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -2561,7 +2741,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description rowVersion the client last read */
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
                 "If-Match": string;
             };
             path: {
@@ -2576,11 +2756,9 @@ export interface operations {
                     name?: string;
                     sector?: string | null;
                     city?: string | null;
-                    /** Format: uri */
                     website?: string | null;
                     /** @enum {string} */
                     status?: "active" | "prospect" | "archived";
-                    /** Format: uuid */
                     ownerUserId?: string | null;
                     notes?: string | null;
                 };
@@ -2602,7 +2780,6 @@ export interface operations {
                         website: string | null;
                         /** @enum {string} */
                         status: "active" | "prospect" | "archived";
-                        /** Format: uuid */
                         ownerUserId: string | null;
                         notes: string | null;
                         rowVersion: number;
@@ -2613,21 +2790,18 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -2667,21 +2841,17 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -2713,21 +2883,17 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -2742,7 +2908,7 @@ export interface operations {
                 sourceId?: string;
                 status?: "open" | "won" | "lost" | "on_hold";
                 stageId?: string;
-                sort?: unknown;
+                sort?: "createdAt:asc" | "createdAt:desc" | "stageEnteredAt:asc" | "stageEnteredAt:desc" | "value:asc" | "value:desc";
             };
             header?: never;
             path: {
@@ -2770,7 +2936,6 @@ export interface operations {
                                 email: string | null;
                                 phone: string | null;
                             };
-                            /** Format: uuid */
                             accountId: string | null;
                             /** Format: uuid */
                             pipelineId: string;
@@ -2785,9 +2950,7 @@ export interface operations {
                             stageEnteredAt: string;
                             /** @enum {string} */
                             status: "open" | "won" | "lost" | "on_hold";
-                            /** Format: uuid */
                             ownerUserId: string | null;
-                            /** Format: uuid */
                             sourceId: string | null;
                             valuePaise: number;
                             /** @enum {string} */
@@ -2796,9 +2959,7 @@ export interface operations {
                             nextActionDue: string | null;
                             tags: string[];
                             createdVia: string;
-                            /** Format: date-time */
                             wonAt: string | null;
-                            /** Format: date-time */
                             lostAt: string | null;
                             rowVersion: number;
                             /** Format: date-time */
@@ -2810,21 +2971,17 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -2845,24 +3002,19 @@ export interface operations {
                     contactId?: string;
                     contact?: {
                         name: string;
-                        /** Format: email */
                         email?: string;
-                        phone?: unknown;
+                        phone?: string;
                     };
                     /** Format: uuid */
                     stageId?: string;
                     title?: string | null;
-                    /** Format: uuid */
                     accountId?: string | null;
-                    /** Format: uuid */
                     ownerUserId?: string | null;
-                    /** Format: uuid */
                     sourceId?: string | null;
                     valuePaise?: number;
                     /** @enum {string} */
                     priority?: "low" | "normal" | "high";
                     nextAction?: string | null;
-                    /** Format: date */
                     nextActionDue?: string | null;
                     tags?: string[];
                 };
@@ -2886,7 +3038,6 @@ export interface operations {
                             email: string | null;
                             phone: string | null;
                         };
-                        /** Format: uuid */
                         accountId: string | null;
                         /** Format: uuid */
                         pipelineId: string;
@@ -2901,9 +3052,7 @@ export interface operations {
                         stageEnteredAt: string;
                         /** @enum {string} */
                         status: "open" | "won" | "lost" | "on_hold";
-                        /** Format: uuid */
                         ownerUserId: string | null;
-                        /** Format: uuid */
                         sourceId: string | null;
                         valuePaise: number;
                         /** @enum {string} */
@@ -2912,9 +3061,7 @@ export interface operations {
                         nextActionDue: string | null;
                         tags: string[];
                         createdVia: string;
-                        /** Format: date-time */
                         wonAt: string | null;
-                        /** Format: date-time */
                         lostAt: string | null;
                         rowVersion: number;
                         /** Format: date-time */
@@ -2924,21 +3071,17 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -2975,28 +3118,26 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
     };
     leadGet: {
         parameters: {
-            query?: never;
+            query?: {
+                include?: string;
+            };
             header?: never;
             path: {
                 unitId: string;
@@ -3023,7 +3164,6 @@ export interface operations {
                             email: string | null;
                             phone: string | null;
                         };
-                        /** Format: uuid */
                         accountId: string | null;
                         /** Format: uuid */
                         pipelineId: string;
@@ -3038,9 +3178,7 @@ export interface operations {
                         stageEnteredAt: string;
                         /** @enum {string} */
                         status: "open" | "won" | "lost" | "on_hold";
-                        /** Format: uuid */
                         ownerUserId: string | null;
-                        /** Format: uuid */
                         sourceId: string | null;
                         valuePaise: number;
                         /** @enum {string} */
@@ -3049,33 +3187,72 @@ export interface operations {
                         nextActionDue: string | null;
                         tags: string[];
                         createdVia: string;
-                        /** Format: date-time */
                         wonAt: string | null;
-                        /** Format: date-time */
                         lostAt: string | null;
                         rowVersion: number;
                         /** Format: date-time */
                         createdAt: string;
                         /** Format: date-time */
                         updatedAt: string;
+                        timeline?: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            type: "note" | "call" | "email" | "whatsapp" | "sms" | "follow_up_scheduled" | "follow_up_done" | "stage_change" | "assignment" | "document" | "qualification" | "quote" | "visit" | "booking" | "payment" | "system";
+                            subject: string;
+                            body: string | null;
+                            actorUserId: string | null;
+                            /** @enum {string} */
+                            actorType: "member" | "customer" | "system" | "ai";
+                            relatedType: string | null;
+                            relatedId: string | null;
+                            /** Format: date-time */
+                            occurredAt: string;
+                        }[];
+                        tasks?: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            type: "task" | "follow_up" | "appointment" | "callback" | "site_visit";
+                            title: string;
+                            notes: string | null;
+                            /** Format: uuid */
+                            ownerUserId: string;
+                            /** @enum {string} */
+                            status: "open" | "done" | "cancelled";
+                            /** @enum {string} */
+                            priority: "low" | "normal" | "high";
+                            dueDate: string;
+                            leadId: string | null;
+                            contactId: string | null;
+                            /** @enum {string} */
+                            recurrence: "once" | "daily" | "weekly" | "monthly";
+                            seriesId: string | null;
+                            /** @enum {string} */
+                            reminder: "none" | "on_due_date" | "minutes_30_before" | "day_before";
+                            source: string;
+                            completedAt: string | null;
+                            completedBy: string | null;
+                            rowVersion: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -3099,26 +3276,22 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** @enum {boolean} */
+                        /** @constant */
                         ok: true;
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -3127,7 +3300,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description rowVersion the client last read */
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
                 "If-Match": string;
             };
             path: {
@@ -3140,17 +3313,13 @@ export interface operations {
             content: {
                 "application/json": {
                     title?: string | null;
-                    /** Format: uuid */
                     accountId?: string | null;
-                    /** Format: uuid */
                     ownerUserId?: string | null;
-                    /** Format: uuid */
                     sourceId?: string | null;
                     valuePaise?: number;
                     /** @enum {string} */
                     priority?: "low" | "normal" | "high";
                     nextAction?: string | null;
-                    /** Format: date */
                     nextActionDue?: string | null;
                     tags?: string[];
                 };
@@ -3174,7 +3343,6 @@ export interface operations {
                             email: string | null;
                             phone: string | null;
                         };
-                        /** Format: uuid */
                         accountId: string | null;
                         /** Format: uuid */
                         pipelineId: string;
@@ -3189,9 +3357,7 @@ export interface operations {
                         stageEnteredAt: string;
                         /** @enum {string} */
                         status: "open" | "won" | "lost" | "on_hold";
-                        /** Format: uuid */
                         ownerUserId: string | null;
-                        /** Format: uuid */
                         sourceId: string | null;
                         valuePaise: number;
                         /** @enum {string} */
@@ -3200,9 +3366,7 @@ export interface operations {
                         nextActionDue: string | null;
                         tags: string[];
                         createdVia: string;
-                        /** Format: date-time */
                         wonAt: string | null;
-                        /** Format: date-time */
                         lostAt: string | null;
                         rowVersion: number;
                         /** Format: date-time */
@@ -3212,21 +3376,18 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -3235,7 +3396,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description rowVersion the client last read */
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
                 "If-Match": string;
             };
             path: {
@@ -3255,7 +3416,7 @@ export interface operations {
                      * @default manual
                      * @enum {string}
                      */
-                    mode: "manual" | "suggested";
+                    mode?: "manual" | "suggested";
                 };
             };
         };
@@ -3277,7 +3438,6 @@ export interface operations {
                             email: string | null;
                             phone: string | null;
                         };
-                        /** Format: uuid */
                         accountId: string | null;
                         /** Format: uuid */
                         pipelineId: string;
@@ -3292,9 +3452,7 @@ export interface operations {
                         stageEnteredAt: string;
                         /** @enum {string} */
                         status: "open" | "won" | "lost" | "on_hold";
-                        /** Format: uuid */
                         ownerUserId: string | null;
-                        /** Format: uuid */
                         sourceId: string | null;
                         valuePaise: number;
                         /** @enum {string} */
@@ -3303,9 +3461,7 @@ export interface operations {
                         nextActionDue: string | null;
                         tags: string[];
                         createdVia: string;
-                        /** Format: date-time */
                         wonAt: string | null;
-                        /** Format: date-time */
                         lostAt: string | null;
                         rowVersion: number;
                         /** Format: date-time */
@@ -3315,21 +3471,18 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -3364,12 +3517,10 @@ export interface operations {
                             type: "note" | "call" | "email" | "whatsapp" | "sms" | "follow_up_scheduled" | "follow_up_done" | "stage_change" | "assignment" | "document" | "qualification" | "quote" | "visit" | "booking" | "payment" | "system";
                             subject: string;
                             body: string | null;
-                            /** Format: uuid */
                             actorUserId: string | null;
                             /** @enum {string} */
                             actorType: "member" | "customer" | "system" | "ai";
                             relatedType: string | null;
-                            /** Format: uuid */
                             relatedId: string | null;
                             /** Format: date-time */
                             occurredAt: string;
@@ -3378,21 +3529,17 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -3428,33 +3575,27 @@ export interface operations {
                         type: "note" | "call" | "email" | "whatsapp" | "sms" | "follow_up_scheduled" | "follow_up_done" | "stage_change" | "assignment" | "document" | "qualification" | "quote" | "visit" | "booking" | "payment" | "system";
                         subject: string;
                         body: string | null;
-                        /** Format: uuid */
                         actorUserId: string | null;
                         /** @enum {string} */
                         actorType: "member" | "customer" | "system" | "ai";
                         relatedType: string | null;
-                        /** Format: uuid */
                         relatedId: string | null;
                         /** Format: date-time */
                         occurredAt: string;
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -3463,7 +3604,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description rowVersion the client last read */
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
                 "If-Match": string;
             };
             path: {
@@ -3491,7 +3632,6 @@ export interface operations {
                             email: string | null;
                             phone: string | null;
                         };
-                        /** Format: uuid */
                         accountId: string | null;
                         /** Format: uuid */
                         pipelineId: string;
@@ -3506,9 +3646,7 @@ export interface operations {
                         stageEnteredAt: string;
                         /** @enum {string} */
                         status: "open" | "won" | "lost" | "on_hold";
-                        /** Format: uuid */
                         ownerUserId: string | null;
-                        /** Format: uuid */
                         sourceId: string | null;
                         valuePaise: number;
                         /** @enum {string} */
@@ -3517,9 +3655,7 @@ export interface operations {
                         nextActionDue: string | null;
                         tags: string[];
                         createdVia: string;
-                        /** Format: date-time */
                         wonAt: string | null;
-                        /** Format: date-time */
                         lostAt: string | null;
                         rowVersion: number;
                         /** Format: date-time */
@@ -3529,21 +3665,18 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -3555,13 +3688,14 @@ export interface operations {
                 limit?: number;
                 scope?: "my" | "team" | "all";
                 status?: "open" | "done" | "cancelled";
+                due?: "today";
                 overdue?: "true" | "false";
                 from?: string;
                 to?: string;
                 leadId?: string;
                 type?: "task" | "follow_up" | "appointment" | "callback" | "site_visit";
                 q?: string;
-                sort?: unknown;
+                sort?: "dueDate:asc" | "dueDate:desc" | "createdAt:asc" | "createdAt:desc";
             };
             header?: never;
             path: {
@@ -3592,20 +3726,15 @@ export interface operations {
                             /** @enum {string} */
                             priority: "low" | "normal" | "high";
                             dueDate: string;
-                            /** Format: uuid */
                             leadId: string | null;
-                            /** Format: uuid */
                             contactId: string | null;
                             /** @enum {string} */
                             recurrence: "once" | "daily" | "weekly" | "monthly";
-                            /** Format: uuid */
                             seriesId: string | null;
                             /** @enum {string} */
                             reminder: "none" | "on_due_date" | "minutes_30_before" | "day_before";
                             source: string;
-                            /** Format: date-time */
                             completedAt: string | null;
-                            /** Format: uuid */
                             completedBy: string | null;
                             rowVersion: number;
                             /** Format: date-time */
@@ -3617,21 +3746,17 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -3658,9 +3783,7 @@ export interface operations {
                     ownerUserId?: string;
                     /** @enum {string} */
                     priority?: "low" | "normal" | "high";
-                    /** Format: uuid */
                     leadId?: string | null;
-                    /** Format: uuid */
                     contactId?: string | null;
                     /** @enum {string} */
                     recurrence?: "once" | "daily" | "weekly" | "monthly";
@@ -3690,20 +3813,15 @@ export interface operations {
                         /** @enum {string} */
                         priority: "low" | "normal" | "high";
                         dueDate: string;
-                        /** Format: uuid */
                         leadId: string | null;
-                        /** Format: uuid */
                         contactId: string | null;
                         /** @enum {string} */
                         recurrence: "once" | "daily" | "weekly" | "monthly";
-                        /** Format: uuid */
                         seriesId: string | null;
                         /** @enum {string} */
                         reminder: "none" | "on_due_date" | "minutes_30_before" | "day_before";
                         source: string;
-                        /** Format: date-time */
                         completedAt: string | null;
-                        /** Format: uuid */
                         completedBy: string | null;
                         rowVersion: number;
                         /** Format: date-time */
@@ -3713,21 +3831,17 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -3764,20 +3878,15 @@ export interface operations {
                         /** @enum {string} */
                         priority: "low" | "normal" | "high";
                         dueDate: string;
-                        /** Format: uuid */
                         leadId: string | null;
-                        /** Format: uuid */
                         contactId: string | null;
                         /** @enum {string} */
                         recurrence: "once" | "daily" | "weekly" | "monthly";
-                        /** Format: uuid */
                         seriesId: string | null;
                         /** @enum {string} */
                         reminder: "none" | "on_due_date" | "minutes_30_before" | "day_before";
                         source: string;
-                        /** Format: date-time */
                         completedAt: string | null;
-                        /** Format: uuid */
                         completedBy: string | null;
                         rowVersion: number;
                         /** Format: date-time */
@@ -3787,21 +3896,17 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -3825,26 +3930,22 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** @enum {boolean} */
+                        /** @constant */
                         ok: true;
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -3853,7 +3954,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description rowVersion the client last read */
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
                 "If-Match": string;
             };
             path: {
@@ -3868,7 +3969,7 @@ export interface operations {
                     title?: string;
                     /** Format: date */
                     dueDate?: string;
-                    /** @enum {string} */
+                    /** @constant */
                     status?: "cancelled";
                     /** @enum {string} */
                     type?: "task" | "follow_up" | "appointment" | "callback" | "site_visit";
@@ -3877,9 +3978,7 @@ export interface operations {
                     ownerUserId?: string;
                     /** @enum {string} */
                     priority?: "low" | "normal" | "high";
-                    /** Format: uuid */
                     leadId?: string | null;
-                    /** Format: uuid */
                     contactId?: string | null;
                     /** @enum {string} */
                     recurrence?: "once" | "daily" | "weekly" | "monthly";
@@ -3909,20 +4008,15 @@ export interface operations {
                         /** @enum {string} */
                         priority: "low" | "normal" | "high";
                         dueDate: string;
-                        /** Format: uuid */
                         leadId: string | null;
-                        /** Format: uuid */
                         contactId: string | null;
                         /** @enum {string} */
                         recurrence: "once" | "daily" | "weekly" | "monthly";
-                        /** Format: uuid */
                         seriesId: string | null;
                         /** @enum {string} */
                         reminder: "none" | "on_due_date" | "minutes_30_before" | "day_before";
                         source: string;
-                        /** Format: date-time */
                         completedAt: string | null;
-                        /** Format: uuid */
                         completedBy: string | null;
                         rowVersion: number;
                         /** Format: date-time */
@@ -3932,21 +4026,18 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -3955,7 +4046,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description rowVersion the client last read */
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
                 "If-Match": string;
             };
             path: {
@@ -3987,20 +4078,15 @@ export interface operations {
                             /** @enum {string} */
                             priority: "low" | "normal" | "high";
                             dueDate: string;
-                            /** Format: uuid */
                             leadId: string | null;
-                            /** Format: uuid */
                             contactId: string | null;
                             /** @enum {string} */
                             recurrence: "once" | "daily" | "weekly" | "monthly";
-                            /** Format: uuid */
                             seriesId: string | null;
                             /** @enum {string} */
                             reminder: "none" | "on_due_date" | "minutes_30_before" | "day_before";
                             source: string;
-                            /** Format: date-time */
                             completedAt: string | null;
-                            /** Format: uuid */
                             completedBy: string | null;
                             rowVersion: number;
                             /** Format: date-time */
@@ -4022,20 +4108,15 @@ export interface operations {
                             /** @enum {string} */
                             priority: "low" | "normal" | "high";
                             dueDate: string;
-                            /** Format: uuid */
                             leadId: string | null;
-                            /** Format: uuid */
                             contactId: string | null;
                             /** @enum {string} */
                             recurrence: "once" | "daily" | "weekly" | "monthly";
-                            /** Format: uuid */
                             seriesId: string | null;
                             /** @enum {string} */
                             reminder: "none" | "on_due_date" | "minutes_30_before" | "day_before";
                             source: string;
-                            /** Format: date-time */
                             completedAt: string | null;
-                            /** Format: uuid */
                             completedBy: string | null;
                             rowVersion: number;
                             /** Format: date-time */
@@ -4046,21 +4127,18 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -4092,12 +4170,9 @@ export interface operations {
                             type: "task_reminder" | "system";
                             title: string;
                             body: string | null;
-                            /** Format: uuid */
                             businessUnitId: string | null;
                             linkType: string | null;
-                            /** Format: uuid */
                             linkId: string | null;
-                            /** Format: date-time */
                             readAt: string | null;
                             /** Format: date-time */
                             createdAt: string;
@@ -4106,21 +4181,16 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -4145,21 +4215,15 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -4188,33 +4252,26 @@ export interface operations {
                         type: "task_reminder" | "system";
                         title: string;
                         body: string | null;
-                        /** Format: uuid */
                         businessUnitId: string | null;
                         linkType: string | null;
-                        /** Format: uuid */
                         linkId: string | null;
-                        /** Format: date-time */
                         readAt: string | null;
                         /** Format: date-time */
                         createdAt: string;
                     };
                 };
             };
-            /** @description Error */
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -4239,21 +4296,804 @@ export interface operations {
                     };
                 };
             };
-            /** @description Error */
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    memberList: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                q?: string;
+                status?: "active" | "suspended";
+                roleId?: string;
+                teamId?: string;
+                sort?: "name:asc" | "name:desc" | "joinedAt:asc" | "joinedAt:desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": {
-                        error: {
+                        items: {
+                            /** Format: uuid */
+                            userId: string;
+                            name: string;
+                            email: string;
+                            role: {
+                                /** Format: uuid */
+                                id: string;
+                                key: string;
+                                name: string;
+                            };
+                            teamId: string | null;
                             /** @enum {string} */
-                            code: "validation_failed" | "unauthenticated" | "forbidden" | "workspace_required" | "not_found" | "conflict" | "version_conflict" | "rate_limited" | "preflight_failed" | "provider_unavailable" | "internal";
-                            message: string;
-                            details?: unknown;
-                            requestId: string;
+                            status: "active" | "suspended";
+                            allBusinessUnits: boolean;
+                            /** Format: date-time */
+                            joinedAt: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    memberUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    roleId?: string;
+                    teamId?: string | null;
+                    /** @enum {string} */
+                    status?: "active" | "suspended";
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        userId: string;
+                        name: string;
+                        email: string;
+                        role: {
+                            /** Format: uuid */
+                            id: string;
+                            key: string;
+                            name: string;
+                        };
+                        teamId: string | null;
+                        /** @enum {string} */
+                        status: "active" | "suspended";
+                        allBusinessUnits: boolean;
+                        /** Format: date-time */
+                        joinedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    roleList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            key: string;
+                            name: string;
+                            permissions: {
+                                [key: string]: "none" | "view" | "edit" | "manage";
+                            };
+                            /** @enum {string} */
+                            dataScope: "own" | "team" | "all";
+                            isSystem: boolean;
+                            memberCount: number;
+                        }[];
+                        modules: ("telecalling" | "campaigns" | "calls" | "contacts" | "agents" | "voice" | "workflows" | "library" | "numbers" | "compliance" | "team" | "usage" | "developers" | "audit" | "settings" | "leads" | "qualification" | "tasks" | "quotes" | "catalog" | "commerce" | "operations" | "real_estate" | "inbox" | "marketing" | "analytics" | "intelligence" | "research" | "knowledge" | "assistant" | "admin")[];
+                        levels: ("none" | "view" | "edit" | "manage")[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    rolePermissionsSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    permissions: {
+                        [key: string]: "none" | "view" | "edit" | "manage";
+                    };
+                    /** @enum {string} */
+                    dataScope: "own" | "team" | "all";
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        key: string;
+                        name: string;
+                        permissions: {
+                            [key: string]: "none" | "view" | "edit" | "manage";
+                        };
+                        /** @enum {string} */
+                        dataScope: "own" | "team" | "all";
+                        isSystem: boolean;
+                        memberCount: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    teamList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            department: string | null;
+                            memberCount: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    teamCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    department?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        department: string | null;
+                        memberCount: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    preferencesGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @default system
+                         * @enum {string}
+                         */
+                        theme: "system" | "light" | "dark";
+                        /**
+                         * @default comfortable
+                         * @enum {string}
+                         */
+                        density: "comfortable" | "compact";
+                        /**
+                         * @default {
+                         *       "inApp": true,
+                         *       "email": true,
+                         *       "taskReminders": true,
+                         *       "assignments": true
+                         *     }
+                         */
+                        notifications: {
+                            /** @default true */
+                            inApp: boolean;
+                            /** @default true */
+                            email: boolean;
+                            /** @default true */
+                            taskReminders: boolean;
+                            /** @default true */
+                            assignments: boolean;
                         };
                     };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    preferencesUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    theme?: "system" | "light" | "dark";
+                    /** @enum {string} */
+                    density?: "comfortable" | "compact";
+                    notifications?: {
+                        inApp?: boolean;
+                        email?: boolean;
+                        taskReminders?: boolean;
+                        assignments?: boolean;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @default system
+                         * @enum {string}
+                         */
+                        theme: "system" | "light" | "dark";
+                        /**
+                         * @default comfortable
+                         * @enum {string}
+                         */
+                        density: "comfortable" | "compact";
+                        /**
+                         * @default {
+                         *       "inApp": true,
+                         *       "email": true,
+                         *       "taskReminders": true,
+                         *       "assignments": true
+                         *     }
+                         */
+                        notifications: {
+                            /** @default true */
+                            inApp: boolean;
+                            /** @default true */
+                            email: boolean;
+                            /** @default true */
+                            taskReminders: boolean;
+                            /** @default true */
+                            assignments: boolean;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    savedViewList: {
+        parameters: {
+            query?: {
+                entity?: "lead" | "quote";
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            entity: "lead" | "quote";
+                            name: string;
+                            filters: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    savedViewCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    entity: "lead" | "quote";
+                    name: string;
+                    filters: {
+                        [key: string]: string | number | boolean | null;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        entity: "lead" | "quote";
+                        name: string;
+                        filters: {
+                            [key: string]: string | number | boolean | null;
+                        };
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    savedViewDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                viewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    leadDuplicateCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    phone?: string;
+                    email?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            contact: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                email: string | null;
+                                phone: string | null;
+                            };
+                            matchedOn: ("phone" | "email")[];
+                            leads: {
+                                /** Format: uuid */
+                                id: string;
+                                title: string | null;
+                                stageName: string;
+                                /** @enum {string} */
+                                status: "open" | "won" | "lost" | "on_hold";
+                                ownerUserId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    leadBulkAssign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    leadIds: string[];
+                    ownerUserId: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        updated: number;
+                        unchanged: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    leadBulkDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    leadIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        deleted: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    taskWorkload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            ownerUserId: string | null;
+                            name: string | null;
+                            open: number;
+                            overdue: number;
+                            dueToday: number;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };

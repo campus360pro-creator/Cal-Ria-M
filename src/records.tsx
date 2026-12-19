@@ -26,6 +26,7 @@ import {useFlip} from './flip'
 import {seedOperations,type OpsData} from './operations-data'
 import {LEAD_SORTS,useLead,useLeadActions,useLeadPage,useLeadTimeline,useLiveLeads,type LeadPool} from './api/leads'
 import {ApiError} from './api/client'
+import {useLiveLeadViews} from './api/saved-views'
 
 const errorText=(e:unknown)=>e instanceof ApiError?e.display:'Something went wrong. Try again.'
 /** Shown on lead actions that have no API yet, so live mode never fakes a save. */
@@ -106,6 +107,11 @@ export function LeadEditor({record,onClose,onSave}:{record?:Lead;onClose:()=>voi
    const v=parsed.data
    const duplicate=!liveLeads&&d.leads.find(l=>l.id!==record?.id&&((v.email&&l.email.toLowerCase()===v.email.toLowerCase())||(v.phone&&l.phone.replace(/\D/g,'')===v.phone.replace(/\D/g,''))))
    if(duplicate&&!duplicateConfirmed){setError(`Possible duplicate of ${duplicate.name}. Review the details and submit again to confirm.`);setDuplicateConfirmed(true);return}
+   // Live: the server finds people of this business unit with the same phone or email. A new record asks once.
+   if(liveLeads&&!record&&!duplicateConfirmed){
+    const match=await actions.duplicates(v).then(items=>items[0],()=>undefined)
+    if(match){setError(`Possible duplicate of ${match.contact.name}${match.leads[0]?` (${match.leads[0].stageName})`:''}. Review the details and submit again to confirm.`);setDuplicateConfirmed(true);return}
+   }
    const tagList=tags.split(',').map(s=>s.trim()).filter(Boolean)
    if(liveLeads){
     const existing=record&&one?.raw
@@ -163,7 +169,9 @@ export function Records({deals,openLead,create}:{deals:boolean;openLead:(id:stri
  const countOf=(stage:string)=>livePage?livePage.countOf(stage):d.leads.filter(l=>l.stage===stage).length
  const boardRef=useRef<HTMLDivElement>(null),[dragId,setDragId]=useState('')
  useFlip(boardRef,d.leads.map(l=>l.id+l.stage).join())
- const quickViews=(d.extra.leadViews as SavedView[]|undefined)??[]
+ // Live: the member's own saved views from the API (private to them); demo: kept in the local data.
+ const liveViews=useLiveLeadViews()
+ const quickViews=liveViews?liveViews.views.map(v=>({name:v.name,filters:{...defaultFilters,...v.filters}})):(d.extra.leadViews as SavedView[]|undefined)??[]
  const matching=useMemo(()=>livePage?d.leads:d.leads.filter(l=>(!filters.stage||l.stage===filters.stage)&&(!filters.owner||l.owner===filters.owner)&&(!filters.source||l.source===filters.source)&&(!filters.verification||l.verified===(filters.verification==='verified'))&&[l.name,l.company,l.email,l.phone,...l.tags].join(' ').toLowerCase().includes(filters.query.toLowerCase())),[d.leads,filters,livePage])
  // TanStack Table supplies the same ordered rows to the table, board and list.
  const table=useReactTable({data:matching,columns:sortColumns,state:{sorting},autoResetAll:false,getCoreRowModel:getCoreRowModel(),getSortedRowModel:getSortedRowModel()})
@@ -247,7 +255,7 @@ export function Records({deals,openLead,create}:{deals:boolean;openLead:(id:stri
    </section>}
    {pending&&<StageMoveDialog ids={pending.ids} target={pending.stage} pool={pool} onClose={()=>setPending(null)}/>}
    {dialog==='delete'&&<Dialog title="Delete records?" onClose={()=>setDialog('')}><div className="dialog-form"><p>Delete {selected.length} selected records from this workspace?</p><footer className="dialog-actions"><button className="button" onClick={()=>setDialog('')}>Cancel</button><button className="button danger" onClick={async()=>{try{await (liveLeads?actions.remove(selected):mockCRM.remove(scope,selected));setSelected([]);setDialog('');notify('Records deleted')}catch(e){notify(errorText(e))}}}>Delete records</button></footer></div></Dialog>}
-   {dialog==='view'&&<Dialog title="Save current view" onClose={()=>setDialog('')}><form className="dialog-form" onSubmit={e=>{e.preventDefault();const name=viewName.trim();if(!name||name==='all')return;patch(prev=>({...prev,extra:{...prev.extra,leadViews:[...quickViews.filter(v=>v.name!==name),{name,filters}]}}));setDialog('');notify('View saved')}}><label>View name<input required value={viewName} onChange={e=>setViewName(e.target.value)} autoFocus/></label><footer className="dialog-actions"><button className="button primary">Save view</button></footer></form></Dialog>}
+   {dialog==='view'&&<Dialog title="Save current view" onClose={()=>setDialog('')}><form className="dialog-form" onSubmit={e=>{e.preventDefault();const name=viewName.trim();if(!name||name==='all')return;if(liveViews){liveViews.save(name,filters,liveViews.views.find(v=>v.name.toLowerCase()===name.toLowerCase())?.id).then(()=>{setDialog('');notify('View saved')},err=>notify(errorText(err)));return};patch(prev=>({...prev,extra:{...prev.extra,leadViews:[...quickViews.filter(v=>v.name!==name),{name,filters}]}}));setDialog('');notify('View saved')}}><label>View name<input required value={viewName} onChange={e=>setViewName(e.target.value)} autoFocus/></label><footer className="dialog-actions"><button className="button primary">Save view</button></footer></form></Dialog>}
    {dialog==='import'&&<Dialog title="Import records from CSV" onClose={()=>setDialog('')}><div className="dialog-form"><p className="muted">Use Name, Company, Email and Phone columns. Preview up to 500 rows.</p><label>CSV file<input type="file" accept=".csv,text/csv" onChange={e=>void readImport(e.target.files?.[0])}/></label>{importError&&<p role="alert" className="form-error">{importError}</p>}{!!importRows.length&&<div className="table-wrap"><table><thead><tr><th>Name</th><th>Company</th><th>Email</th><th>Phone</th></tr></thead><tbody>{importRows.slice(0,6).map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table></div>}<footer className="dialog-actions"><button className="button primary" disabled={!importRows.length} onClick={importRecords}>Import {importRows.length||''} records</button></footer></div></Dialog>}
  </>
 }

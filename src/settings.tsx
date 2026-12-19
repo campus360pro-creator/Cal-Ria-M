@@ -15,6 +15,9 @@ import { api, ApiError, keys, type Res } from "./api/client";
 import { useSession } from "./api/session";
 import {getPack} from "./business/industry";
 import {extractionService, saveBusinessSettings, saveTemplate} from "./business/model";
+import { Btn, Section, Table } from "./settings-ui";
+import { LiveMembers, LiveTeams } from "./settings-live";
+import { useLive } from "./api/session";
 import "./settings.css";
 
 type Config = {
@@ -90,26 +93,6 @@ const platformTabs = [
   { label: "Templates", icon: FileText }, { label: "Support", icon: Mail }, { label: "System activity", icon: History }, { label: "Preferences", icon: Settings2 }
 ];
 
-function Btn({ children, onClick, primary, submit, disabled }: {
-  children: ReactNode; onClick?: () => void; primary?: boolean; submit?: boolean; disabled?: boolean;
-}) {
-  return <button type={submit ? "submit" : "button"} className={`settings-btn${primary ? " primary" : ""}`} onClick={onClick} disabled={disabled}>{children}</button>;
-}
-
-function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
-  return <section className="settings-section">
-    <header><h2>{title}</h2>{description && <p className="settings-muted">{description}</p>}</header>
-    <div className="settings-section-body">{children}</div>
-  </section>;
-}
-
-function Table({ headers, children }: { headers: string[]; children: ReactNode }) {
-  return <div className="settings-table-wrap"><table className="settings-table">
-    <thead><tr>{headers.map(header => <th key={header} scope="col">{header}</th>)}</tr></thead>
-    <tbody>{children}</tbody>
-  </table></div>;
-}
-
 function CheckField({ children, checked, disabled, onChange }: { children: ReactNode; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void }) {
   return <Switch isSelected={checked} isDisabled={disabled} onChange={onChange}>{children}</Switch>;
 }
@@ -152,6 +135,7 @@ export function Settings({ page }: { page: string }) {
 
 function SettingsContent({ page }: { page: string }) {
   const { workspaceId, workspaces, db, patch, notify, changeIndustry, role, setRole, theme, toggleTheme } = useCRM();
+  const live = useLive();
   const workspace = workspaces.find(item => item.id === workspaceId);
   const data = db[workspaceId];
   const tabs = page === "platform" ? platformTabs : page === "admin" ? adminTabs : settingTabs;
@@ -416,7 +400,7 @@ function SettingsContent({ page }: { page: string }) {
       </Section>;
       break;
     case "Members":
-      content = <>
+      content = live ? <LiveMembers /> : <>
         <Section title="Team directory" description={`${config.directory.length} members and invitations in ${workspace.org}`}>
           <Table headers={["Member", "Team", "Role", "Status"]}>{config.directory.map(person => <tr key={person.id}>
             <td><strong>{person.name || person.email}</strong><div className="settings-muted">{person.email}</div></td><td>{person.team}</td>
@@ -441,7 +425,7 @@ function SettingsContent({ page }: { page: string }) {
       </>;
       break;
     case "Teams":
-      content = <Section title="Teams and departments" description="Group members by responsibility.">
+      content = live ? <LiveTeams /> : <Section title="Teams and departments" description="Group members by responsibility.">
         <div className="settings-stack">
           <Table headers={["Team", "Department", "Members"]}>{config.teams.map(team => <tr key={team.id}><td>{team.name}</td><td>{team.department}</td><td>{config.directory.filter(item => item.team === team.name).length}</td></tr>)}</Table>
           <form className="settings-form" onSubmit={event => {
