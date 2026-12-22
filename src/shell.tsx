@@ -8,6 +8,7 @@ import {business,current,taskSeed} from './business/model'
 import {estate} from './real-estate/model'
 import {owners} from './crm'
 import {seedOperations,type OpsData} from './operations-data'
+import {useLiveLeads} from './api/leads'
 import {RiPlayCircleLine} from '@remixicon/react'
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {useAppearanceBoot} from './appearance'
@@ -50,6 +51,8 @@ const navigation=[
  {name:'More',icon:Workflow,items:[['automation','Workflows',Workflow],['voice','Voice agent',AudioLines],['agents','AI agents',SlidersHorizontal],['estate/automation','Property rules',Workflow],['estate/integrations','Integrations',Box],['estate/team','Agents & team',Users],['owner-assistant','WhatsApp assistant',MessageSquareText],['memory','Business memory',BookOpen],['knowledge','Knowledge base',BookOpen],['research','Research',FlaskConical]]},
 ] as const
 const parentModule:Record<string,string>={qualification:'leads',telecalling:'voice',projects:'tasks','owner-assistant':'inbox',memory:'knowledge','legacy-quotes':'quotes'}
+/** Pages whose records come from and are saved to the API when signed in. */
+const CONNECTED_PAGES=['dashboard','leads','deals','contacts','companies','tasks','calendar','qualification','settings','admin']
 const studios=['intelligence','research','agents','voice','automation','knowledge']
 const settings=['settings','admin','platform']
 const administrativePages=[{id:'settings',label:'Business settings',icon:Settings},{id:'admin',label:'Administration',icon:Building2},{id:'commercial',label:'Subscription and usage',icon:CircleDollarSign},{id:'security-controls',label:'Security and data',icon:ShieldCheck}]
@@ -71,16 +74,20 @@ export function Shell(){
  useUnitSettingsSync()
  // Live mode: the session's role drives permissions, and the demo screens not yet connected follow the unit's business type.
  useEffect(()=>{if(live?.session.role)state.setRole(live.session.role.name)},[live?.session.role?.name])
- useEffect(()=>{const match=live&&workspaces.find(x=>x.industry===live.unit.industry.key);if(match&&match.id!==workspaceId)state.switchWorkspace(match.id)},[live?.unit.id])
  useEffect(()=>{if(new URLSearchParams(window.location.search).has('auth_error'))setAuth(true)},[])
  const w=workspaces.find(x=>x.id===workspaceId)??workspaces[0]
- const t=templates[w.industry],d=db[w.id]
+ const t=templates[w.industry]
+ // Signed in, search, favourites and recents work from the unit's own leads.
+ const liveLeads=useLiveLeads()
+ const d=liveLeads?{...db[w.id],leads:liveLeads.leads,stages:liveLeads.stages.length?liveLeads.stages:db[w.id].stages}:db[w.id]
  const config=d.extra.settings as {brandName?:string;navAliases?:Record<string,string>}|undefined
  const [,setGroupState]=useState<Record<string,boolean>>({})
  const noticeId=notifications[0]?.id
  const [hydrated,setHydrated]=useState(false),[page,setPage]=useState('dashboard'),[record,setRecord]=useState('')
  const [menu,setMenu]=useState<MenuId>(''),[,setMobile]=useState(false),[search,setSearch]=useState(false),[query,setQuery]=useState(''),[ai,setAi]=useState(false),[editor,setEditor]=useState<'new'|'edit'|''>(''),[auth,setAuth]=useState(false),[demo,setDemo]=useState(false),[demoStep,setDemoStep]=useState(0),[toast,setToast]=useState('')
  const bell=useLiveNotifications(menu==='notifications')
+ useEffect(()=>{if(live&&hydrated&&workspaceId!=='live:'+live.unit.id)state.openLiveWorkspace(live.unit.id,live.unit.name,live.session.org.name,live.unit.industry.key)},[live?.unit.id,hydrated,workspaceId])
+ useEffect(()=>{if(!live&&hydrated&&workspaceId.startsWith('live:'))state.switchWorkspace('hq')},[live,hydrated,workspaceId])
  useLayoutEffect(()=>{
    const nav=tabsRef.current;if(!nav)return
    const measure=()=>{const on=nav.querySelector<HTMLElement>('[aria-current=page]');setPill(on?{x:on.offsetLeft-nav.scrollLeft,w:on.offsetWidth}:{x:0,w:0})}
@@ -149,7 +156,7 @@ export function Shell(){
  const switchWorkspace=(id:string)=>{state.switchWorkspace(id);setGroupState({});setAi(false);go('dashboard')}
  const searchText=query.trim().toLocaleLowerCase()
  const matches=(...values:(string|undefined)[])=>values.some(value=>value?.toLocaleLowerCase().includes(searchText))
- const ops=search&&searchText?{...seedOperations(d.leads,owners,w.industry),...d.extra.ops as OpsData|undefined}:undefined
+ const ops=search&&searchText?{...seedOperations(liveLeads?[]:d.leads,owners,w.industry),...d.extra.ops as OpsData|undefined}:undefined
  const propertyData=ops&&w.industry==='real'?estate(d):undefined
  const quickActions=[
   ...(role!=='Viewer'?[{id:'create-lead',label:'New '+t.lead.toLowerCase(),run:openCreate}]:[]),
@@ -204,6 +211,7 @@ export function Shell(){
    <div className="workspace-scroll">
    <main id="main-content" className="main" onScroll={mainFade.onScroll}><div className="content" key={w.id}>
     {/* Module navigation lives in the primary sidebar. Module views can use local tabs for tightly related work. */}
+    {live&&(!CONNECTED_PAGES.includes(visiblePage)||visiblePage==='dashboard'&&w.industry==='real')&&<p className="business-warning" role="note">Not connected to your workspace yet: anything entered on this screen stays in this browser only{w.industry==='real'?', and property listings shown are samples':''}.</p>}
     {visiblePage==='estate'?<RealEstateWorkspace key={record} route={record} openLead={openLead}/>:visiblePage==='dashboard'?w.industry==='real'?<RealEstateWorkspace key={record} route={page==='estate'?record:''} openLead={openLead}/>:<Home go={go} openLead={openLead} create={openCreate} onAI={()=>setAi(true)}/>:visiblePage==='leads'||visiblePage==='deals'?(record?<RecordDetail key={record} id={record} onClose={()=>go('leads')} onEdit={()=>setEditor('edit')} onAI={()=>setAi(true)} onFavourite={updateFavourite} favourite={favs.includes(record)}/>:<Records key={visiblePage} deals={visiblePage==='deals'} openLead={openLead} create={openCreate}/>):visiblePage==='quotes'?<Quotations key={w.id} route={record} openLead={openLead}/>:visiblePage==='qualification'?<QualificationWorkspace key={record} route={record} openLead={openLead}/>:visiblePage==='telecalling'?<Telecalling key={record} route={record} openLead={openLead}/>:visiblePage==='projects'?<Projects route={record}/>:visiblePage==='owner-assistant'?<OwnerAssistant/>:visiblePage==='memory'?<BusinessMemory/>:visiblePage==='commercial'?<Commercial/>:visiblePage==='security-controls'?<SecurityControls/>:settings.includes(visiblePage)?<WorkspaceSettings key={visiblePage} page={visiblePage}/>:studios.includes(visiblePage)?<Studios key={visiblePage} page={visiblePage}/>:<Modules key={visiblePage+record} page={visiblePage==='legacy-quotes'?'quotes':visiblePage} route={record} openLead={openLead}/>}
    </div></main>
    <ScrollFade progress={mainFade.progress} surfaceClassName="from-background-secondary-default"/>

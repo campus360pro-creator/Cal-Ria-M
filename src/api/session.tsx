@@ -15,11 +15,19 @@ export function AppQueryProvider({children}:{children:ReactNode}){
  return <QueryClientProvider client={client}>{children}</QueryClientProvider>
 }
 
-/** The signed-in session, or null when nobody is signed in (or the API is unreachable: the app then runs as the demo). */
+/** Set while this browser has a session, so an outage is not mistaken for "signed out". */
+const SIGNED_IN='cal-ria-signed-in'
+/** The signed-in session, or null when nobody is signed in (or the API is unreachable for a browser that never signed in: the demo). */
 export function useSession(){
  return useQuery({queryKey:keys.me,queryFn:async()=>{
-  try{return await api<Session>('GET','/v1/me')}
-  catch(e){if(e instanceof ApiError&&(e.status===401||e.status===0||e.status>=500))return null;throw e}
+  try{const session=await api<Session>('GET','/v1/me');localStorage.setItem(SIGNED_IN,'1');return session}
+  catch(e){
+   if(!(e instanceof ApiError))throw e
+   if(e.status===401){localStorage.removeItem(SIGNED_IN);return null}
+   // Never show a signed-in user the demo's sample records because the server is down.
+   if((e.status===0||e.status>=500)&&!localStorage.getItem(SIGNED_IN))return null
+   throw e
+  }
  },staleTime:60_000})
 }
 
@@ -30,7 +38,8 @@ const LiveContext = createContext<Live|null>(null)
 export const useLive = () => useContext(LiveContext)
 
 export function LiveProvider({children}:{children:ReactNode}){
- const session = useSession().data
+ const me = useSession()
+ const session = me.data
  const org = session?.org?.id
  const units = useQuery({queryKey:keys.units(org??''),enabled:Boolean(org),queryFn:()=>api<Res<'businessUnitList'>>('GET','/v1/business-units',{query:{status:'active',limit:100}})})
  const [unitId,setUnitId] = useState('')
@@ -38,6 +47,7 @@ export function LiveProvider({children}:{children:ReactNode}){
  const items = units.data?.items??[]
  const unit = items.find(u=>u.id===unitId)??items[0]
  const value = session?.org&&unit ? {session:session as Live['session'],units:items,unit,setUnit:(id:string)=>{localStorage.setItem(`${UNIT_PREF}:${org}`,id);setUnitId(id)}} : null
+ if(me.isError&&session===undefined) return <main className="business-warning" role="alert"><p>Your workspace can’t be reached right now.</p><button type="button" disabled={me.isFetching} onClick={()=>me.refetch()}>Try again</button></main>
  return <LiveContext.Provider value={value}>{children}</LiveContext.Provider>
 }
 
@@ -46,6 +56,7 @@ export function useSignOut(){
  const client = useQueryClient()
  return useMutation({mutationFn:()=>api('POST','/v1/auth/logout'),onSettled:()=>{
   // Tell mounted observers there is no session (clear() alone leaves them showing the old user), then drop the rest.
+  localStorage.removeItem(SIGNED_IN)
   client.setQueryData(keys.me,null)
   client.removeQueries({predicate:q=>q.queryKey[0]!==keys.me[0]})
  }})

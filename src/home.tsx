@@ -5,6 +5,12 @@ import {Button} from '@/components/base/buttons/button'
 import {money,owners,plural,templates,useCRM} from './crm'
 import {business,taskSeed} from './business/model'
 import {day} from './operations-data'
+import {useQuery} from '@tanstack/react-query'
+import {api} from './api/client'
+import type {Res} from './api/client'
+import {useLiveLeads} from './api/leads'
+import {useLiveOps} from './api/ops'
+import {useLive} from './api/session'
 import {Avatar} from './dashboard'
 
 const WEEK=7*86400000
@@ -20,7 +26,14 @@ export function Spark({values}:{values:number[]}){
 
 export function Home({go,openLead,create,onAI}:{go:(page:string,id?:string)=>void;openLead:(id:string)=>void;create:()=>void;onAI:()=>void}){
  const {workspaceId,workspaces,db,role}=useCRM()
- const w=workspaces.find(x=>x.id===workspaceId)!,d=db[workspaceId],t=templates[w.industry]
+ const w=workspaces.find(x=>x.id===workspaceId)!,local=db[workspaceId],t=templates[w.industry]
+ // Signed in: leads, stages, team and tasks come from the API. Calls have no API yet, so none are shown.
+ // shortcut: figures cover the newest 100 leads and 100 open tasks; use a server summary when units outgrow that.
+ const live=useLive(),liveLeads=useLiveLeads(),ops=useLiveOps()
+ const liveTasks=useQuery({queryKey:[...(ops?.unitKey??[]),'tasks','home'],enabled:Boolean(ops),queryFn:()=>api<Res<'taskList'>>('GET',ops!.path('tasks'),{query:{status:'open',limit:100}})})
+ const d=liveLeads?{...local,leads:liveLeads.leads,stages:liveLeads.stages.length?liveLeads.stages:local.stages}:local
+ const people=liveLeads?liveLeads.ownerNames:owners
+ const taskRows=ops?(liveTasks.data?.items??[]).map(ops.toRow.tasks):null
  const [range,setRange]=useState<7|30|90>(30),[owner,setOwner]=useState('')
  const m=useMemo(()=>{
   const all=d.leads.filter(l=>!owner||l.owner===owner)
@@ -29,7 +42,7 @@ export function Home({go,openLead,create,onAI}:{go:(page:string,id?:string)=>voi
   const inRange=all.filter(l=>+new Date(l.created)>=cut),prev=all.filter(l=>{const x=+new Date(l.created);return x>=prevCut&&x<cut})
   const open=all.filter(l=>l.stage!==last),won=all.filter(l=>l.stage===last)
   const weeks=(f:(l:typeof d.leads[number])=>number)=>Array.from({length:8},(_,i)=>{const s=now-(8-i)*WEEK,e=s+WEEK;return all.filter(l=>{const x=+new Date(l.created);return x>=s&&x<e}).reduce((n,l)=>n+f(l),0)})
-  const b=business(d,w),tasks=taskSeed(d,w)
+  const b=business(local,w),tasks=taskRows??taskSeed(local,w)
   const called=new Set(b.calls.map(c=>c.leadId))
   const callNext=[...open].sort((x,y)=>Number(called.has(x.id))-Number(called.has(y.id))||y.intent-x.intent).slice(0,5)
   const todayAll=tasks.filter(x=>x.date===day()&&x.status!=='Done')
@@ -37,10 +50,10 @@ export function Home({go,openLead,create,onAI}:{go:(page:string,id?:string)=>voi
   const today=(todayAll.length?todayAll:soon).slice(0,4),agendaToday=todayAll.length>0
   const overdue=tasks.filter(x=>x.date<day()&&x.status!=='Done').length
   const activity=all.flatMap(l=>l.activity.slice(0,2).map(a=>({...a,lead:l}))).sort((x,y)=>y.date.localeCompare(x.date)).slice(0,6)
-  const team=owners.map(o=>({name:o,count:d.leads.filter(l=>l.owner===o).length,won:won.filter(l=>l.owner===o).reduce((n,l)=>n+l.value,0)})).sort((x,y)=>y.won-x.won)
+  const team=people.map(o=>({name:o,count:d.leads.filter(l=>l.owner===o).length,won:won.filter(l=>l.owner===o).reduce((n,l)=>n+l.value,0)})).sort((x,y)=>y.won-x.won)
   const delta=prev.length?Math.round((inRange.length-prev.length)/prev.length*100):0
   return {agendaToday,todayCount:todayAll.length,last,inRange,open,won,weeks,callNext,today,overdue,activity,team,delta,calls:b.calls.filter(c=>+new Date(c.date)>=cut).length,called}
- },[d,w,range,owner])
+ },[d,local,people,taskRows,w,range,owner])
  const hour=new Date().getHours(),greet=hour<12?'Good morning':hour<17?'Good afternoon':'Good evening'
  const kpis=[
   {label:t.metrics[0],value:String(m.inRange.length),note:`${m.delta>=0?'+':''}${m.delta}% vs previous`,up:m.delta>=0,spark:m.weeks(()=>1),go:()=>go('leads')},
@@ -53,12 +66,12 @@ export function Home({go,openLead,create,onAI}:{go:(page:string,id?:string)=>voi
  return <div className="hm">
   <header className="hm-head">
    <div><p className="hm-date">{new Intl.DateTimeFormat('en-IN',{weekday:'long',day:'numeric',month:'long'}).format(new Date())}</p><h1>Overview</h1></div>
-   <div className="hm-filters"><label className="hm-owner"><span className="sr-only">Team filter</span><select aria-label="Team filter" value={owner} onChange={e=>setOwner(e.target.value)}><option value="">All team</option>{owners.map(o=><option key={o}>{o}</option>)}</select></label><div className="hm-range" role="group" aria-label="Date range">{([7,30,90] as const).map(r=><button key={r} type="button" aria-pressed={range===r} onClick={()=>setRange(r)}>{r} days</button>)}</div></div>
+   <div className="hm-filters"><label className="hm-owner"><span className="sr-only">Team filter</span><select aria-label="Team filter" value={owner} onChange={e=>setOwner(e.target.value)}><option value="">All team</option>{people.map(o=><option key={o}>{o}</option>)}</select></label><div className="hm-range" role="group" aria-label="Date range">{([7,30,90] as const).map(r=><button key={r} type="button" aria-pressed={range===r} onClick={()=>setRange(r)}>{r} days</button>)}</div></div>
   </header>
 
   <section className="hm-hero" aria-label="Today">
    <div className="hm-hero-main">
-    <span className="hm-eyebrow">{greet}, Aarav</span>
+    <span className="hm-eyebrow">{greet}, {live?live.session.user.name.split(' ')[0]:'Aarav'}</span>
     <h2>{m.callNext.length} people to call{m.todayCount?` and ${m.todayCount} ${m.todayCount===1?'appointment':'appointments'} today`:' today'}.</h2>
     <p>{m.overdue?`${m.overdue} overdue ${m.overdue===1?'task needs':'tasks need'} attention first.`:'Nothing overdue. A clean slate.'}</p>
     <div className="hm-hero-actions">

@@ -130,3 +130,15 @@ test('command palette searches within the current workspace and opens linked rec
  await expect(page.getByRole('heading',{name:'Cedar Heights',exact:true})).toBeVisible()
  await expect(page.getByRole('navigation',{name:'Deals pages'}).getByRole('button',{name:'Inventory',exact:true})).toHaveAttribute('aria-current','page')
 })
+
+test('automation: adding and selecting steps does not loop', async ({ page }) => {
+ const errors: string[] = []
+ page.on('pageerror', e => errors.push(e.message))
+ await page.goto('/#automation')
+ const add = page.getByRole('button', { name: 'Add step' })
+ await add.click()
+ await add.click()
+ await page.locator('.studio-flow-node').first().click()
+ await expect(page.getByRole('button', { name: 'Add step' })).toBeVisible()
+ expect(errors).toEqual([])
+})

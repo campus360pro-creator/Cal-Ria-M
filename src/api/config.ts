@@ -48,15 +48,17 @@ export function useUnitSettingsSync(){
  const widgets = (dash.data?.value as {widgets?:string[]}|undefined)?.widgets
  // One string stands for "what the server holds"; the effect runs when it changes.
  const fromServer = JSON.stringify({...(nav.data&&!nav.data.isDefault&&aliases?{navAliases:aliases}:{}),...(dash.data&&!dash.data.isDefault&&widgets?{widgets}:{})})
+ const workspaceId = useCRM(s=>s.workspaceId)
  useEffect(()=>{
   const changes = JSON.parse(fromServer) as Record<string,unknown>
   if(!Object.keys(changes).length) return
   useCRM.setState(s=>{
    const current = s.db[s.workspaceId]
-   if(!current) return s
+   // Only the unit's own local workspace: never write one unit's settings into another's.
+   if(!current||s.workspaceId!=='live:'+unit) return s
    const previous = (current.extra.settings??{}) as Record<string,unknown>
    const settings = {...previous,...changes}
    return JSON.stringify(settings)===JSON.stringify(previous)?s:{db:{...s.db,[s.workspaceId]:{...current,extra:{...current.extra,settings}}}}
   })
- },[fromServer])
+ },[fromServer,unit,workspaceId])
 }
