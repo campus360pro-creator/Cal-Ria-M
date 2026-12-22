@@ -1160,6 +1160,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/business-units/{unitId}/qualification/question-set": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Qualification questions of the unit
+         * @description The saved set, or (version 0) the defaults of the business type and sub-industry. segmentKey previews another sub-industry while nothing is saved.
+         */
+        get: operations["questionSetGet"];
+        /**
+         * Replace the qualification questions
+         * @description Saved as a new version; keep a question's key so earlier answers stay attached. 1 to 30 questions, order kept. Audits qualification.question_set_update and emits config.changed.
+         */
+        put: operations["questionSetSave"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/qualifications/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Qualification queue
+         * @description Leads within the caller's data scope with their result, newest first. tab: all, unqualified, high_priority or a result; q matches contact name or lead title.
+         */
+        get: operations["qualificationQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/leads/{leadId}/qualification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A lead's qualification and the questions to ask
+         * @description qualification is null until the first save.
+         */
+        get: operations["qualificationGet"];
+        /**
+         * Save answers and the result
+         * @description qualified needs every required answer. Unknown question keys are a 400. callbackDate creates a callback task with a reminder. Writes a timeline entry, audits qualification.save and emits qualification.saved.
+         */
+        put: operations["qualificationSave"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/business-units/{unitId}/pipelines/{pipelineId}/stages": {
         parameters: {
             query?: never;
@@ -5613,6 +5681,283 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    questionSetGet: {
+        parameters: {
+            query?: {
+                segmentKey?: string;
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        segmentKey: string | null;
+                        version: number;
+                        isDefault: boolean;
+                        questions: {
+                            key: string;
+                            label: string;
+                            required: boolean;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    questionSetSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    segmentKey?: string | null;
+                    questions: {
+                        key?: string;
+                        label: string;
+                        required: boolean;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        segmentKey: string | null;
+                        version: number;
+                        isDefault: boolean;
+                        questions: {
+                            key: string;
+                            label: string;
+                            required: boolean;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    qualificationQueue: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                tab?: "all" | "unqualified" | "high_priority" | "qualified" | "follow_up_required" | "disqualified" | "manual_review";
+                q?: string;
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            leadId: string;
+                            contactName: string;
+                            title: string | null;
+                            ownerUserId: string | null;
+                            /** @enum {string} */
+                            priority: "low" | "normal" | "high";
+                            status: ("qualified" | "follow_up_required" | "disqualified" | "manual_review") | null;
+                            nextAction: string | null;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    qualificationGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                leadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        questionSet: {
+                            segmentKey: string | null;
+                            version: number;
+                            isDefault: boolean;
+                            questions: {
+                                key: string;
+                                label: string;
+                                required: boolean;
+                            }[];
+                        };
+                        qualification: {
+                            /** Format: uuid */
+                            leadId: string;
+                            /** @enum {string} */
+                            status: "qualified" | "follow_up_required" | "disqualified" | "manual_review";
+                            answers: {
+                                [key: string]: string;
+                            };
+                            evidence: string | null;
+                            nextAction: string;
+                            questionSetVersion: number;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        } | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    qualificationSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                leadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "qualified" | "follow_up_required" | "disqualified" | "manual_review";
+                    answers: {
+                        [key: string]: string;
+                    };
+                    evidence?: string | null;
+                    /** Format: date */
+                    callbackDate?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        leadId: string;
+                        /** @enum {string} */
+                        status: "qualified" | "follow_up_required" | "disqualified" | "manual_review";
+                        answers: {
+                            [key: string]: string;
+                        };
+                        evidence: string | null;
+                        nextAction: string;
+                        questionSetVersion: number;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             /** @description Any other error */
             default: {
                 headers: {

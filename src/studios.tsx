@@ -241,11 +241,15 @@ function FlowCanvas({ workflow, nodeId, select, move, connect }: { workflow: Wor
   return <div className="studio-flow-canvas"><ReactFlow
     nodes={nodes}
     edges={workflow.edges.map(e => ({ id: `${e.from}-${e.to}-${e.branch}`, source: e.from, target: e.to, label: e.branch === "Always" ? undefined : e.branch, markerEnd: { type: MarkerType.ArrowClosed }, type: "smoothstep" }))}
-    onNodesChange={changeNodes}
+    onNodesChange={changes => {
+      changeNodes(changes);
+      // Only the user's own clicks and keys arrive here. onSelectionChange also echoed our own updates and looped on "Add step".
+      const picked = changes.find(c => c.type === "select" && c.selected);
+      if (picked?.type === "select" && picked.id !== nodeId) select(picked.id);
+    }}
     onNodeClick={(_, n) => select(n.id)}
     onNodeDragStop={(_, n) => move(n.id, n.position)}
     onConnect={connection => connect(connection.source, connection.target)}
-    onSelectionChange={({ nodes: selected }) => { if (selected.length === 1 && selected[0].id !== nodeId) select(selected[0].id); }}
     defaultViewport={{ x: 8, y: 15, zoom: .85 }}
     deleteKeyCode={null}
     minZoom={.35}

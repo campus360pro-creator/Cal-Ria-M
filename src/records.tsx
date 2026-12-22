@@ -196,7 +196,7 @@ export function Records({deals,openLead,create}:{deals:boolean;openLead:(id:stri
    notify(`${ids.length} record${ids.length===1?'':'s'} updated`)
  }
  const colKey:Record<Column,keyof Lead>={Company:'company',Stage:'stage',Owner:'owner',Source:'source',Value:'value',Intent:'intent',Verification:'verified'}
- const csv=()=>{if(liveLeads){const r=leadExportRequest(liveLeads,filters,selected,liveLeads.live.unit.id);downloadFromApi(r.path,r.query);return};downloadCsv('crm-records.csv',[['Name','Company','Email','Phone','Stage','Owner','Source','Value'],...filtered.filter(l=>!selected.length||selected.includes(l.id)).map(l=>[l.name,l.company,l.email,l.phone,l.stage,l.owner,l.source,l.value])])}
+ const csv=()=>{if(liveLeads){const r=leadExportRequest(liveLeads,filters,selected,liveLeads.live.unit.id);void downloadFromApi(r.path,r.query);return};downloadCsv('crm-records.csv',[['Name','Company','Email','Phone','Stage','Owner','Source','Value'],...filtered.filter(l=>!selected.length||selected.includes(l.id)).map(l=>[l.name,l.company,l.email,l.phone,l.stage,l.owner,l.source,l.value])])}
  const readImport=async(file?:File)=>{
    setImportRows([]);setImportError('')
    if(!file)return
@@ -379,7 +379,7 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
        <div><dt>Source</dt><dd>{record.source}</dd></div>{record.tags.length>0&&<div><dt>Tags</dt><dd>{record.tags.join(', ')}</dd></div>}
       </dl></AccordionItem>
      </Accordion>
-     <Requirements lead={record} readOnly={liveLeads?`${NOT_LIVE}: qualification answers are saved with the qualification API (CRM-0221).`:undefined}/>
+     <Requirements lead={record}/>
     </section>
    </div>
    <aside className="customer-rail">

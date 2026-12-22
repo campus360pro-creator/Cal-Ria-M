@@ -7,6 +7,8 @@ import {day,record,type OpsData} from '../operations-data'
 import {Dialog,StageMoveDialog} from '../records'
 import {getPack,getQuestions} from './industry'
 import {TodayCalls} from './telecalling-today'
+import {useLive} from '../api/session'
+import {LiveQualification} from './qualification-live'
 import {CallDesk} from './call-desk'
 import {CallsOverview} from './calls-overview'
 import {assistantService,callingService,change,current,memorySources,qualificationService,saveBusinessSettings,saveCampaign,taskSeed,useBusiness} from './model'
@@ -19,6 +21,11 @@ const languages:CallLanguage[]=['English','Hindi','Telugu','Mixed']
 const viewDate=(date:string)=>dateLabel(date)
 
 export function QualificationWorkspace({route='',openLead}:{route?:string;openLead:(id:string)=>void}){
+ const {role}=useBusiness()
+ return useLive()?<LiveQualification route={route} openLead={openLead} role={role}/>:<DemoQualification route={route} openLead={openLead}/>
+}
+
+function DemoQualification({route,openLead}:{route:string;openLead:(id:string)=>void}){
  const {data,b,scope,workspace,role,notify}=useBusiness(),feedback=useFeedback()
  const pack=getPack(workspace.industry),questions=b.questions??getQuestions(workspace.industry,b.subIndustry)
  const target=data.leads.find(l=>l.id===route),saved=b.qualifications.find(q=>q.leadId===route)

@@ -78,7 +78,7 @@ function initial(workspace:Workspace,seed=true):WorkspaceData {
   }):[]
   return {leads,stages:[...t.stages],fields:t.fields,modules:[...t.modules],extra:{}}
 }
-type State = {workspaceId:string;workspaces:Workspace[];db:Record<string,WorkspaceData>;role:string;theme:'light'|'dark';notifications:{id:string;message:string;read:boolean}[];patch:(fn:(d:WorkspaceData)=>WorkspaceData)=>void;notify:(message:string)=>void;readNotifications:()=>void;switchWorkspace:(id:string)=>void;changeIndustry:(id:string)=>void;addWorkspace:(name:string,org:string,industry:string)=>void;setRole:(role:string)=>void;toggleTheme:()=>void;resetWorkspace:()=>void}
+type State = {workspaceId:string;workspaces:Workspace[];db:Record<string,WorkspaceData>;role:string;theme:'light'|'dark';notifications:{id:string;message:string;read:boolean}[];patch:(fn:(d:WorkspaceData)=>WorkspaceData)=>void;notify:(message:string)=>void;readNotifications:()=>void;switchWorkspace:(id:string)=>void;changeIndustry:(id:string)=>void;addWorkspace:(name:string,org:string,industry:string)=>void;openLiveWorkspace:(unitId:string,name:string,org:string,industry:string)=>void;setRole:(role:string)=>void;toggleTheme:()=>void;resetWorkspace:()=>void}
 export const useCRM=create<State>()(persist((set)=>({
  workspaceId:'hq',workspaces,db:Object.fromEntries(workspaces.map(w=>[w.id,initial(w)])),role:'Owner',theme:'light',notifications:[{id:'intro',message:'Your sales workspace is ready to explore.',read:false}],
  patch:fn=>set(s=>({db:{...s.db,[s.workspaceId]:fn(s.db[s.workspaceId])}})),
@@ -94,6 +94,12 @@ export const useCRM=create<State>()(persist((set)=>({
  addWorkspace:(name,org,industry)=>set(s=>{
    const w={id:uid(),name,org,industry:templates[industry]?industry:'general'}
    return {workspaces:[...s.workspaces,w],workspaceId:w.id,db:{...s.db,[w.id]:initial(w,false)}}
+ }),
+// A signed-in business unit's own local store: starts empty (no sample records) and is never shared with another
+ // unit or organisation using this browser. Screens not yet connected to the API read and write here.
+ openLiveWorkspace:(unitId,name,org,industry)=>set(s=>{
+   const id='live:'+unitId,w={id,name,org,industry:templates[industry]?industry:'general'}
+   return {workspaceId:id,workspaces:[...s.workspaces.filter(x=>x.id!==id),w],db:s.db[id]?s.db:{...s.db,[id]:initial(w,false)}}
  }),
  resetWorkspace:()=>set(s=>{
   const w=s.workspaces.find(w=>w.id===s.workspaceId)

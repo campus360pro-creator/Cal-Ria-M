@@ -1,6 +1,7 @@
 'use client'
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query'
 import {useDeferredValue} from 'react'
+import {useCRM} from '../crm'
 import {api,keys,type Res} from './client'
 import {useLive} from './session'
 
@@ -9,15 +10,28 @@ type Favourites = Res<'favouriteList'>
 export type FavouriteType = Favourites['items'][number]['type']
 const unitPath = (unitId:string) => `/v1/business-units/${unitId}`
 
-/** Starts a file download from the API with the session cookie (CSV exports answer with Content-Disposition: attachment). */
-export function downloadFromApi(path:string,query:Record<string,string|undefined>={}){
+/**
+ * Downloads a file from the API with the session cookie. Fetched rather than linked, so a refusal (rate limit,
+ * permission, outage) is shown as a message instead of replacing the app with the error's JSON.
+ */
+export async function downloadFromApi(path:string,query:Record<string,string|undefined>={}){
  const qs = new URLSearchParams(Object.entries(query).filter((e):e is [string,string]=>Boolean(e[1])))
- const a = document.createElement('a')
- a.href = `/api${path}${qs.size?`?${qs}`:''}`
- a.rel = 'noopener'
- document.body.append(a)
- a.click()
- a.remove()
+ try{
+  const res = await fetch(`/api${path}${qs.size?`?${qs}`:''}`,{credentials:'same-origin'})
+  if(!res.ok){
+   const body = await res.json().catch(()=>null) as {error?:{message:string}}|null
+   throw new Error(body?.error?.message??`Request failed (${res.status}).`)
+  }
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(await res.blob())
+  a.download = /filename="?([^";]+)"?/.exec(res.headers.get('content-disposition')??'')?.[1]??'export.csv'
+  document.body.append(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(a.href)
+ }catch(e){
+  useCRM.getState().notify(`Export failed. ${e instanceof Error?e.message:''}`.trim())
+ }
 }
 
 /** Command palette matches from the server (leads, people, companies, tasks) for the typed text. Null in demo mode. */
