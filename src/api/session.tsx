@@ -32,6 +32,31 @@ export function useSession(){
  },staleTime:60_000})
 }
 
+/** Sign-in opens the user's first workspace, which may have no business unit yet: move to one that does. */
+export async function openWorkspaceWithUnit(session:Session){
+ const hasUnit=async()=>(await api<Res<'businessUnitList'>>('GET','/v1/business-units',{query:{status:'active',limit:1}})).items.length>0
+ if(!session.org||await hasUnit())return
+ for(const org of session.orgs.filter(o=>o.slug!==session.org?.slug)){
+  await api('POST','/v1/auth/switch-org',{body:{org:org.slug}})
+  if(await hasUnit())return
+ }
+}
+
+/** Reloads afterwards, so nothing cached from the previous workspace stays on screen. */
+export async function switchWorkspace(org:string){
+ await api('POST','/v1/auth/switch-org',{body:{org}})
+ window.location.reload()
+}
+
+/** Signed in, but the workspace has nothing to show: never fall back to the demo's sample records. */
+function NoUnit({session}:{session:Session}){
+ const signOut=useSignOut()
+ const others=session.orgs.filter(o=>o.slug!==session.org?.slug)
+ return <main className="business-warning" role="alert"><p>{session.org?.name} has no business unit yet, so there is nothing to show.</p>
+  {others.map(o=><button type="button" className="button" key={o.id} onClick={()=>void switchWorkspace(o.slug)}>Open {o.name}</button>)}{' '}
+  <button type="button" className="button" disabled={signOut.isPending} onClick={()=>signOut.mutate()}>Sign out</button></main>
+}
+
 const UNIT_PREF='cal-ria-live-unit'
 type Live = {session:Session&{org:NonNullable<Session['org']>};units:Unit[];unit:Unit;setUnit:(id:string)=>void}
 const LiveContext = createContext<Live|null>(null)
@@ -49,6 +74,9 @@ export function LiveProvider({children}:{children:ReactNode}){
  const unit = items.find(u=>u.id===unitId)??items[0]
  const value = session?.org&&unit ? {session:session as Live['session'],units:items,unit,setUnit:(id:string)=>{localStorage.setItem(`${UNIT_PREF}:${org}`,id);setUnitId(id)}} : null
  if(me.isError&&session===undefined) return <main className="business-warning" role="alert"><p>Your workspace can’t be reached right now.</p><button type="button" disabled={me.isFetching} onClick={()=>me.refetch()}>Try again</button></main>
+ if(org&&units.isPending) return <p role="status" className="muted">Loading your workspace…</p>
+ if(session&&org&&units.data&&!items.length) return <NoUnit session={session}/>
+ if(org&&units.isError&&!units.data) return <main className="business-warning" role="alert"><p>Your workspace can’t be reached right now.</p><button type="button" disabled={units.isFetching} onClick={()=>units.refetch()}>Try again</button></main>
  return <LiveContext.Provider value={value}>{children}</LiveContext.Provider>
 }
 

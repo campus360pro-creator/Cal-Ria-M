@@ -11,7 +11,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCRM, templates, uid } from "./crm";
 import { api, ApiError, keys, type Res } from "./api/client";
-import { useSession } from "./api/session";
+import { openWorkspaceWithUnit, useSession, type Session } from "./api/session";
 import {getPack} from "./business/industry";
 import {extractionService, saveBusinessSettings, saveTemplate} from "./business/model";
 import { Btn, CheckField, Section, Table } from "./settings-ui";
@@ -732,7 +732,7 @@ export function Auth({ onClose }: { onClose: () => void }) {
           nav("signin");
         } else {
           if (offline) { notify("Signed in to the offline demo"); return onClose(); }
-          void live(() => api("POST", "/v1/auth/login", { body: { email, password } }), () => { notify("Signed in"); onClose(); });
+          void live(async () => openWorkspaceWithUnit(await api<Session>("POST", "/v1/auth/login", { body: { email, password } })), () => { notify("Signed in"); onClose(); });
         }
       }}>
         {signup && <label>Full name<input name="name" autoComplete="name" required /></label>}

@@ -56,3 +56,4 @@ Added a tenant-scoped real estate workspace and an end-to-end property sales wor
 - Five template designs, business rules, file intake and editor fixes (commit `0de9b74`). Pricing tests pass; the screens were not tried signed in.
 - Lead page: the Save note button is now disabled while the note is empty, and the `isDisabled` console error is gone (BUG-027).
 - Signed in, Calls opens the voice agent page; the call desk, history and campaign tabs still run only in the demo.
+- Sign-in opens a workspace that has a business unit; the profile menu switches workspaces; an empty workspace says so instead of showing sample data; the signed-out home says it shows sample data (BUG-029).
