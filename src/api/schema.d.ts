@@ -1184,6 +1184,574 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/business-units/{unitId}/quotation/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quotation setup and approval rules
+         * @description What everyone who quotes needs: the quotation profile, the approval rules, and whether the assistant is configured. Save the profile with PUT …/settings/quotation_profile (settings manage).
+         */
+        get: operations["quotationSetup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List quotations
+         * @description Within the caller's data scope, newest first, archived ones included (archivedAt), each with its current version.
+         */
+        get: operations["quoteList"];
+        put?: never;
+        /**
+         * Create a quotation
+         * @description Saves version 1 as a draft, numbered Q-<year>-<n> per business unit. A lead must be one the caller can see (400). The server computes totalPaise. Audits quote.create and emits quote.saved.
+         */
+        post: operations["quoteCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/quotes/{quoteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A quotation with its versions and history
+         * @description Versions oldest first; each is the full document as it was saved.
+         */
+        get: operations["quoteGet"];
+        /**
+         * Save a new version
+         * @description Older versions are kept unchanged. Saving returns the quotation to draft, so it needs approval again. Waiting, sent, accepted or archived quotations are locked (409). Audits quote.save and emits quote.saved.
+         */
+        put: operations["quoteSave"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/quotes/{quoteId}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a quotation through its workflow
+         * @description submit → approve, revise or reject → mark_sent → mark_accepted, mark_declined or request_changes; archive, restore and delete (archived, never-submitted drafts). A step the current state does not allow is a 409. submit, approve and mark_sent need a complete document (422 with what is missing). approve, revise and reject need quotes manage, and an owner at or above approval_rules.ownerAbove. The mark_ actions record what happened outside the CRM; nothing is sent. Audits quote.<action> and emits quote.state_changed.
+         */
+        post: operations["quoteAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/price-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List price items
+         * @description By name. Only approved items inside their validity dates are used in quotations.
+         */
+        get: operations["priceItemList"];
+        put?: never;
+        /**
+         * Add price items
+         * @description One item or an import of up to 500, all or nothing. New items wait for approval. An item with the same name and unit is a 409. Audits price_item.create once per request.
+         */
+        post: operations["priceItemCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/price-items/{priceItemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a price item
+         * @description Replaces the item and returns it to pending approval. Audits price_item.update with the old and new price.
+         */
+        put: operations["priceItemUpdate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/price-items/{priceItemId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a price for quotations
+         * @description Approves exactly the version read (If-Match). Approving an approved item changes nothing. Audits price_item.approve.
+         */
+        post: operations["priceItemApprove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/quotation/assistant/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a file, photo or recording as text
+         * @description PDF, Word, Excel, CSV and text files are read on the server. Photos and recordings are sent to the AI provider as they are. Nothing is stored: show the text for correction, then send it as instructions. Up to 10 MB. 503 provider_unavailable when the assistant is not configured or not answering; 40 requests per 10 minutes.
+         */
+        post: operations["quoteReadReference"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/quotation/assistant/propose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose changes to a quotation
+         * @description Turns an instruction into changes on the draft sent, following the unit's rules. Prices come only from approved price items (for the draft's customer type) or from the instruction itself; anything else stays empty and is asked about. Saves nothing. Contact details, tax numbers and known customer names are masked before text leaves the server. 40 requests per 10 minutes.
+         */
+        post: operations["quoteAssist"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/quotation/assistant/learn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Learn the quotation style from samples
+         * @description Suggests terms, payment schedule, tax handling, writing style and price candidates from the text of past quotations. Saves nothing: the owner reviews and saves, and prices still need approval. 10 requests per 10 minutes.
+         */
+        post: operations["quoteLearnStyle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/catalogues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List supplier catalogues
+         * @description By brand and name, each with all its versions, newest first.
+         */
+        get: operations["catalogueList"];
+        put?: never;
+        /**
+         * Upload a supplier price list
+         * @description Stores the file privately and adds a version to the catalogue with this brand and name (created when new). PDF tables, Excel, CSV and Word are read at once (status review). Scanned pages, photos and tables that cannot be read directly are read by a background job (status queued). Nothing is used in quotations until an owner or administrator approves it. Up to 10 MB and 40 pages; 40 uploads per 10 minutes. The same file twice in one catalogue is a 409. Audits catalogue.upload.
+         */
+        post: operations["catalogueUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/catalogue-versions/{versionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose price columns and dates
+         * @description Which printed column is the selling rate, the cost and the price of each customer type; the dates the prices are valid; the unit and tax for rows that print none. Rates of all rows are set again from the columns, except rates typed by hand. Only while the version waits for review (409 otherwise). Audits catalogue.update.
+         */
+        put: operations["catalogueVersionUpdate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/catalogue-versions/{versionId}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve, reject or read a version again
+         * @description approve makes its prices usable in quotations and retires the version approved before; earlier versions stay readable, so old quotations can be explained. It is refused (422) while an included row has no rate, no unit or a conflicting rate, or the currency is not INR. leave_out_blocked excludes those rows. reject closes the version. retry reads a failed or waiting file again. Audits catalogue.<action> and emits config.changed on approval.
+         */
+        post: operations["catalogueAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/catalogue-versions/{versionId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rows of a catalogue version
+         * @description In printed order, with the page, the row and its text. attention=true lists only rows with an issue.
+         */
+        get: operations["catalogueItemList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/catalogue-versions/{versionId}/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Correct or leave out a row
+         * @description Only while the version waits for review (409 otherwise). The issues of rows for the same product are worked out again. Audits catalogue_item.update with the old and new rate.
+         */
+        put: operations["catalogueItemUpdate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/quotation/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find a usable price
+         * @description Approved price items and approved catalogue rows valid today, best match first: product code, then words and sizes, then similar spelling. An empty search returns the first ones by name.
+         */
+        get: operations["priceSearch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/quotation/prices/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prices of quotation lines
+         * @description The items lines were priced from, replaced and expired ones included, and the same product in the version approved now. Changes nothing.
+         */
+        post: operations["priceLookup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a logo or watermark image
+         * @description PNG, JPG or WebP up to 10 MB. The image is drawn again at most 1600 pixels wide, which removes hidden data such as location, and stored privately. Stored files never change, so quotations saved with them keep their look. 40 uploads per 10 minutes.
+         */
+        post: operations["brandImageUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Content of a stored file
+         * @description A logo, a watermark or the original of a supplier catalogue, base64 encoded. Files are private: there is no public link.
+         */
+        get: operations["fileGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/voice/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calling agent setup
+         * @description The agent's profile, whether the voice engine and the file reader are configured, and how much of the knowledge limit is used. Save the profile with PUT …/settings/voice_profile (settings manage).
+         */
+        get: operations["voiceSetup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/voice/knowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what the calling agent knows
+         * @description Newest first. Separate from supplier catalogues and quotations: calls use nothing else.
+         */
+        get: operations["voiceKnowledgeList"];
+        put?: never;
+        /**
+         * Add to what the calling agent knows
+         * @description Used from the next call. 422 when the sources in use would pass the limit.
+         */
+        post: operations["voiceKnowledgeCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/voice/knowledge/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a file as text for the knowledge
+         * @description PDF (scanned pages too), Word, Excel, CSV, text or a photo, up to 10 MB. Returns the text to check and correct; nothing is stored. Photos and scanned pages are sent to the AI provider. Up to 40 files in 10 minutes. 400 for an unsupported or damaged file, 422 when nothing could be read, 503 without a provider.
+         */
+        post: operations["voiceKnowledgeRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/voice/knowledge/{knowledgeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a knowledge source, or turn it on or off
+         * @description Needs If-Match; 409 when someone else changed it. Used from the next call. 422 when the sources in use would pass the limit.
+         */
+        put: operations["voiceKnowledgeUpdate"];
+        post?: never;
+        /**
+         * Remove a knowledge source
+         * @description Soft delete. Test calls already made keep the title of what they used.
+         */
+        delete: operations["voiceKnowledgeRemove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/voice/test-calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List test calls
+         * @description Newest first, with transcript, reply times and review.
+         */
+        get: operations["voiceTestCallList"];
+        put?: never;
+        /**
+         * Prepare a test call in the browser
+         * @description Freezes the setup and knowledge for this call and returns what the browser sends the voice engine first. No customer record is involved. Billing by the engine starts when the call connects. Up to 20 in 10 minutes per member. 503 when the engine is not configured.
+         */
+        post: operations["voiceTestCallStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/voice/test-calls/{callId}/orgs/crm/workspaces/crm/apps/agent/url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Single-use address of the voice session
+         * @description Called by Sarvam's browser SDK, which fixes the end of this path. Only for the member who prepared the call, once, within 5 minutes; otherwise 409. The engine's API key stays on the server.
+         */
+        get: operations["voiceTestCallConnect"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/voice/test-calls/{callId}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a test call when it ends
+         * @description Transcript and reply times as measured in the browser. Only for the member who made the call. Saving again returns the saved call unchanged.
+         */
+        post: operations["voiceTestCallFinish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/voice/test-calls/{callId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review a test call against the knowledge
+         * @description Summarises the call and lists questions the knowledge does not answer and statements it does not support. Phone numbers, emails and labelled names are hidden from the provider. A finished review is returned as it is. 422 when nothing was said, 429, 503.
+         */
+        post: operations["voiceTestCallReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/business-units/{unitId}/qualifications/queue": {
         parameters: {
             query?: never;
@@ -5793,6 +6361,3441 @@ export interface operations {
             };
         };
     };
+    quotationSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        profile: {
+                            configured: boolean;
+                            businessName: string;
+                            contact: string;
+                            /** @default  */
+                            phone: string;
+                            /** @default  */
+                            email: "" | string;
+                            /** @default  */
+                            website: string;
+                            taxId: string;
+                            bankDetails: string;
+                            signatory: string;
+                            /** @default null */
+                            logoFileId: string | null;
+                            /**
+                             * @default [
+                             *       "contact",
+                             *       "taxId"
+                             *     ]
+                             */
+                            headerFields: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                            /**
+                             * @default [
+                             *       "phone",
+                             *       "email",
+                             *       "website",
+                             *       "contact"
+                             *     ]
+                             */
+                            footerFields: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                            /**
+                             * @default band
+                             * @enum {string}
+                             */
+                            footerStyle: "band" | "line" | "none";
+                            /**
+                             * @default {
+                             *       "enabled": false,
+                             *       "fileId": null,
+                             *       "position": "center",
+                             *       "scale": 60,
+                             *       "opacity": 8
+                             *     }
+                             */
+                            watermark: {
+                                fileId: string | null;
+                                /** @enum {string} */
+                                position: "top" | "center" | "bottom";
+                                scale: number;
+                                opacity: number;
+                                enabled: boolean;
+                            };
+                            /** @enum {string} */
+                            theme: "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal";
+                            color: string;
+                            showTax: boolean;
+                            taxInclusive: boolean;
+                            defaultTaxPercent: number | null;
+                            validityDays: number;
+                            terms: string;
+                            paymentSchedule: string;
+                            footer: string;
+                            customerTypes: {
+                                key: string;
+                                name: string;
+                                discountPercent: number;
+                            }[];
+                            rules: string;
+                            style: string;
+                        };
+                        approvalRules: {
+                            ownerAbove: number;
+                            explainBelowCost: boolean;
+                        };
+                        assistantReady: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    quoteList: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                state?: "draft" | "pending_approval" | "approved" | "sent" | "accepted" | "rejected" | "revision_requested";
+                leadId?: string;
+                q?: string;
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            number: string;
+                            /** @enum {string} */
+                            state: "draft" | "pending_approval" | "approved" | "sent" | "accepted" | "rejected" | "revision_requested";
+                            /** Format: uuid */
+                            ownerUserId: string;
+                            createdBy: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            totalPaise: number;
+                            sentVersion: number | null;
+                            archivedAt: string | null;
+                            rowVersion: number;
+                            current: {
+                                number: number;
+                                /** Format: date-time */
+                                createdAt: string;
+                                createdBy: string | null;
+                                reason: string;
+                                draft: {
+                                    property?: {
+                                        unitId: string;
+                                        projectName: string;
+                                        unitName: string;
+                                        area: number;
+                                        measure: string;
+                                        configuration?: string;
+                                    };
+                                    leadId: string | "";
+                                    customer: string;
+                                    customerType?: string;
+                                    title: string;
+                                    requirements: string;
+                                    validUntil: string | "";
+                                    followUp: string | "";
+                                    terms: string;
+                                    notes: string;
+                                    discount: number;
+                                    taxInclusive: boolean;
+                                    round: boolean;
+                                    advance: number;
+                                    milestones: string;
+                                    template: {
+                                        id: string;
+                                        name: string;
+                                        version: number;
+                                        /** @enum {string} */
+                                        status: "Draft" | "Active";
+                                        /** @enum {string} */
+                                        theme?: "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal";
+                                        header: string;
+                                        footer: string;
+                                        terms: string;
+                                        color: string;
+                                        logoName: string;
+                                        businessName?: string;
+                                        businessContact?: string;
+                                        phone?: string;
+                                        email?: string;
+                                        website?: string;
+                                        taxId?: string;
+                                        headerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                                        footerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                                        /** @enum {string} */
+                                        footerStyle?: "band" | "line" | "none";
+                                        logoFileId?: string | null;
+                                        watermark?: {
+                                            /** Format: uuid */
+                                            fileId: string;
+                                            /** @enum {string} */
+                                            position: "top" | "center" | "bottom";
+                                            scale: number;
+                                            opacity: number;
+                                        } | null;
+                                        bankDetails?: string;
+                                        /** @enum {string} */
+                                        logoPosition: "Left" | "Right";
+                                        signature: string;
+                                        /** @enum {string} */
+                                        paper: "A4" | "Letter";
+                                        margin: number;
+                                        /** @enum {string} */
+                                        typeface: "Sans" | "Serif";
+                                        showTax: boolean;
+                                    };
+                                    packages: {
+                                        id: string;
+                                        name: string;
+                                        lines: {
+                                            id: string;
+                                            section?: string;
+                                            description: string;
+                                            specification: string;
+                                            hsn?: string;
+                                            quantity: number;
+                                            unit: string;
+                                            length?: number | null;
+                                            width?: number | null;
+                                            rate: number | null;
+                                            discount: number;
+                                            tax: number | null;
+                                            optional: boolean;
+                                            priceSource: string;
+                                            /** Format: uuid */
+                                            priceItemId?: string;
+                                            origin?: {
+                                                brand: string;
+                                                catalogue: string;
+                                                version: number;
+                                                /** Format: uuid */
+                                                versionId: string;
+                                                /** Format: uuid */
+                                                fileId: string;
+                                                page: number;
+                                                row: number;
+                                                text: string;
+                                            };
+                                            listRate?: number;
+                                            cost?: number;
+                                        }[];
+                                        warranty: string;
+                                    }[];
+                                };
+                            };
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    quoteCreate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A unique value (8 to 200 characters) you choose per attempt. Repeating the same key with the same body within 24 hours returns the first response (`Idempotency-Replayed: true`); the same key with a different body is a 409. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    draft: {
+                        property?: {
+                            unitId: string;
+                            projectName: string;
+                            unitName: string;
+                            area: number;
+                            measure: string;
+                            configuration?: string;
+                        };
+                        leadId: string | "";
+                        customer: string;
+                        customerType?: string;
+                        title: string;
+                        requirements: string;
+                        validUntil: string | "";
+                        followUp: string | "";
+                        terms: string;
+                        notes: string;
+                        discount: number;
+                        taxInclusive: boolean;
+                        round: boolean;
+                        advance: number;
+                        milestones: string;
+                        template: {
+                            id: string;
+                            name: string;
+                            version: number;
+                            /** @enum {string} */
+                            status: "Draft" | "Active";
+                            /** @enum {string} */
+                            theme?: "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal";
+                            header: string;
+                            footer: string;
+                            terms: string;
+                            color: string;
+                            logoName: string;
+                            businessName?: string;
+                            businessContact?: string;
+                            phone?: string;
+                            email?: string;
+                            website?: string;
+                            taxId?: string;
+                            headerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                            footerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                            /** @enum {string} */
+                            footerStyle?: "band" | "line" | "none";
+                            logoFileId?: string | null;
+                            watermark?: {
+                                /** Format: uuid */
+                                fileId: string;
+                                /** @enum {string} */
+                                position: "top" | "center" | "bottom";
+                                scale: number;
+                                opacity: number;
+                            } | null;
+                            bankDetails?: string;
+                            /** @enum {string} */
+                            logoPosition: "Left" | "Right";
+                            signature: string;
+                            /** @enum {string} */
+                            paper: "A4" | "Letter";
+                            margin: number;
+                            /** @enum {string} */
+                            typeface: "Sans" | "Serif";
+                            showTax: boolean;
+                        };
+                        packages: {
+                            id: string;
+                            name: string;
+                            lines: {
+                                id: string;
+                                section?: string;
+                                description: string;
+                                specification: string;
+                                hsn?: string;
+                                quantity: number;
+                                unit: string;
+                                length?: number | null;
+                                width?: number | null;
+                                rate: number | null;
+                                discount: number;
+                                tax: number | null;
+                                optional: boolean;
+                                priceSource: string;
+                                /** Format: uuid */
+                                priceItemId?: string;
+                                origin?: {
+                                    brand: string;
+                                    catalogue: string;
+                                    version: number;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                    /** Format: uuid */
+                                    fileId: string;
+                                    page: number;
+                                    row: number;
+                                    text: string;
+                                };
+                                listRate?: number;
+                                cost?: number;
+                            }[];
+                            warranty: string;
+                        }[];
+                    };
+                    /** @default  */
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        number: string;
+                        /** @enum {string} */
+                        state: "draft" | "pending_approval" | "approved" | "sent" | "accepted" | "rejected" | "revision_requested";
+                        /** Format: uuid */
+                        ownerUserId: string;
+                        createdBy: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        totalPaise: number;
+                        sentVersion: number | null;
+                        archivedAt: string | null;
+                        rowVersion: number;
+                        current: {
+                            number: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string | null;
+                            reason: string;
+                            draft: {
+                                property?: {
+                                    unitId: string;
+                                    projectName: string;
+                                    unitName: string;
+                                    area: number;
+                                    measure: string;
+                                    configuration?: string;
+                                };
+                                leadId: string | "";
+                                customer: string;
+                                customerType?: string;
+                                title: string;
+                                requirements: string;
+                                validUntil: string | "";
+                                followUp: string | "";
+                                terms: string;
+                                notes: string;
+                                discount: number;
+                                taxInclusive: boolean;
+                                round: boolean;
+                                advance: number;
+                                milestones: string;
+                                template: {
+                                    id: string;
+                                    name: string;
+                                    version: number;
+                                    /** @enum {string} */
+                                    status: "Draft" | "Active";
+                                    /** @enum {string} */
+                                    theme?: "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal";
+                                    header: string;
+                                    footer: string;
+                                    terms: string;
+                                    color: string;
+                                    logoName: string;
+                                    businessName?: string;
+                                    businessContact?: string;
+                                    phone?: string;
+                                    email?: string;
+                                    website?: string;
+                                    taxId?: string;
+                                    headerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                                    footerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                                    /** @enum {string} */
+                                    footerStyle?: "band" | "line" | "none";
+                                    logoFileId?: string | null;
+                                    watermark?: {
+                                        /** Format: uuid */
+                                        fileId: string;
+                                        /** @enum {string} */
+                                        position: "top" | "center" | "bottom";
+                                        scale: number;
+                                        opacity: number;
+                                    } | null;
+                                    bankDetails?: string;
+                                    /** @enum {string} */
+                                    logoPosition: "Left" | "Right";
+                                    signature: string;
+                                    /** @enum {string} */
+                                    paper: "A4" | "Letter";
+                                    margin: number;
+                                    /** @enum {string} */
+                                    typeface: "Sans" | "Serif";
+                                    showTax: boolean;
+                                };
+                                packages: {
+                                    id: string;
+                                    name: string;
+                                    lines: {
+                                        id: string;
+                                        section?: string;
+                                        description: string;
+                                        specification: string;
+                                        hsn?: string;
+                                        quantity: number;
+                                        unit: string;
+                                        length?: number | null;
+                                        width?: number | null;
+                                        rate: number | null;
+                                        discount: number;
+                                        tax: number | null;
+                                        optional: boolean;
+                                        priceSource: string;
+                                        /** Format: uuid */
+                                        priceItemId?: string;
+                                        origin?: {
+                                            brand: string;
+                                            catalogue: string;
+                                            version: number;
+                                            /** Format: uuid */
+                                            versionId: string;
+                                            /** Format: uuid */
+                                            fileId: string;
+                                            page: number;
+                                            row: number;
+                                            text: string;
+                                        };
+                                        listRate?: number;
+                                        cost?: number;
+                                    }[];
+                                    warranty: string;
+                                }[];
+                            };
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    quoteGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                quoteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        number: string;
+                        /** @enum {string} */
+                        state: "draft" | "pending_approval" | "approved" | "sent" | "accepted" | "rejected" | "revision_requested";
+                        /** Format: uuid */
+                        ownerUserId: string;
+                        createdBy: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        totalPaise: number;
+                        sentVersion: number | null;
+                        archivedAt: string | null;
+                        rowVersion: number;
+                        current: {
+                            number: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string | null;
+                            reason: string;
+                            draft: {
+                                property?: {
+                                    unitId: string;
+                                    projectName: string;
+                                    unitName: string;
+                                    area: number;
+                                    measure: string;
+                                    configuration?: string;
+                                };
+                                leadId: string | "";
+                                customer: string;
+                                customerType?: string;
+                                title: string;
+                                requirements: string;
+                                validUntil: string | "";
+                                followUp: string | "";
+                                terms: string;
+                                notes: string;
+                                discount: number;
+                                taxInclusive: boolean;
+                                round: boolean;
+                                advance: number;
+                                milestones: string;
+                                template: {
+                                    id: string;
+                                    name: string;
+                                    version: number;
+                                    /** @enum {string} */
+                                    status: "Draft" | "Active";
+                                    /** @enum {string} */
+                                    theme?: "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal";
+                                    header: string;
+                                    footer: string;
+                                    terms: string;
+                                    color: string;
+                                    logoName: string;
+                                    businessName?: string;
+                                    businessContact?: string;
+                                    phone?: string;
+                                    email?: string;
+                                    website?: string;
+                                    taxId?: string;
+                                    headerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                                    footerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                                    /** @enum {string} */
+                                    footerStyle?: "band" | "line" | "none";
+                                    logoFileId?: string | null;
+                                    watermark?: {
+                                        /** Format: uuid */
+                                        fileId: string;
+                                        /** @enum {string} */
+                                        position: "top" | "center" | "bottom";
+                                        scale: number;
+                                        opacity: number;
+                                    } | null;
+                                    bankDetails?: string;
+                                    /** @enum {string} */
+                                    logoPosition: "Left" | "Right";
+                                    signature: string;
+                                    /** @enum {string} */
+                                    paper: "A4" | "Letter";
+                                    margin: number;
+                                    /** @enum {string} */
+                                    typeface: "Sans" | "Serif";
+                                    showTax: boolean;
+                                };
+                                packages: {
+                                    id: string;
+                                    name: string;
+                                    lines: {
+                                        id: string;
+                                        section?: string;
+                                        description: string;
+                                        specification: string;
+                                        hsn?: string;
+                                        quantity: number;
+                                        unit: string;
+                                        length?: number | null;
+                                        width?: number | null;
+                                        rate: number | null;
+                                        discount: number;
+                                        tax: number | null;
+                                        optional: boolean;
+                                        priceSource: string;
+                                        /** Format: uuid */
+                                        priceItemId?: string;
+                                        origin?: {
+                                            brand: string;
+                                            catalogue: string;
+                                            version: number;
+                                            /** Format: uuid */
+                                            versionId: string;
+                                            /** Format: uuid */
+                                            fileId: string;
+                                            page: number;
+                                            row: number;
+                                            text: string;
+                                        };
+                                        listRate?: number;
+                                        cost?: number;
+                                    }[];
+                                    warranty: string;
+                                }[];
+                            };
+                        };
+                        versions: {
+                            number: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string | null;
+                            reason: string;
+                            draft: {
+                                property?: {
+                                    unitId: string;
+                                    projectName: string;
+                                    unitName: string;
+                                    area: number;
+                                    measure: string;
+                                    configuration?: string;
+                                };
+                                leadId: string | "";
+                                customer: string;
+                                customerType?: string;
+                                title: string;
+                                requirements: string;
+                                validUntil: string | "";
+                                followUp: string | "";
+                                terms: string;
+                                notes: string;
+                                discount: number;
+                                taxInclusive: boolean;
+                                round: boolean;
+                                advance: number;
+                                milestones: string;
+                                template: {
+                                    id: string;
+                                    name: string;
+                                    version: number;
+                                    /** @enum {string} */
+                                    status: "Draft" | "Active";
+                                    /** @enum {string} */
+                                    theme?: "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal";
+                                    header: string;
+                                    footer: string;
+                                    terms: string;
+                                    color: string;
+                                    logoName: string;
+                                    businessName?: string;
+                                    businessContact?: string;
+                                    phone?: string;
+                                    email?: string;
+                                    website?: string;
+                                    taxId?: string;
+                                    headerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                                    footerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                                    /** @enum {string} */
+                                    footerStyle?: "band" | "line" | "none";
+                                    logoFileId?: string | null;
+                                    watermark?: {
+                                        /** Format: uuid */
+                                        fileId: string;
+                                        /** @enum {string} */
+                                        position: "top" | "center" | "bottom";
+                                        scale: number;
+                                        opacity: number;
+                                    } | null;
+                                    bankDetails?: string;
+                                    /** @enum {string} */
+                                    logoPosition: "Left" | "Right";
+                                    signature: string;
+                                    /** @enum {string} */
+                                    paper: "A4" | "Letter";
+                                    margin: number;
+                                    /** @enum {string} */
+                                    typeface: "Sans" | "Serif";
+                                    showTax: boolean;
+                                };
+                                packages: {
+                                    id: string;
+                                    name: string;
+                                    lines: {
+                                        id: string;
+                                        section?: string;
+                                        description: string;
+                                        specification: string;
+                                        hsn?: string;
+                                        quantity: number;
+                                        unit: string;
+                                        length?: number | null;
+                                        width?: number | null;
+                                        rate: number | null;
+                                        discount: number;
+                                        tax: number | null;
+                                        optional: boolean;
+                                        priceSource: string;
+                                        /** Format: uuid */
+                                        priceItemId?: string;
+                                        origin?: {
+                                            brand: string;
+                                            catalogue: string;
+                                            version: number;
+                                            /** Format: uuid */
+                                            versionId: string;
+                                            /** Format: uuid */
+                                            fileId: string;
+                                            page: number;
+                                            row: number;
+                                            text: string;
+                                        };
+                                        listRate?: number;
+                                        cost?: number;
+                                    }[];
+                                    warranty: string;
+                                }[];
+                            };
+                        }[];
+                        events: {
+                            /** Format: date-time */
+                            at: string;
+                            actor: string | null;
+                            message: string;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    quoteSave: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                quoteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    draft: {
+                        property?: {
+                            unitId: string;
+                            projectName: string;
+                            unitName: string;
+                            area: number;
+                            measure: string;
+                            configuration?: string;
+                        };
+                        leadId: string | "";
+                        customer: string;
+                        customerType?: string;
+                        title: string;
+                        requirements: string;
+                        validUntil: string | "";
+                        followUp: string | "";
+                        terms: string;
+                        notes: string;
+                        discount: number;
+                        taxInclusive: boolean;
+                        round: boolean;
+                        advance: number;
+                        milestones: string;
+                        template: {
+                            id: string;
+                            name: string;
+                            version: number;
+                            /** @enum {string} */
+                            status: "Draft" | "Active";
+                            /** @enum {string} */
+                            theme?: "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal";
+                            header: string;
+                            footer: string;
+                            terms: string;
+                            color: string;
+                            logoName: string;
+                            businessName?: string;
+                            businessContact?: string;
+                            phone?: string;
+                            email?: string;
+                            website?: string;
+                            taxId?: string;
+                            headerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                            footerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                            /** @enum {string} */
+                            footerStyle?: "band" | "line" | "none";
+                            logoFileId?: string | null;
+                            watermark?: {
+                                /** Format: uuid */
+                                fileId: string;
+                                /** @enum {string} */
+                                position: "top" | "center" | "bottom";
+                                scale: number;
+                                opacity: number;
+                            } | null;
+                            bankDetails?: string;
+                            /** @enum {string} */
+                            logoPosition: "Left" | "Right";
+                            signature: string;
+                            /** @enum {string} */
+                            paper: "A4" | "Letter";
+                            margin: number;
+                            /** @enum {string} */
+                            typeface: "Sans" | "Serif";
+                            showTax: boolean;
+                        };
+                        packages: {
+                            id: string;
+                            name: string;
+                            lines: {
+                                id: string;
+                                section?: string;
+                                description: string;
+                                specification: string;
+                                hsn?: string;
+                                quantity: number;
+                                unit: string;
+                                length?: number | null;
+                                width?: number | null;
+                                rate: number | null;
+                                discount: number;
+                                tax: number | null;
+                                optional: boolean;
+                                priceSource: string;
+                                /** Format: uuid */
+                                priceItemId?: string;
+                                origin?: {
+                                    brand: string;
+                                    catalogue: string;
+                                    version: number;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                    /** Format: uuid */
+                                    fileId: string;
+                                    page: number;
+                                    row: number;
+                                    text: string;
+                                };
+                                listRate?: number;
+                                cost?: number;
+                            }[];
+                            warranty: string;
+                        }[];
+                    };
+                    /** @default  */
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        number: string;
+                        /** @enum {string} */
+                        state: "draft" | "pending_approval" | "approved" | "sent" | "accepted" | "rejected" | "revision_requested";
+                        /** Format: uuid */
+                        ownerUserId: string;
+                        createdBy: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        totalPaise: number;
+                        sentVersion: number | null;
+                        archivedAt: string | null;
+                        rowVersion: number;
+                        current: {
+                            number: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string | null;
+                            reason: string;
+                            draft: {
+                                property?: {
+                                    unitId: string;
+                                    projectName: string;
+                                    unitName: string;
+                                    area: number;
+                                    measure: string;
+                                    configuration?: string;
+                                };
+                                leadId: string | "";
+                                customer: string;
+                                customerType?: string;
+                                title: string;
+                                requirements: string;
+                                validUntil: string | "";
+                                followUp: string | "";
+                                terms: string;
+                                notes: string;
+                                discount: number;
+                                taxInclusive: boolean;
+                                round: boolean;
+                                advance: number;
+                                milestones: string;
+                                template: {
+                                    id: string;
+                                    name: string;
+                                    version: number;
+                                    /** @enum {string} */
+                                    status: "Draft" | "Active";
+                                    /** @enum {string} */
+                                    theme?: "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal";
+                                    header: string;
+                                    footer: string;
+                                    terms: string;
+                                    color: string;
+                                    logoName: string;
+                                    businessName?: string;
+                                    businessContact?: string;
+                                    phone?: string;
+                                    email?: string;
+                                    website?: string;
+                                    taxId?: string;
+                                    headerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                                    footerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                                    /** @enum {string} */
+                                    footerStyle?: "band" | "line" | "none";
+                                    logoFileId?: string | null;
+                                    watermark?: {
+                                        /** Format: uuid */
+                                        fileId: string;
+                                        /** @enum {string} */
+                                        position: "top" | "center" | "bottom";
+                                        scale: number;
+                                        opacity: number;
+                                    } | null;
+                                    bankDetails?: string;
+                                    /** @enum {string} */
+                                    logoPosition: "Left" | "Right";
+                                    signature: string;
+                                    /** @enum {string} */
+                                    paper: "A4" | "Letter";
+                                    margin: number;
+                                    /** @enum {string} */
+                                    typeface: "Sans" | "Serif";
+                                    showTax: boolean;
+                                };
+                                packages: {
+                                    id: string;
+                                    name: string;
+                                    lines: {
+                                        id: string;
+                                        section?: string;
+                                        description: string;
+                                        specification: string;
+                                        hsn?: string;
+                                        quantity: number;
+                                        unit: string;
+                                        length?: number | null;
+                                        width?: number | null;
+                                        rate: number | null;
+                                        discount: number;
+                                        tax: number | null;
+                                        optional: boolean;
+                                        priceSource: string;
+                                        /** Format: uuid */
+                                        priceItemId?: string;
+                                        origin?: {
+                                            brand: string;
+                                            catalogue: string;
+                                            version: number;
+                                            /** Format: uuid */
+                                            versionId: string;
+                                            /** Format: uuid */
+                                            fileId: string;
+                                            page: number;
+                                            row: number;
+                                            text: string;
+                                        };
+                                        listRate?: number;
+                                        cost?: number;
+                                    }[];
+                                    warranty: string;
+                                }[];
+                            };
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    quoteAction: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                quoteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "submit" | "approve" | "reject" | "revise" | "mark_sent" | "mark_accepted" | "mark_declined" | "request_changes" | "archive" | "restore" | "delete";
+                    /** @default  */
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        number: string;
+                        /** @enum {string} */
+                        state: "draft" | "pending_approval" | "approved" | "sent" | "accepted" | "rejected" | "revision_requested";
+                        /** Format: uuid */
+                        ownerUserId: string;
+                        createdBy: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        totalPaise: number;
+                        sentVersion: number | null;
+                        archivedAt: string | null;
+                        rowVersion: number;
+                        current: {
+                            number: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string | null;
+                            reason: string;
+                            draft: {
+                                property?: {
+                                    unitId: string;
+                                    projectName: string;
+                                    unitName: string;
+                                    area: number;
+                                    measure: string;
+                                    configuration?: string;
+                                };
+                                leadId: string | "";
+                                customer: string;
+                                customerType?: string;
+                                title: string;
+                                requirements: string;
+                                validUntil: string | "";
+                                followUp: string | "";
+                                terms: string;
+                                notes: string;
+                                discount: number;
+                                taxInclusive: boolean;
+                                round: boolean;
+                                advance: number;
+                                milestones: string;
+                                template: {
+                                    id: string;
+                                    name: string;
+                                    version: number;
+                                    /** @enum {string} */
+                                    status: "Draft" | "Active";
+                                    /** @enum {string} */
+                                    theme?: "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal";
+                                    header: string;
+                                    footer: string;
+                                    terms: string;
+                                    color: string;
+                                    logoName: string;
+                                    businessName?: string;
+                                    businessContact?: string;
+                                    phone?: string;
+                                    email?: string;
+                                    website?: string;
+                                    taxId?: string;
+                                    headerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                                    footerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                                    /** @enum {string} */
+                                    footerStyle?: "band" | "line" | "none";
+                                    logoFileId?: string | null;
+                                    watermark?: {
+                                        /** Format: uuid */
+                                        fileId: string;
+                                        /** @enum {string} */
+                                        position: "top" | "center" | "bottom";
+                                        scale: number;
+                                        opacity: number;
+                                    } | null;
+                                    bankDetails?: string;
+                                    /** @enum {string} */
+                                    logoPosition: "Left" | "Right";
+                                    signature: string;
+                                    /** @enum {string} */
+                                    paper: "A4" | "Letter";
+                                    margin: number;
+                                    /** @enum {string} */
+                                    typeface: "Sans" | "Serif";
+                                    showTax: boolean;
+                                };
+                                packages: {
+                                    id: string;
+                                    name: string;
+                                    lines: {
+                                        id: string;
+                                        section?: string;
+                                        description: string;
+                                        specification: string;
+                                        hsn?: string;
+                                        quantity: number;
+                                        unit: string;
+                                        length?: number | null;
+                                        width?: number | null;
+                                        rate: number | null;
+                                        discount: number;
+                                        tax: number | null;
+                                        optional: boolean;
+                                        priceSource: string;
+                                        /** Format: uuid */
+                                        priceItemId?: string;
+                                        origin?: {
+                                            brand: string;
+                                            catalogue: string;
+                                            version: number;
+                                            /** Format: uuid */
+                                            versionId: string;
+                                            /** Format: uuid */
+                                            fileId: string;
+                                            page: number;
+                                            row: number;
+                                            text: string;
+                                        };
+                                        listRate?: number;
+                                        cost?: number;
+                                    }[];
+                                    warranty: string;
+                                }[];
+                            };
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    priceItemList: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                status?: "pending" | "approved";
+                q?: string;
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            category: string;
+                            unit: string;
+                            hsn: string | null;
+                            costPaise: number;
+                            ratePaise: number;
+                            tierRatesPaise: {
+                                [key: string]: number;
+                            };
+                            taxPercent: number;
+                            length: number | null;
+                            width: number | null;
+                            /** Format: date */
+                            effectiveFrom: string;
+                            validUntil: string | null;
+                            /** @enum {string} */
+                            status: "pending" | "approved";
+                            source: string;
+                            rowVersion: number;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    priceItemCreate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A unique value (8 to 200 characters) you choose per attempt. Repeating the same key with the same body within 24 hours returns the first response (`Idempotency-Replayed: true`); the same key with a different body is a 409. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default Price book */
+                    source?: string;
+                    items: {
+                        name: string;
+                        category: string;
+                        unit: string;
+                        /** @default null */
+                        hsn?: string | null;
+                        /** @default 0 */
+                        costPaise?: number;
+                        ratePaise: number;
+                        /** @default {} */
+                        tierRatesPaise?: {
+                            [key: string]: number;
+                        };
+                        taxPercent: number;
+                        /** @default null */
+                        length?: number | null;
+                        /** @default null */
+                        width?: number | null;
+                        /** Format: date */
+                        effectiveFrom: string;
+                        /** @default null */
+                        validUntil?: string | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            category: string;
+                            unit: string;
+                            hsn: string | null;
+                            costPaise: number;
+                            ratePaise: number;
+                            tierRatesPaise: {
+                                [key: string]: number;
+                            };
+                            taxPercent: number;
+                            length: number | null;
+                            width: number | null;
+                            /** Format: date */
+                            effectiveFrom: string;
+                            validUntil: string | null;
+                            /** @enum {string} */
+                            status: "pending" | "approved";
+                            source: string;
+                            rowVersion: number;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    priceItemUpdate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                priceItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    category: string;
+                    unit: string;
+                    /** @default null */
+                    hsn?: string | null;
+                    /** @default 0 */
+                    costPaise?: number;
+                    ratePaise: number;
+                    /** @default {} */
+                    tierRatesPaise?: {
+                        [key: string]: number;
+                    };
+                    taxPercent: number;
+                    /** @default null */
+                    length?: number | null;
+                    /** @default null */
+                    width?: number | null;
+                    /** Format: date */
+                    effectiveFrom: string;
+                    /** @default null */
+                    validUntil?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        category: string;
+                        unit: string;
+                        hsn: string | null;
+                        costPaise: number;
+                        ratePaise: number;
+                        tierRatesPaise: {
+                            [key: string]: number;
+                        };
+                        taxPercent: number;
+                        length: number | null;
+                        width: number | null;
+                        /** Format: date */
+                        effectiveFrom: string;
+                        validUntil: string | null;
+                        /** @enum {string} */
+                        status: "pending" | "approved";
+                        source: string;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    priceItemApprove: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                priceItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        category: string;
+                        unit: string;
+                        hsn: string | null;
+                        costPaise: number;
+                        ratePaise: number;
+                        tierRatesPaise: {
+                            [key: string]: number;
+                        };
+                        taxPercent: number;
+                        length: number | null;
+                        width: number | null;
+                        /** Format: date */
+                        effectiveFrom: string;
+                        validUntil: string | null;
+                        /** @enum {string} */
+                        status: "pending" | "approved";
+                        source: string;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    quoteReadReference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    fileName: string;
+                    /** Format: base64 */
+                    data: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        kind: "text" | "photo" | "voice";
+                        text: string;
+                        truncated: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    quoteAssist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    instructions: string;
+                    draft: {
+                        property?: {
+                            unitId: string;
+                            projectName: string;
+                            unitName: string;
+                            area: number;
+                            measure: string;
+                            configuration?: string;
+                        };
+                        leadId: string | "";
+                        customer: string;
+                        customerType?: string;
+                        title: string;
+                        requirements: string;
+                        validUntil: string | "";
+                        followUp: string | "";
+                        terms: string;
+                        notes: string;
+                        discount: number;
+                        taxInclusive: boolean;
+                        round: boolean;
+                        advance: number;
+                        milestones: string;
+                        template: {
+                            id: string;
+                            name: string;
+                            version: number;
+                            /** @enum {string} */
+                            status: "Draft" | "Active";
+                            /** @enum {string} */
+                            theme?: "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal";
+                            header: string;
+                            footer: string;
+                            terms: string;
+                            color: string;
+                            logoName: string;
+                            businessName?: string;
+                            businessContact?: string;
+                            phone?: string;
+                            email?: string;
+                            website?: string;
+                            taxId?: string;
+                            headerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                            footerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                            /** @enum {string} */
+                            footerStyle?: "band" | "line" | "none";
+                            logoFileId?: string | null;
+                            watermark?: {
+                                /** Format: uuid */
+                                fileId: string;
+                                /** @enum {string} */
+                                position: "top" | "center" | "bottom";
+                                scale: number;
+                                opacity: number;
+                            } | null;
+                            bankDetails?: string;
+                            /** @enum {string} */
+                            logoPosition: "Left" | "Right";
+                            signature: string;
+                            /** @enum {string} */
+                            paper: "A4" | "Letter";
+                            margin: number;
+                            /** @enum {string} */
+                            typeface: "Sans" | "Serif";
+                            showTax: boolean;
+                        };
+                        packages: {
+                            id: string;
+                            name: string;
+                            lines: {
+                                id: string;
+                                section?: string;
+                                description: string;
+                                specification: string;
+                                hsn?: string;
+                                quantity: number;
+                                unit: string;
+                                length?: number | null;
+                                width?: number | null;
+                                rate: number | null;
+                                discount: number;
+                                tax: number | null;
+                                optional: boolean;
+                                priceSource: string;
+                                /** Format: uuid */
+                                priceItemId?: string;
+                                origin?: {
+                                    brand: string;
+                                    catalogue: string;
+                                    version: number;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                    /** Format: uuid */
+                                    fileId: string;
+                                    page: number;
+                                    row: number;
+                                    text: string;
+                                };
+                                listRate?: number;
+                                cost?: number;
+                            }[];
+                            warranty: string;
+                        }[];
+                    };
+                    /** @default 0 */
+                    packageIndex?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        draft: {
+                            property?: {
+                                unitId: string;
+                                projectName: string;
+                                unitName: string;
+                                area: number;
+                                measure: string;
+                                configuration?: string;
+                            };
+                            leadId: string | "";
+                            customer: string;
+                            customerType?: string;
+                            title: string;
+                            requirements: string;
+                            validUntil: string | "";
+                            followUp: string | "";
+                            terms: string;
+                            notes: string;
+                            discount: number;
+                            taxInclusive: boolean;
+                            round: boolean;
+                            advance: number;
+                            milestones: string;
+                            template: {
+                                id: string;
+                                name: string;
+                                version: number;
+                                /** @enum {string} */
+                                status: "Draft" | "Active";
+                                /** @enum {string} */
+                                theme?: "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal";
+                                header: string;
+                                footer: string;
+                                terms: string;
+                                color: string;
+                                logoName: string;
+                                businessName?: string;
+                                businessContact?: string;
+                                phone?: string;
+                                email?: string;
+                                website?: string;
+                                taxId?: string;
+                                headerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                                footerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                                /** @enum {string} */
+                                footerStyle?: "band" | "line" | "none";
+                                logoFileId?: string | null;
+                                watermark?: {
+                                    /** Format: uuid */
+                                    fileId: string;
+                                    /** @enum {string} */
+                                    position: "top" | "center" | "bottom";
+                                    scale: number;
+                                    opacity: number;
+                                } | null;
+                                bankDetails?: string;
+                                /** @enum {string} */
+                                logoPosition: "Left" | "Right";
+                                signature: string;
+                                /** @enum {string} */
+                                paper: "A4" | "Letter";
+                                margin: number;
+                                /** @enum {string} */
+                                typeface: "Sans" | "Serif";
+                                showTax: boolean;
+                            };
+                            packages: {
+                                id: string;
+                                name: string;
+                                lines: {
+                                    id: string;
+                                    section?: string;
+                                    description: string;
+                                    specification: string;
+                                    hsn?: string;
+                                    quantity: number;
+                                    unit: string;
+                                    length?: number | null;
+                                    width?: number | null;
+                                    rate: number | null;
+                                    discount: number;
+                                    tax: number | null;
+                                    optional: boolean;
+                                    priceSource: string;
+                                    /** Format: uuid */
+                                    priceItemId?: string;
+                                    origin?: {
+                                        brand: string;
+                                        catalogue: string;
+                                        version: number;
+                                        /** Format: uuid */
+                                        versionId: string;
+                                        /** Format: uuid */
+                                        fileId: string;
+                                        page: number;
+                                        row: number;
+                                        text: string;
+                                    };
+                                    listRate?: number;
+                                    cost?: number;
+                                }[];
+                                warranty: string;
+                            }[];
+                        };
+                        changes: string[];
+                        questions: string[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    quoteLearnStyle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    samples: {
+                        name: string;
+                        text: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        profile: {
+                            style?: string;
+                            terms?: string;
+                            paymentSchedule?: string;
+                            showTax?: boolean;
+                            taxInclusive?: boolean;
+                            defaultTaxPercent?: number | null;
+                        };
+                        prices: {
+                            name: string;
+                            category: string;
+                            unit: string;
+                            /** @default null */
+                            hsn: string | null;
+                            /** @default 0 */
+                            costPaise: number;
+                            ratePaise: number;
+                            /** @default {} */
+                            tierRatesPaise: {
+                                [key: string]: number;
+                            };
+                            taxPercent: number;
+                            /** @default null */
+                            length: number | null;
+                            /** @default null */
+                            width: number | null;
+                            /** Format: date */
+                            effectiveFrom: string;
+                            /** @default null */
+                            validUntil: string | null;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    catalogueList: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            brand: string;
+                            name: string;
+                            versions: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                catalogueId: string;
+                                number: number;
+                                /** @enum {string} */
+                                status: "queued" | "reading" | "review" | "approved" | "superseded" | "rejected" | "failed";
+                                /** Format: uuid */
+                                fileId: string;
+                                fileName: string;
+                                pages: number;
+                                currency: string;
+                                effectiveFrom: string;
+                                validUntil: string | null;
+                                columns: string[];
+                                use: {
+                                    rate: string | null;
+                                    /** @default null */
+                                    cost: string | null;
+                                    /** @default {} */
+                                    tiers: {
+                                        [key: string]: string;
+                                    };
+                                };
+                                notes: string[];
+                                problem: string | null;
+                                itemCount: number;
+                                blockedCount: number;
+                                /** Format: date-time */
+                                createdAt: string;
+                                approvedAt: string | null;
+                                approvedBy: string | null;
+                                rowVersion: number;
+                            }[];
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    catalogueUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    fileName: string;
+                    /** Format: base64 */
+                    data: string;
+                    brand: string;
+                    /** @default Price list */
+                    name?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        catalogueId: string;
+                        number: number;
+                        /** @enum {string} */
+                        status: "queued" | "reading" | "review" | "approved" | "superseded" | "rejected" | "failed";
+                        /** Format: uuid */
+                        fileId: string;
+                        fileName: string;
+                        pages: number;
+                        currency: string;
+                        effectiveFrom: string;
+                        validUntil: string | null;
+                        columns: string[];
+                        use: {
+                            rate: string | null;
+                            /** @default null */
+                            cost: string | null;
+                            /** @default {} */
+                            tiers: {
+                                [key: string]: string;
+                            };
+                        };
+                        notes: string[];
+                        problem: string | null;
+                        itemCount: number;
+                        blockedCount: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        approvedAt: string | null;
+                        approvedBy: string | null;
+                        rowVersion: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    catalogueVersionUpdate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    use: {
+                        rate: string | null;
+                        /** @default null */
+                        cost?: string | null;
+                        /** @default {} */
+                        tiers?: {
+                            [key: string]: string;
+                        };
+                    };
+                    /** Format: date */
+                    effectiveFrom: string;
+                    validUntil: string | null;
+                    /** @default null */
+                    unit?: string | null;
+                    /** @default null */
+                    taxPercent?: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        catalogueId: string;
+                        number: number;
+                        /** @enum {string} */
+                        status: "queued" | "reading" | "review" | "approved" | "superseded" | "rejected" | "failed";
+                        /** Format: uuid */
+                        fileId: string;
+                        fileName: string;
+                        pages: number;
+                        currency: string;
+                        effectiveFrom: string;
+                        validUntil: string | null;
+                        columns: string[];
+                        use: {
+                            rate: string | null;
+                            /** @default null */
+                            cost: string | null;
+                            /** @default {} */
+                            tiers: {
+                                [key: string]: string;
+                            };
+                        };
+                        notes: string[];
+                        problem: string | null;
+                        itemCount: number;
+                        blockedCount: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        approvedAt: string | null;
+                        approvedBy: string | null;
+                        rowVersion: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    catalogueAction: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "approve" | "reject" | "leave_out_blocked" | "retry";
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        catalogueId: string;
+                        number: number;
+                        /** @enum {string} */
+                        status: "queued" | "reading" | "review" | "approved" | "superseded" | "rejected" | "failed";
+                        /** Format: uuid */
+                        fileId: string;
+                        fileName: string;
+                        pages: number;
+                        currency: string;
+                        effectiveFrom: string;
+                        validUntil: string | null;
+                        columns: string[];
+                        use: {
+                            rate: string | null;
+                            /** @default null */
+                            cost: string | null;
+                            /** @default {} */
+                            tiers: {
+                                [key: string]: string;
+                            };
+                        };
+                        notes: string[];
+                        problem: string | null;
+                        itemCount: number;
+                        blockedCount: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        approvedAt: string | null;
+                        approvedBy: string | null;
+                        rowVersion: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    catalogueItemList: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                attention?: "true";
+                q?: string;
+            };
+            header?: never;
+            path: {
+                unitId: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            code: string | null;
+                            grade: string | null;
+                            thicknessMm: number | null;
+                            size: string | null;
+                            unit: string;
+                            packSize: string | null;
+                            hsn: string | null;
+                            taxPercent: number | null;
+                            description: string;
+                            rates: {
+                                [key: string]: number;
+                            };
+                            ratePaise: number | null;
+                            page: number;
+                            row: number;
+                            sourceText: string;
+                            issues: ("missing_rate" | "missing_unit" | "conflict" | "repeated" | "machine_read")[];
+                            included: boolean;
+                            rowVersion: number;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    catalogueItemUpdate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                versionId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    code: string | null;
+                    grade: string | null;
+                    thicknessMm: number | null;
+                    size: string | null;
+                    unit: string;
+                    packSize: string | null;
+                    hsn: string | null;
+                    taxPercent: number | null;
+                    ratePaise: number | null;
+                    included: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        code: string | null;
+                        grade: string | null;
+                        thicknessMm: number | null;
+                        size: string | null;
+                        unit: string;
+                        packSize: string | null;
+                        hsn: string | null;
+                        taxPercent: number | null;
+                        description: string;
+                        rates: {
+                            [key: string]: number;
+                        };
+                        ratePaise: number | null;
+                        page: number;
+                        row: number;
+                        sourceText: string;
+                        issues: ("missing_rate" | "missing_unit" | "conflict" | "repeated" | "machine_read")[];
+                        included: boolean;
+                        rowVersion: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    priceSearch: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            category: string;
+                            unit: string;
+                            hsn: string | null;
+                            costPaise: number;
+                            ratePaise: number;
+                            tierRatesPaise: {
+                                [key: string]: number;
+                            };
+                            taxPercent: number | null;
+                            length: number | null;
+                            width: number | null;
+                            /** Format: date */
+                            effectiveFrom: string;
+                            validUntil: string | null;
+                            source: string;
+                            title: string;
+                            brand: string | null;
+                            code: string | null;
+                            grade: string | null;
+                            thicknessMm: number | null;
+                            size: string | null;
+                            origin: {
+                                brand: string;
+                                catalogue: string;
+                                version: number;
+                                /** Format: uuid */
+                                versionId: string;
+                                /** Format: uuid */
+                                fileId: string;
+                                page: number;
+                                row: number;
+                                text: string;
+                            } | null;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    priceLookup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            category: string;
+                            unit: string;
+                            hsn: string | null;
+                            costPaise: number;
+                            ratePaise: number;
+                            tierRatesPaise: {
+                                [key: string]: number;
+                            };
+                            taxPercent: number | null;
+                            length: number | null;
+                            width: number | null;
+                            /** Format: date */
+                            effectiveFrom: string;
+                            validUntil: string | null;
+                            source: string;
+                            title: string;
+                            brand: string | null;
+                            code: string | null;
+                            grade: string | null;
+                            thicknessMm: number | null;
+                            size: string | null;
+                            origin: {
+                                brand: string;
+                                catalogue: string;
+                                version: number;
+                                /** Format: uuid */
+                                versionId: string;
+                                /** Format: uuid */
+                                fileId: string;
+                                page: number;
+                                row: number;
+                                text: string;
+                            } | null;
+                        }[];
+                        newer: {
+                            /** Format: uuid */
+                            id: string;
+                            item: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                category: string;
+                                unit: string;
+                                hsn: string | null;
+                                costPaise: number;
+                                ratePaise: number;
+                                tierRatesPaise: {
+                                    [key: string]: number;
+                                };
+                                taxPercent: number | null;
+                                length: number | null;
+                                width: number | null;
+                                /** Format: date */
+                                effectiveFrom: string;
+                                validUntil: string | null;
+                                source: string;
+                                title: string;
+                                brand: string | null;
+                                code: string | null;
+                                grade: string | null;
+                                thicknessMm: number | null;
+                                size: string | null;
+                                origin: {
+                                    brand: string;
+                                    catalogue: string;
+                                    version: number;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                    /** Format: uuid */
+                                    fileId: string;
+                                    page: number;
+                                    row: number;
+                                    text: string;
+                                } | null;
+                            };
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    brandImageUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    fileName: string;
+                    /** Format: base64 */
+                    data: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        mediaType: string;
+                        bytes: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    fileGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        mediaType: string;
+                        bytes: number;
+                        data: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        profile: {
+                            configured: boolean;
+                            businessName: string;
+                            agentName: string;
+                            about: string;
+                            goal: string;
+                            questions: string[];
+                            rules: string;
+                            handover: string;
+                            /** @enum {string} */
+                            startLanguage: "Telugu" | "Hindi" | "English";
+                            greetings: {
+                                Telugu: string;
+                                Hindi: string;
+                                English: string;
+                            };
+                            maxMinutes: number;
+                        };
+                        /** @enum {string} */
+                        engine: "ready" | "no_key" | "no_agent";
+                        readerReady: boolean;
+                        knowledgeChars: number;
+                        knowledgeLimit: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceKnowledgeList: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            text: string;
+                            fileName: string | null;
+                            inUse: boolean;
+                            rowVersion: number;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceKnowledgeCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                    text: string;
+                    /** @default null */
+                    fileName?: string | null;
+                    /** @default true */
+                    inUse?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        title: string;
+                        text: string;
+                        fileName: string | null;
+                        inUse: boolean;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceKnowledgeRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    fileName: string;
+                    /** Format: base64 */
+                    data: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        text: string;
+                        truncated: boolean;
+                        fromImage: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceKnowledgeUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                knowledgeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                    text: string;
+                    /** @default null */
+                    fileName?: string | null;
+                    /** @default true */
+                    inUse?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        title: string;
+                        text: string;
+                        fileName: string | null;
+                        inUse: boolean;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceKnowledgeRemove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                knowledgeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceTestCallList: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            status: "ready" | "in_progress" | "completed";
+                            /** @enum {string} */
+                            language: "Telugu" | "Hindi" | "English";
+                            startedBy: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            durationMs: number | null;
+                            endReason: ("caller" | "agent" | "time_limit" | "connection") | null;
+                            metrics: {
+                                replyMs: number[];
+                                interruptions: number;
+                            } | null;
+                            review: {
+                                summary: string;
+                                /** @enum {string} */
+                                mood: "interested" | "neutral" | "unsure" | "frustrated";
+                                answers: {
+                                    question: string;
+                                    answer: string;
+                                }[];
+                                unanswered: string[];
+                                unsupported: string[];
+                            } | null;
+                            transcript: {
+                                /** @enum {string} */
+                                speaker: "caller" | "agent";
+                                text: string;
+                                atMs: number;
+                            }[];
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceTestCallStart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    language: "Telugu" | "Hindi" | "English";
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        call: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            status: "ready" | "in_progress" | "completed";
+                            /** @enum {string} */
+                            language: "Telugu" | "Hindi" | "English";
+                            startedBy: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            durationMs: number | null;
+                            endReason: ("caller" | "agent" | "time_limit" | "connection") | null;
+                            metrics: {
+                                replyMs: number[];
+                                interruptions: number;
+                            } | null;
+                            review: {
+                                summary: string;
+                                /** @enum {string} */
+                                mood: "interested" | "neutral" | "unsure" | "frustrated";
+                                answers: {
+                                    question: string;
+                                    answer: string;
+                                }[];
+                                unanswered: string[];
+                                unsupported: string[];
+                            } | null;
+                            transcript: {
+                                /** @enum {string} */
+                                speaker: "caller" | "agent";
+                                text: string;
+                                atMs: number;
+                            }[];
+                        };
+                        start: {
+                            greeting: string;
+                            /** @enum {string} */
+                            language: "Telugu" | "Hindi" | "English";
+                            variables: {
+                                [key: string]: string;
+                            };
+                        };
+                        maxMinutes: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceTestCallConnect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                callId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uri */
+                        url: string;
+                        reference_id: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceTestCallFinish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                callId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    providerId: string | null;
+                    durationMs: number;
+                    /** @enum {string} */
+                    endReason: "caller" | "agent" | "time_limit" | "connection";
+                    transcript: {
+                        /** @enum {string} */
+                        speaker: "caller" | "agent";
+                        text: string;
+                        atMs: number;
+                    }[];
+                    metrics: {
+                        replyMs: number[];
+                        interruptions: number;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "ready" | "in_progress" | "completed";
+                        /** @enum {string} */
+                        language: "Telugu" | "Hindi" | "English";
+                        startedBy: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        durationMs: number | null;
+                        endReason: ("caller" | "agent" | "time_limit" | "connection") | null;
+                        metrics: {
+                            replyMs: number[];
+                            interruptions: number;
+                        } | null;
+                        review: {
+                            summary: string;
+                            /** @enum {string} */
+                            mood: "interested" | "neutral" | "unsure" | "frustrated";
+                            answers: {
+                                question: string;
+                                answer: string;
+                            }[];
+                            unanswered: string[];
+                            unsupported: string[];
+                        } | null;
+                        transcript: {
+                            /** @enum {string} */
+                            speaker: "caller" | "agent";
+                            text: string;
+                            atMs: number;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceTestCallReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                callId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "ready" | "in_progress" | "completed";
+                        /** @enum {string} */
+                        language: "Telugu" | "Hindi" | "English";
+                        startedBy: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        durationMs: number | null;
+                        endReason: ("caller" | "agent" | "time_limit" | "connection") | null;
+                        metrics: {
+                            replyMs: number[];
+                            interruptions: number;
+                        } | null;
+                        review: {
+                            summary: string;
+                            /** @enum {string} */
+                            mood: "interested" | "neutral" | "unsure" | "frustrated";
+                            answers: {
+                                question: string;
+                                answer: string;
+                            }[];
+                            unanswered: string[];
+                            unsupported: string[];
+                        } | null;
+                        transcript: {
+                            /** @enum {string} */
+                            speaker: "caller" | "agent";
+                            text: string;
+                            atMs: number;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     qualificationQueue: {
         parameters: {
             query?: {
@@ -6200,7 +10203,7 @@ export interface operations {
             header?: never;
             path: {
                 unitId: string;
-                key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "notification_defaults";
+                key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "voice_profile" | "notification_defaults";
             };
             cookie?: never;
         };
@@ -6214,7 +10217,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "notification_defaults";
+                        key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "voice_profile" | "notification_defaults";
                         value: {
                             [key: string]: unknown;
                         };
@@ -6244,7 +10247,7 @@ export interface operations {
             header?: never;
             path: {
                 unitId: string;
-                key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "notification_defaults";
+                key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "voice_profile" | "notification_defaults";
             };
             cookie?: never;
         };
@@ -6266,7 +10269,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "notification_defaults";
+                        key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "voice_profile" | "notification_defaults";
                         value: {
                             [key: string]: unknown;
                         };

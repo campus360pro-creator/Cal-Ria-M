@@ -5,7 +5,6 @@ export interface QuoteAssistantRequest {
  draft: QuoteDraft
  packageIndex: number
  instructions: string
- attachments: readonly File[]
  prices: readonly PriceItem[]
  templates: readonly QuoteTemplate[]
 }
@@ -37,7 +36,7 @@ export const simulatedQuoteAssistant: QuoteAssistantProvider = {
   const pkg = next.packages[packageIndex]
   const changes: string[] = []
   const notes = instructions.split(/[\n;]/).map(text => text.trim()).filter(Boolean)
-  if (!notes.length) throw Error('Type or paste the details you want to quote. Attachments stay as references in this simulation.')
+  if (!notes.length) throw Error('Type or paste the details you want to quote.')
   for (const note of notes) {
    const discount = note.match(/^(?:apply )?(\d+(?:\.\d+)?)% (?:overall )?discount$/i)
    const quantity = note.match(/^change (?:item )?(\d+) quantity to (\d+(?:\.\d+)?)$/i)

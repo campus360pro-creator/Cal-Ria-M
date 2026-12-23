@@ -1,0 +1,107 @@
+'use client'
+import {useEffect,useRef,useState} from 'react'
+import {RiMicLine,RiMicOffLine,RiPhoneFill,RiPhoneLine,RiSparkling2Line} from '@remixicon/react'
+import {Button} from '@/components/base/buttons/button'
+import {useVoice,type TestCallResult,type Voice,type VoiceLanguage} from '../api/voice'
+import {Avatar} from '../dashboard'
+import {useBusiness} from './model'
+import {Empty,Feedback,Heading,Tabs,useFeedback} from './ui'
+import {blankKnowledge,KnowledgeTab,type KnowledgeDraft} from './voice-knowledge'
+import {TestCalls} from './voice-review'
+import {checkMicrophone,openSession,type SessionState,type VoiceSession} from './voice-session'
+import {LANGUAGES,SetupTab} from './voice-setup'
+import {seconds,type SpokenLine} from './voice-timing'
+
+const TABS=['Test call','Past tests','What the agent knows','Setup']
+const ROUTES:Record<string,string>={tests:TABS[1],knowledge:TABS[2],setup:TABS[3]}
+const STATES:Record<SessionState,string>={connecting:'Connecting…',listening:'Listening',speaking:'Agent speaking'}
+
+/** The AI calling agent of a signed-in workspace: talk to it, see where it falls short, teach it. */
+export function VoiceDesk({route=''}:{route?:string}){
+ const voice=useVoice(),{notify}=useBusiness()
+ const [tab,setTab]=useState(ROUTES[route]??TABS[0]),[draft,setDraft]=useState<KnowledgeDraft|null>(null),[opened,setOpened]=useState(''),[live,setLive]=useState(false)
+ if(!voice)return <Empty text="The calling agent needs a signed-in workspace."/>
+ if(!voice.canView)return <Empty text="Your role does not include the calling agent. Ask an owner or administrator."/>
+ if(voice.error)return <Empty text={voice.error.message}/>
+ if(voice.loading||!voice.setup)return <p role="status" className="muted">Loading the calling agent…</p>
+ const answer=(question:string)=>{setDraft(blankKnowledge(question.slice(0,160)));setTab(TABS[2])}
+ return <div className="business-page">
+  <Heading title="Calling agent" description="Teach your AI agent, talk to it here, and improve it before it speaks to customers."/>
+  {route.startsWith('call-')&&<p className="business-warning" role="note">Calls to customers start once a phone number is connected. Until then you can rehearse with the agent here.</p>}
+  {!live&&<Tabs items={TABS} active={tab} onSelect={name=>{setOpened('');setTab(name)}}/>}
+  {tab===TABS[0]&&<TestDesk voice={voice} onLive={setLive} goTo={setTab} onSaved={id=>{setOpened(id);setTab(TABS[1])}}/>}
+  {tab===TABS[1]&&<TestCalls voice={voice} opened={opened} answer={answer}/>}
+  {tab===TABS[2]&&<KnowledgeTab voice={voice} draft={draft} setDraft={setDraft} notify={notify}/>}
+  {tab===TABS[3]&&<SetupTab voice={voice} saved={voice.setup.profile} notify={notify}/>}
+ </div>
+}
+
+function TestDesk({voice,onLive,goTo,onSaved}:{voice:Voice;onLive:(live:boolean)=>void;goTo:(tab:string)=>void;onSaved:(id:string)=>void}){
+ const setup=voice.setup!,{profile}=setup,feedback=useFeedback()
+ const [language,setLanguage]=useState<VoiceLanguage>(profile.startLanguage),[phase,setPhase]=useState<SessionState|'idle'|'saving'>('idle'),[lines,setLines]=useState<SpokenLine[]>([]),[muted,setMuted]=useState(false),[secs,setSecs]=useState(0)
+ /** A finished call that could not be saved yet. */
+ const [unsaved,setUnsaved]=useState<{id:string;result:TestCallResult}|null>(null)
+ const session=useRef<VoiceSession|null>(null),left=useRef(false),list=useRef<HTMLOListElement>(null)
+ const talking=phase==='listening'||phase==='speaking'
+ useEffect(()=>{left.current=false;return ()=>{left.current=true;session.current?.end()}},[])
+ useEffect(()=>{if(!talking)return;const t=window.setInterval(()=>setSecs(s=>s+1),1000);return ()=>window.clearInterval(t)},[talking])
+ useEffect(()=>{list.current?.scrollTo({top:list.current.scrollHeight})},[lines])
+ const idle=()=>{session.current=null;setPhase('idle');onLive(false)}
+ const save=async(id:string,result:TestCallResult)=>{
+  setPhase('saving')
+  try{
+   const saved=await voice.finishCall(id,result)
+   setUnsaved(null)
+   if(left.current)return
+   idle()
+   // The transcript is safe; a review that fails can be asked for again on the next screen.
+   if(saved.transcript.some(l=>l.speaker==='caller'))void voice.reviewCall(id).catch(()=>undefined)
+   onSaved(id)
+  }catch(e){setUnsaved({id,result});idle();throw e}
+ }
+ const start=()=>feedback.run(async()=>{
+  setLines([]);setSecs(0);setMuted(false);setUnsaved(null)
+  await checkMicrophone()
+  setPhase('connecting');onLive(true)
+  try{
+   const started=await voice.startCall(language)
+   const opened=await openSession(voice.connectBase(started.call.id),started,{onState:setPhase,onLines:setLines,onEnd:result=>void feedback.run(()=>save(started.call.id,result))})
+   session.current=opened
+   if(left.current)opened.end()
+  }catch(e){idle();throw e}
+ })
+ const mute=()=>{session.current?.mute(!muted);setMuted(!muted)}
+ const clock=`${Math.floor(secs/60)}:${String(secs%60).padStart(2,'0')}`
+ const sources=voice.knowledge.filter(k=>k.inUse).length
+ const replies=voice.calls.flatMap(c=>c.metrics?.replyMs??[])
+ return <div className="cd va">
+  <section className={`cd-live is-${talking?'live':phase==='connecting'?'ringing':'idle'}`} aria-label="Test call">
+   <div className="cd-who">
+    <div className="cd-ring"><Avatar name={profile.agentName} index={0}/>{(phase==='connecting'||phase==='speaking')&&<><i/><i/></>}</div>
+    <h2>{profile.agentName}</h2><p>AI assistant of {profile.businessName||voice.unitName}</p>
+    <div className="cd-status" role="status">{phase==='idle'?'Ready to test':phase==='saving'?'Saving…':phase==='connecting'?STATES.connecting:`${muted?'You are muted':STATES[phase]} · ${clock}`}</div>
+   </div>
+   <Feedback error={feedback.error} busy={false}/>
+   {unsaved&&<div className="flex justify-center"><Button variant="secondary" disabled={feedback.busy} onClick={()=>void feedback.run(()=>save(unsaved.id,unsaved.result))}>Save the last call again</Button></div>}
+   {phase==='idle'?<div className="cd-start">
+    {setup.engine!=='ready'&&<p className="business-warning" role="note">{setup.engine==='no_key'?'The voice service is not connected on the server yet.':'The voice service is connected, but its agent has not been created yet.'} You can fill in the setup and knowledge now.</p>}
+    <div className="cd-lang" role="group" aria-label="Language to start in">{LANGUAGES.map(l=><button type="button" key={l} aria-pressed={language===l} onClick={()=>setLanguage(l)}>{l}</button>)}</div>
+    <Button leadingIcon={RiPhoneFill} disabled={!voice.canEdit||setup.engine!=='ready'||feedback.busy} onClick={()=>void start()}>Talk to {profile.agentName}</Button>
+    <p className="muted">Uses your microphone and speaker. Play the customer with made-up details. Interrupt whenever you like.</p>
+   </div>:<>
+    <ol ref={list} className="cd-transcript" aria-live="polite">{lines.map((l,i)=><li key={i} className={l.speaker==='agent'?'is-agent':'is-customer'}><small>{l.speaker==='agent'?profile.agentName:'You'}</small><span>{l.text}</span></li>)}</ol>
+    <div className="cd-controls">
+     <button type="button" className="cd-ctl" aria-pressed={muted} disabled={!talking} onClick={mute}>{muted?<RiMicOffLine size={18}/>:<RiMicLine size={18}/>}<span>{muted?'Unmute':'Mute'}</span></button>
+     <button type="button" className="cd-ctl cd-end" disabled={!talking} onClick={()=>session.current?.end()}><RiPhoneLine size={18}/><span>End call</span></button>
+    </div>
+   </>}
+  </section>
+  <aside className="cd-assist" aria-label="Before you test">
+   <header><RiSparkling2Line size={16}/><strong>What it works with</strong></header>
+   <div className="cd-card"><small>Knowledge</small><p>{sources===1?'1 source':`${sources||'No'} sources`} in use.</p>{phase==='idle'&&<button type="button" className="cd-link" onClick={()=>goTo(TABS[2])}>Add or edit</button>}</div>
+   <div className="cd-card"><small>It asks</small><ul>{profile.questions.map(q=><li key={q}>{q}</li>)}</ul>{phase==='idle'&&<button type="button" className="cd-link" onClick={()=>goTo(TABS[3])}>Change setup</button>}</div>
+   {replies.length>0&&<div className="cd-card"><small>Average reply so far</small><p>{seconds(replies.reduce((n,x)=>n+x,0)/replies.length)} over {replies.length} replies</p></div>}
+   <div className="cd-card"><small>Try this</small><ul><li>Ask something that is not in your knowledge</li><li>Cut in while it is speaking</li><li>Switch from Telugu to English halfway</li></ul></div>
+  </aside>
+ </div>
+}

@@ -1,0 +1,116 @@
+/* Quotation document: typing on the page, and the themes. Printed on white, so colours are fixed rather than theme tokens. */
+.quote-paper .table-wrap{overflow-x:auto}
+.quote-paper .paper-lines{inline-size:100%;min-inline-size:32rem}
+@media print{.quote-paper .paper-lines{min-inline-size:0}}
+.quote-paper .paper-lines :is(th,td){vertical-align:baseline;font-size:11px}
+.quote-paper .paper-lines :is(th,td):not(:first-child){text-align:end;white-space:nowrap}
+.quote-paper .paper-lines .paper-group th{background:none;color:var(--document-accent);font-weight:700;text-align:start}
+.quote-paper .paper-lines td{font-variant-numeric:tabular-nums}
+.quote-paper .paper-totals{margin-inline-start:auto;max-inline-size:22rem}
+.quote-paper .paper-totals dd{font-variant-numeric:tabular-nums}
+.quote-paper .paper-saving{color:#166534;font-weight:600}
+.paper-kind{text-align:end}
+.paper-document-section>h3{margin-block:.35rem}
+
+/* A pale image behind the text, and the business details at the foot of the page. Repeated on every printed page. */
+.quote-paper{position:relative;isolation:isolate}
+.quote-paper .paper-watermark{position:absolute;inset-inline-start:50%;translate:-50% -50%;block-size:auto;max-inline-size:none;z-index:-1;pointer-events:none;user-select:none}
+.quote-paper .paper-page-footer{position:absolute;inset:auto 0 0;display:flex;flex-wrap:wrap;justify-content:center;gap:2px 22px;padding:10px clamp(1rem,3.8cqi,3.25rem);font-size:10px;text-align:center}
+.quote-paper[data-footer]{padding-block-end:clamp(4.5rem,12cqi,6.5rem)!important}
+.quote-paper[data-footer=band] .paper-page-footer{background:var(--document-accent);color:var(--document-on-accent);padding-block:14px}
+.quote-paper[data-footer=line] .paper-page-footer{color:#535c72;border-block-start:1px solid var(--document-accent);inset-inline:clamp(1rem,3.8cqi,3.25rem);padding-inline:0}
+
+/* Typing on the page. The hidden copy of the text gives the box its size. */
+.paper-grow{display:inline-grid;min-inline-size:0;max-inline-size:100%;vertical-align:top}
+.paper-grow::after{content:attr(data-value) ' ';visibility:hidden}
+.paper-grow::after,.paper-grow>textarea{grid-area:1/1;font:inherit;letter-spacing:inherit;line-height:inherit;white-space:pre-wrap;overflow-wrap:anywhere;padding:1px 3px;min-inline-size:0}
+.paper-grow.paper-copy,.paper-title .paper-grow,.paper-lines td:first-child>.paper-grow{display:grid}
+.paper-grow>textarea{inline-size:0;min-inline-size:100%;block-size:100%;resize:none;overflow:hidden}
+.quote-paper .paper-input{appearance:none;margin:0;min-block-size:24px;color:inherit;font:inherit;background:transparent;border:0;border-radius:3px;box-shadow:inset 0 0 0 1px transparent;padding:1px 3px}
+.quote-paper .paper-input::placeholder{color:#5f677c;opacity:1}
+.quote-paper .paper-input:hover{background:color-mix(in srgb,var(--document-accent) 8%,white)}
+.quote-paper .paper-input:focus{outline:none;background:#fff;color:#192039;box-shadow:inset 0 0 0 2px var(--document-accent)}
+.quote-paper .paper-input.paper-number{text-align:end;border-block-end:1px dotted #9aa3b8;border-radius:0}
+.paper-pair{display:inline-flex;align-items:baseline;gap:2px}
+.quote-paper table small.paper-pair{display:flex;justify-content:flex-end}
+.quote-paper table .paper-detail{color:#5b6378;font-size:10px}
+.paper-tools{display:flex;flex-wrap:wrap;gap:6px;margin-block:8px}
+.paper-actions{inline-size:28px}
+.paper-menu{display:grid;place-items:center;inline-size:26px;block-size:26px;border-radius:6px;color:#535c72;background:transparent}
+.paper-menu:hover,.paper-menu:focus-visible{background:#eef0f5}
+.paper-print{display:none}
+.qs-themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:8px}
+.qs-themes [aria-checked=true]{border-color:var(--color-accent-500);box-shadow:0 0 0 1px var(--color-accent-500)}
+.qs-checks{display:flex;flex-wrap:wrap;gap:6px 16px;border:0;padding:0;margin:0;min-inline-size:0}
+.qs-checks legend{padding:0;margin-block-end:4px}
+.qs-checks label{display:inline-flex;align-items:center;gap:6px}
+.qs-checks input{inline-size:auto!important}
+.qs-sources,.qs-prices{display:grid;gap:8px;margin:8px 0 0;padding:0;list-style:none}
+.qs-sources li{display:grid;gap:2px;font-size:13px}
+.qs-sources span{color:var(--color-text-secondary)}
+.qs-prices{max-block-size:55vh;overflow:auto}
+.qs-prices .qs-choice{inline-size:100%}
+.qs-check{display:grid;gap:8px;padding:10px;border-radius:14px;background:var(--color-background-secondary-default)}
+.qs-check img{display:block;max-inline-size:100%;max-block-size:26rem;object-fit:contain;border-radius:8px}
+.qs-list-table td small{display:block;margin-block-start:2px}
+[data-left-out] td:not(:first-child){opacity:.55}
+.qs-theme-side{display:grid;gap:var(--page-gap);align-content:start;min-inline-size:0}
+@media (pointer:coarse){.quote-paper .paper-input{min-block-size:28px}}
+
+.quote-paper[data-theme=classic] .paper-lines thead th{background:none}
+
+/* Modern: coloured header block, soft rows */
+.quote-paper[data-theme=modern] .paper-header{background:var(--document-accent);color:var(--document-on-accent);border:0;border-radius:12px;padding:16px 18px}
+.quote-paper:is([data-theme=modern],[data-theme=bold]) .paper-header small{color:inherit}
+.quote-paper[data-theme=modern] .paper-lines thead th{background:color-mix(in srgb,var(--document-accent) 12%,white)}
+.quote-paper[data-theme=modern] .paper-lines tbody tr:nth-child(even) td{background:rgb(110 125 170/.06)}
+.quote-paper[data-theme=modern] .paper-meta{background:#f7f8fb;border-radius:10px;padding:10px 12px}
+.quote-paper[data-theme=modern] .paper-total{color:color-mix(in srgb,var(--document-accent) 70%,black);font-size:13px}
+
+/* Ledger: full grid, like a tax invoice */
+.quote-paper[data-theme=ledger] .paper-header{border:1px solid #7b8397;padding:10px 12px}
+.quote-paper[data-theme=ledger] .paper-meta{gap:0;margin-block:0 10px;border:1px solid #7b8397}
+.quote-paper[data-theme=ledger] .paper-meta>div{padding:6px 12px}
+.quote-paper[data-theme=ledger] .paper-meta>div+div{border-inline-start:1px solid #7b8397}
+.quote-paper[data-theme=ledger] .paper-title{border:1px solid #7b8397;border-block:0;padding:8px 12px}
+.quote-paper[data-theme=ledger] .paper-lines :is(th,td){border:1px solid #7b8397}
+.quote-paper[data-theme=ledger] .paper-lines thead th{background:color-mix(in srgb,var(--document-accent) 14%,white)}
+.quote-paper[data-theme=ledger] .paper-totals{gap:0;border:1px solid #7b8397}
+.quote-paper[data-theme=ledger] .paper-totals>div{padding:4px 8px}
+.quote-paper[data-theme=ledger] .paper-totals>div+div{border-block-start:1px solid #cdd3e0}
+
+/* Elegant: centred serif letterhead */
+.quote-paper[data-theme=elegant] .paper-header{flex-direction:column;align-items:center;text-align:center;border:0;border-block-end:3px double var(--document-accent);padding-block:4px 14px}
+.quote-paper[data-theme=elegant] .paper-brand strong{font-size:20px;letter-spacing:.02em}
+.quote-paper[data-theme=elegant] .paper-logo{margin-inline:auto;object-position:center}
+.quote-paper[data-theme=elegant] .paper-kind{text-align:center;margin-block-start:6px}
+.quote-paper[data-theme=elegant] .paper-title{justify-content:center;text-align:center}
+.quote-paper[data-theme=elegant] .paper-title textarea{text-align:center}
+.quote-paper[data-theme=elegant] .paper-lines thead th{background:none;border-block-end:1px solid var(--document-accent)}
+.quote-paper[data-theme=elegant] .paper-total{border-block:1px solid var(--document-accent);padding-block:5px}
+
+/* Bold: large title and a filled total */
+.quote-paper[data-theme=bold] .paper-header{background:var(--document-accent);color:var(--document-on-accent);border:0;padding:22px 20px;margin-inline:calc(-1*clamp(1rem,3.8cqi,3.25rem));margin-block-start:calc(-1*clamp(1rem,3.8cqi,3.25rem))}
+.quote-paper[data-theme=bold] .paper-brand strong{font-size:22px;letter-spacing:-.02em}
+.quote-paper[data-theme=bold] .paper-title h2{font-size:clamp(1.5rem,5cqi,2.5rem);font-weight:800;letter-spacing:-.03em}
+.quote-paper[data-theme=bold] .paper-lines thead th{background:#192039;color:#fff}
+.quote-paper[data-theme=bold] .paper-total{background:var(--document-accent);color:var(--document-on-accent);border:0;border-radius:8px;padding:10px 12px;font-size:14px}
+
+/* Minimal: black on white, thin lines */
+.quote-paper[data-theme=minimal]{--document-accent:#25283b}
+.quote-paper[data-theme=minimal] .paper-header{border:0;padding-block:4px 18px}
+.quote-paper[data-theme=minimal] .paper-title h2{font-weight:500}
+.quote-paper[data-theme=minimal] .paper-lines thead th{background:none;font-weight:500;color:#5b6378;border-block-end:1px solid #25283b}
+.quote-paper[data-theme=minimal] .paper-document-section{border:0}
+
+@media print{
+ .quote-paper .paper-watermark{position:fixed}
+ .quote-paper .paper-page-footer{position:fixed}
+ .quote-paper{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .quote-paper :is(.paper-empty,.paper-tools,.paper-actions,.paper-date){display:none!important}
+ .quote-paper .paper-print{display:inline}
+ .quote-paper .paper-input{min-block-size:0}
+ .quote-paper .paper-input.paper-number{border:0}
+ .quote-paper .paper-input::placeholder{color:transparent}
+ .quote-paper[data-theme=bold] .paper-header{margin:0}
+}

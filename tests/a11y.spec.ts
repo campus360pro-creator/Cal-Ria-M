@@ -30,8 +30,13 @@ test('axe: board, stage-move dialog (manual and auto), quotation options, call p
  await page.getByRole('button',{name:'Branding and layout'}).click()
  await scan(page,'Quotation branding')
  await page.getByRole('button',{name:'Done',exact:true}).click()
- await page.getByRole('button',{name:'Edit line items'}).click()
- await scan(page,'Quotation options')
+ await page.getByLabel('Item 1 description').fill('Site visit')
+ await scan(page,'Quotation editor')
+ for(const theme of ['Modern','Ledger','Elegant','Bold','Minimal']){
+  await page.getByRole('button',{name:'Change theme'}).click()
+  await page.getByRole('button',{name:new RegExp('^'+theme)}).click()
+  await scan(page,'Quotation theme '+theme)
+ }
  await page.goto('/#telecalling')
  await page.getByRole('button',{name:'Call history',exact:true}).click();await scan(page,'Call history')
  await page.locator('tbody .text-link').first().click();await page.waitForTimeout(500);await scan(page,'Call page')

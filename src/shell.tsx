@@ -33,6 +33,7 @@ const Studios = dynamic(()=>import('./studios').then(m=>m.Studios),{loading})
 const Quotations=dynamic(()=>import('./business/quotations').then(m=>m.Quotations),{loading})
 const QualificationWorkspace=dynamic(()=>import('./business/workspaces').then(m=>m.QualificationWorkspace),{loading})
 const Telecalling=dynamic(()=>import('./business/workspaces').then(m=>m.Telecalling),{loading})
+const VoiceDesk=dynamic(()=>import('./business/voice-desk').then(m=>m.VoiceDesk),{loading})
 const Projects=dynamic(()=>import('./business/workspaces').then(m=>m.Projects),{loading})
 const OwnerAssistant=dynamic(()=>import('./business/workspaces').then(m=>m.OwnerAssistant),{loading})
 const BusinessMemory=dynamic(()=>import('./business/workspaces').then(m=>m.BusinessMemory),{loading})
@@ -52,7 +53,7 @@ const navigation=[
 ] as const
 const parentModule:Record<string,string>={qualification:'leads',telecalling:'voice',projects:'tasks','owner-assistant':'inbox',memory:'knowledge','legacy-quotes':'quotes'}
 /** Pages whose records come from and are saved to the API when signed in. */
-const CONNECTED_PAGES=['dashboard','leads','deals','contacts','companies','tasks','calendar','qualification','settings','admin']
+const CONNECTED_PAGES=['dashboard','leads','deals','contacts','companies','tasks','calendar','qualification','quotes','telecalling','voice','settings','admin']
 const studios=['intelligence','research','agents','voice','automation','knowledge']
 const settings=['settings','admin','platform']
 const administrativePages=[{id:'settings',label:'Business settings',icon:Settings},{id:'admin',label:'Administration',icon:Building2},{id:'commercial',label:'Subscription and usage',icon:CircleDollarSign},{id:'security-controls',label:'Security and data',icon:ShieldCheck}]
@@ -90,7 +91,7 @@ export function Shell(){
  useEffect(()=>{if(!live&&hydrated&&workspaceId.startsWith('live:'))state.switchWorkspace('hq')},[live,hydrated,workspaceId])
  useLayoutEffect(()=>{
    const nav=tabsRef.current;if(!nav)return
-   const measure=()=>{const on=nav.querySelector<HTMLElement>('[aria-current=page]');setPill(on?{x:on.offsetLeft-nav.scrollLeft,w:on.offsetWidth}:{x:0,w:0})}
+   const measure=()=>{const on=nav.querySelector<HTMLElement>('[aria-current=page]');setPill(on?{x:on.getBoundingClientRect().left-nav.getBoundingClientRect().left-nav.clientLeft,w:on.offsetWidth}:{x:0,w:0})}
    measure();const ro=new ResizeObserver(measure);ro.observe(nav);nav.addEventListener('scroll',measure);document.fonts?.ready.then(measure)
    return ()=>{ro.disconnect();nav.removeEventListener('scroll',measure)}
  },[page,record,hydrated,workspaceId,role])
@@ -212,7 +213,7 @@ export function Shell(){
    <main id="main-content" className="main" onScroll={mainFade.onScroll}><div className="content" key={w.id}>
     {/* Module navigation lives in the primary sidebar. Module views can use local tabs for tightly related work. */}
     {live&&(!CONNECTED_PAGES.includes(visiblePage)||visiblePage==='dashboard'&&w.industry==='real')&&<p className="business-warning" role="note">Not connected to your workspace yet: anything entered on this screen stays in this browser only{w.industry==='real'?', and property listings shown are samples':''}.</p>}
-    {visiblePage==='estate'?<RealEstateWorkspace key={record} route={record} openLead={openLead}/>:visiblePage==='dashboard'?w.industry==='real'?<RealEstateWorkspace key={record} route={page==='estate'?record:''} openLead={openLead}/>:<Home go={go} openLead={openLead} create={openCreate} onAI={()=>setAi(true)}/>:visiblePage==='leads'||visiblePage==='deals'?(record?<RecordDetail key={record} id={record} onClose={()=>go('leads')} onEdit={()=>setEditor('edit')} onAI={()=>setAi(true)} onFavourite={updateFavourite} favourite={favs.includes(record)}/>:<Records key={visiblePage} deals={visiblePage==='deals'} openLead={openLead} create={openCreate}/>):visiblePage==='quotes'?<Quotations key={w.id} route={record} openLead={openLead}/>:visiblePage==='qualification'?<QualificationWorkspace key={record} route={record} openLead={openLead}/>:visiblePage==='telecalling'?<Telecalling key={record} route={record} openLead={openLead}/>:visiblePage==='projects'?<Projects route={record}/>:visiblePage==='owner-assistant'?<OwnerAssistant/>:visiblePage==='memory'?<BusinessMemory/>:visiblePage==='commercial'?<Commercial/>:visiblePage==='security-controls'?<SecurityControls/>:settings.includes(visiblePage)?<WorkspaceSettings key={visiblePage} page={visiblePage}/>:studios.includes(visiblePage)?<Studios key={visiblePage} page={visiblePage}/>:<Modules key={visiblePage+record} page={visiblePage==='legacy-quotes'?'quotes':visiblePage} route={record} openLead={openLead}/>}
+    {visiblePage==='estate'?<RealEstateWorkspace key={record} route={record} openLead={openLead}/>:visiblePage==='dashboard'?w.industry==='real'?<RealEstateWorkspace key={record} route={page==='estate'?record:''} openLead={openLead}/>:<Home go={go} openLead={openLead} create={openCreate} onAI={()=>setAi(true)}/>:visiblePage==='leads'||visiblePage==='deals'?(record?<RecordDetail key={record} id={record} onClose={()=>go('leads')} onEdit={()=>setEditor('edit')} onAI={()=>setAi(true)} onFavourite={updateFavourite} favourite={favs.includes(record)}/>:<Records key={visiblePage} deals={visiblePage==='deals'} openLead={openLead} create={openCreate}/>):visiblePage==='quotes'?<Quotations key={w.id} route={record} openLead={openLead}/>:visiblePage==='qualification'?<QualificationWorkspace key={record} route={record} openLead={openLead}/>:live&&(visiblePage==='telecalling'||visiblePage==='voice')?<VoiceDesk key={record} route={record}/>:visiblePage==='telecalling'?<Telecalling key={record} route={record} openLead={openLead}/>:visiblePage==='projects'?<Projects route={record}/>:visiblePage==='owner-assistant'?<OwnerAssistant/>:visiblePage==='memory'?<BusinessMemory/>:visiblePage==='commercial'?<Commercial/>:visiblePage==='security-controls'?<SecurityControls/>:settings.includes(visiblePage)?<WorkspaceSettings key={visiblePage} page={visiblePage}/>:studios.includes(visiblePage)?<Studios key={visiblePage} page={visiblePage}/>:<Modules key={visiblePage+record} page={visiblePage==='legacy-quotes'?'quotes':visiblePage} route={record} openLead={openLead}/>}
    </div></main>
    <ScrollFade progress={mainFade.progress} surfaceClassName="from-background-secondary-default"/>
    </div>

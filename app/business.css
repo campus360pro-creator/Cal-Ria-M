@@ -180,7 +180,7 @@ ul.business-warning{padding-left:25px}
 .quotation-register-search{padding:calc(var(--spacing)*3);border-bottom:1px solid var(--color-separator-border)}
 .quotation-register-search>div:first-child{width:min(100%,22rem)}
 .quotation-entry{max-inline-size:48rem;margin-inline:auto}
-.quotation-entry-content{margin-block-start:clamp(1.5rem,7vh,4rem);display:grid;gap:calc(var(--spacing)*4)}
+.quotation-entry-content{margin-block-start:clamp(1.5rem,7vh,4rem);display:grid;grid-template-columns:minmax(0,1fr);gap:calc(var(--spacing)*4)}
 .quotation-entry-content>div:first-child{margin-block-end:calc(var(--spacing)*2)}
 .quotation-workspace{min-width:0;display:flex;flex-direction:column;gap:calc(var(--spacing)*3)}
 .quotation-workspace-header{padding-block-end:calc(var(--spacing)*2)}
@@ -198,17 +198,10 @@ ul.business-warning{padding-left:25px}
 .quotation-sheet[data-fit=true]>.quote-paper{min-block-size:100cqb}
 .quotation-canvas:fullscreen{width:100%;height:100%}
 .quotation-canvas:fullscreen .quotation-sheet{margin-block:calc(var(--spacing)*4)}
-.quotation-line-table{width:100%;min-width:43rem;border-collapse:collapse;text-align:start}
-.quotation-line-table :is(th,td){padding:calc(var(--spacing)*1.5);border-bottom:1px solid var(--color-separator-border);white-space:nowrap}
-.quotation-line-table th{text-align:start;background:var(--color-background-secondary-default);color:var(--color-text-secondary)}
-.quotation-line-table td:first-child{width:32%}
-.quotation-line-table td:nth-child(n+2):nth-child(-n+6){min-width:3.65rem}
-.quote-paper .paper-edit{color:inherit;background:transparent;box-shadow:none;font:inherit}
-.quote-paper .paper-edit:hover{background:color-mix(in srgb,var(--document-accent) 9%,white)}
 .quote-paper .paper-title h2{font-family:inherit;font-size:clamp(1.125rem,3.7cqi,1.9rem);line-height:1.15;margin-block:0}
 .quote-paper .paper-header{padding-block:0.8rem;align-items:center}
 .quote-paper .paper-meta{margin-block:1rem;gap:0.75rem}
-.paper-section-heading{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-block:.65rem .35rem}
+.paper-section-heading{margin-block:.65rem .35rem}
 .paper-document-section{margin-block-start:1rem;border-top:1px solid #e1e5ee;padding-block-start:.35rem}
 .paper-property-summary{margin-block:1rem;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:.75rem;align-items:center;border:1px solid #e1e5ee}
 .paper-property-summary img{width:100%;height:100%;min-height:7rem;max-height:12rem;object-fit:cover}
@@ -218,7 +211,6 @@ ul.business-warning{padding-left:25px}
 .paper-property-summary h3{font-size:1rem;margin-block:.25rem .5rem}
 .paper-property-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;font-size:.75rem}
 .paper-property-facts dd{margin:0}
-.paper-utility{display:flex;justify-content:flex-end;margin-block-start:.75rem}
 @media(max-width:760px){
  .quotation-editor-grid{height:max(23rem,calc(100dvh - 18rem));min-height:0}
  .quotation-editor-grid .quote-assistant-panel{height:100%}
@@ -229,9 +221,8 @@ ul.business-warning{padding-left:25px}
 @media print{
  .quotation-editor-grid,.quotation-canvas,.quotation-canvas-scroll,.quotation-sheet{display:block!important;height:auto!important;overflow:visible!important;padding:0!important;background:none!important;border:0!important;width:100%!important}
  .quotation-sheet>.quote-paper{min-height:0;padding:0!important}
- .quotation-canvas>div:first-child,.quotation-workspace-header,.quote-paper .paper-utility,.quote-paper .paper-section-heading .paper-edit{display:none!important}
- .quote-paper .paper-edit svg{display:none!important}
-}
+ .quotation-canvas>div:first-child,.quotation-workspace-header{display:none!important}
+ }
 .quotation-viewer-canvas{block-size:max(32rem,calc(100dvh - 11rem));overflow:hidden;border:1px solid var(--color-separator-border);border-radius:var(--radius-3xl)}
 .quotation-viewer-canvas>.quotation-canvas{height:100%}
 @media print{.quotation-viewer-canvas{height:auto;overflow:visible;border:0}.quotation-viewer>.business-section{display:none!important}}
@@ -260,3 +251,7 @@ ul.business-warning{padding-left:25px}
  .quotation-mobile-customer{display:block;color:var(--color-text-secondary)}
  .quotation-records tbody td:nth-child(8) .button{width:2.25rem;padding:0;justify-content:center}
 }
+
+/* The calling agent's test desk: no queue column. */
+.cd.va{grid-template-columns:minmax(0,1fr) 300px}
+@media (max-width:900px){.cd.va{grid-template-columns:1fr}}
