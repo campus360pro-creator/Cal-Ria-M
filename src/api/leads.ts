@@ -82,6 +82,8 @@ export function useLeadPage(l:LiveLeads|null, f:ListFilters, sort:{id:string;des
   /** Count per stage name with the current search and filters (not the stage filter): the stage strip. */
   countOf: (stage:string) => byStage.get(l.stageId(stage)??'')?.count??0,
   total: (counts.data?.items??[]).reduce((n,c)=>n+c.count,0),
+  /** Records that match the search and every filter, including the stage: the list footer. */
+  matching: f.stage ? (byStage.get(l.stageId(f.stage)??'')?.count??0) : (counts.data?.items??[]).reduce((n,c)=>n+c.count,0),
  }
 }
 

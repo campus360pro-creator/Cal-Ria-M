@@ -15,9 +15,9 @@ import { openWorkspaceWithUnit, useSession, type Session } from "./api/session";
 import {getPack} from "./business/industry";
 import {extractionService, saveBusinessSettings, saveTemplate} from "./business/model";
 import { Btn, CheckField, Section, Table } from "./settings-ui";
-import { LiveMembers, LiveNotificationPreferences, LivePermissions, LivePipelines, LiveTeams } from "./settings-live";
+import { LiveAuditLog, LiveMembers, LiveNotificationPreferences, LivePermissions, LivePipelines, LiveTeams } from "./settings-live";
 import { useLive } from "./api/session";
-import { saveUnitSetting } from "./api/config";
+import { pushUnitSettings, type SyncPart } from "./api/config";
 import "./settings.css";
 
 type Config = {
@@ -129,9 +129,21 @@ export function Settings({ page }: { page: string }) {
   return <SettingsContent key={`${page}:${workspaceId}`} page={page} />;
 }
 
+/** Which parts of a settings change belong to the server. */
+function serverParts(changes: Partial<Config>): SyncPart[] {
+  const parts: SyncPart[] = [];
+  if (changes.navAliases) parts.push("navigation");
+  if (changes.widgets) parts.push("dashboard");
+  if (changes.fieldOrder || changes.hiddenFields) parts.push("data_model");
+  if (changes.templates) parts.push("templates");
+  if (changes.brandName !== undefined || changes.timezone || changes.locale) parts.push("unit");
+  return parts;
+}
+
 function SettingsContent({ page }: { page: string }) {
   const { workspaceId, workspaces, db, patch, notify, changeIndustry, role, setRole, theme, toggleTheme } = useCRM();
   const live = useLive();
+  const client = useQueryClient();
   const workspace = workspaces.find(item => item.id === workspaceId);
   const data = db[workspaceId];
   const tabs = page === "platform" ? platformTabs : page === "admin" ? adminTabs : settingTabs;
@@ -157,7 +169,7 @@ function SettingsContent({ page }: { page: string }) {
   };
   const message = config.templates.find(item => item.id === editTemplate);
   const allModules = Array.from(new Set([...Object.values(templates).flatMap(template => template.modules), ...data.modules]));
-  const save = (changes: Partial<Config>, action: string) => {
+  const save = (changes: Partial<Config>, action: string, sync: SyncPart[] = serverParts(changes)) => {
     useCRM.setState(state => {
       const current = state.db[settingsId];
       const previous = { ...defaults, ...(current.extra.settings as Partial<Config> | undefined) };
@@ -165,11 +177,8 @@ function SettingsContent({ page }: { page: string }) {
       return { db: { ...state.db, [settingsId]: { ...current, extra: { ...current.extra, settings } } } };
     });
     notify(action);
-    // A signed-in workspace keeps these two on the server so they follow the business unit, not this browser.
-    if (live && (changes.navAliases || changes.widgets)) {
-      const request = changes.navAliases ? saveUnitSetting(live.unit.id, "navigation", { aliases: changes.navAliases }) : saveUnitSetting(live.unit.id, "dashboard", { widgets: changes.widgets ?? [] });
-      void request.catch(() => notify("Could not save this to the server. Try again."));
-    }
+    // A signed-in workspace keeps these on the server so they follow the business unit, not this browser.
+    if (live && sync.length) void pushUnitSettings(live, sync, client).catch(error => notify(error instanceof ApiError ? error.display : "Could not save this to the server. Try again."));
   };
   const updatePlatform = (changes: Partial<Platform>, title: string) => {
     const next = { ...platform, ...changes, activity: [{ id: uid(), title, date: new Date().toISOString() }, ...platform.activity].slice(0, 100) };
@@ -254,7 +263,7 @@ function SettingsContent({ page }: { page: string }) {
               if (type === "select" && !options.length) return notify("Enter at least one option for a select field");
               const next = { id: field?.id ?? uid(), label, type, required: form.has("required"), ...(type === "select" ? { options } : {}) };
               patch(current => ({ ...current, fields: field ? current.fields.map(item => item.id === field.id ? next : item) : [...current.fields, next] }));
-              save(next.required ? { hiddenFields: config.hiddenFields.filter(id => id !== next.id) } : {}, `${label} field saved`);
+              save(next.required ? { hiddenFields: config.hiddenFields.filter(id => id !== next.id) } : {}, `${label} field saved`, ["data_model"]);
               setEditField("");
               event.currentTarget.reset();
             }}>
@@ -494,6 +503,7 @@ function SettingsContent({ page }: { page: string }) {
       break;
     }
     case "Audit log": {
+      if (live) { content = <LiveAuditLog />; break; }
       const orgAudit = orgWorkspaces.flatMap(item => {
         const entries = (db[item.id]?.extra.settings as Partial<Config> | undefined)?.audit ?? [];
         return entries.map(entry => ({ ...entry, workspace: item.name }));

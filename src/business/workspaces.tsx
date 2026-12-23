@@ -11,6 +11,7 @@ import {useLive} from '../api/session'
 import {LiveQualification} from './qualification-live'
 import {CallDesk} from './call-desk'
 import {CallsOverview} from './calls-overview'
+import {LiveProjectsPage} from './projects-live'
 import {assistantService,callingService,change,current,memorySources,qualificationService,saveBusinessSettings,saveCampaign,taskSeed,useBusiness} from './model'
 import type {CallLanguage,OwnerExchange,QualificationStatus} from './contracts'
 import {inr} from './quote-document'
@@ -116,6 +117,11 @@ export function Telecalling({route='',openLead}:{route?:string;openLead:(id:stri
 }
 
 export function Projects({route=''}:{route?:string}){
+ const {role}=useBusiness()
+ return useLive()?<LiveProjectsPage route={route} role={role}/>:<DemoProjects route={route}/>
+}
+
+function DemoProjects({route=''}:{route?:string}){
  const {b,scope,workspace,data,role,notify}=useBusiness(),feedback=useFeedback()
  const [view,setView]=useState('Table'),[creating,setCreating]=useState(false),[taskMode,setTaskMode]=useState('Manual'),[instruction,setInstruction]=useState('')
  const p=b.projects.find(p=>p.id===route),tasks=taskSeed(data,workspace)

@@ -72,7 +72,7 @@ export function Home({go,openLead,create,onAI}:{go:(page:string,id?:string)=>voi
   <section className="hm-hero" aria-label="Today">
    <div className="hm-hero-main">
     <span className="hm-eyebrow">{greet}, {live?live.session.user.name.split(' ')[0]:'Aarav'}</span>
-    <h2>{m.callNext.length} people to call{m.todayCount?` and ${m.todayCount} ${m.todayCount===1?'appointment':'appointments'} today`:' today'}.</h2>
+    <h2>{m.callNext.length} {m.callNext.length===1?'person':'people'} to call{m.todayCount?` and ${m.todayCount} ${m.todayCount===1?'appointment':'appointments'} today`:' today'}.</h2>
     <p>{m.overdue?`${m.overdue} overdue ${m.overdue===1?'task needs':'tasks need'} attention first.`:'Nothing overdue. A clean slate.'}</p>
     <div className="hm-hero-actions">
      {canCall&&<Button leadingIcon={RiPhoneFill} onClick={()=>go('telecalling')}>Start calling</Button>}

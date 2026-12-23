@@ -1600,6 +1600,234 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/business-units/{unitId}/catalog-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Products, services and packages of this business unit (Catalogue)
+         * @description Not deleted. q = name contains; category; availability; sort=name|pricePaise|createdAt:asc|desc (default name:asc); keyset cursor. Prices are whole paise. 404 for a unit the caller cannot see.
+         */
+        get: operations["catalogItemList"];
+        put?: never;
+        /**
+         * Add a catalogue item
+         * @description Name unique per unit among items not deleted (409 conflict). Category defaults to service and availability to available. Audits catalog_item.create.
+         */
+        post: operations["catalogItemCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/catalog-items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One catalogue item
+         * @description 404 when deleted or in another unit or workspace.
+         */
+        get: operations["catalogItemGet"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a catalogue item
+         * @description Soft delete. The name becomes free again. Audits catalog_item.delete.
+         */
+        delete: operations["catalogItemDelete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a catalogue item
+         * @description Only the fields sent change. If-Match carries the rowVersion read (409 version_conflict when stale); 409 conflict when the new name is taken. Quotations already written keep their own prices. Audits catalog_item.update.
+         */
+        patch: operations["catalogItemUpdate"];
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bookings of this business unit
+         * @description Not deleted, within the caller's data scope. Each booking carries its payment schedule, what has been paid and the balance. q = name contains; status; leadId; sort=name|createdAt:asc|desc (default createdAt:desc); keyset cursor.
+         */
+        get: operations["bookingList"];
+        put?: never;
+        /**
+         * Create a booking
+         * @description The schedule, when sent, must add up to the total (400 on `schedule`). leadId must be an enquiry of this unit visible to the caller. Owner defaults to the caller. Audits booking.create.
+         */
+        post: operations["bookingCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/bookings/{bookingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One booking
+         * @description 404 when deleted, outside the caller's scope or in another unit or workspace.
+         */
+        get: operations["bookingGet"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a booking
+         * @description Soft delete, refused with 409 conflict while payments are recorded against it. Audits booking.delete.
+         */
+        delete: operations["bookingDelete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a booking
+         * @description Only the fields sent change; a schedule sent replaces the old one. If-Match carries the rowVersion read (409 version_conflict when stale). The total cannot drop below what has been paid, and a schedule must add up to the total (400). Audits booking.update.
+         */
+        patch: operations["bookingUpdate"];
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Payments of this business unit
+         * @description Payments of bookings the caller can see. q = name contains; bookingId; status; sort=paidOn|amountPaise|createdAt:asc|desc (default paidOn:desc); keyset cursor.
+         */
+        get: operations["paymentList"];
+        put?: never;
+        /**
+         * Record a payment against a booking
+         * @description Payments marked paid may not exceed the booking total (400 on `amountPaise`); a cancelled booking takes no payments (409 conflict). Illustrative: nothing is charged. Audits payment.create.
+         */
+        post: operations["paymentCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/payments/{paymentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One payment
+         * @description 404 when deleted, on a booking the caller cannot see, or in another unit or workspace.
+         */
+        get: operations["paymentGet"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a payment
+         * @description Soft delete; the booking balance goes up again. Audits payment.delete.
+         */
+        delete: operations["paymentDelete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a payment
+         * @description Only the fields sent change; the booking cannot. If-Match carries the rowVersion read (409 version_conflict when stale). The paid total still may not exceed the booking total. Audits payment.update.
+         */
+        patch: operations["paymentUpdate"];
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Delivery projects of this business unit
+         * @description Not deleted, within the caller's data scope. q = name contains; status; owner = member id or me; sort=name|createdAt:asc|desc (default createdAt:desc); keyset cursor.
+         */
+        get: operations["projectList"];
+        put?: never;
+        /**
+         * Create a project
+         * @description For work that does not come from a quotation. Advance may not exceed the amount (400). leadId must be an enquiry of this unit visible to the caller. Owner defaults to the caller. Audits project.create.
+         */
+        post: operations["projectCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/projects/{projectId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One project
+         * @description 404 when deleted, outside the caller's scope or in another unit or workspace.
+         */
+        get: operations["projectGet"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a project
+         * @description Soft delete. The quotation it came from can be handed over again. Audits project.delete.
+         */
+        delete: operations["projectDelete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a project
+         * @description Only the fields sent change. If-Match carries the rowVersion read (409 version_conflict when stale). Advance may not exceed the amount (400). Audits project.update.
+         */
+        patch: operations["projectUpdate"];
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/quotes/{quoteId}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand an accepted quotation over to delivery
+         * @description Creates the delivery project for a quotation the customer accepted: amount = quotation total, lead and name taken from the quotation unless given. 409 conflict when the quotation is not accepted or already has a project. 404 for a quotation the caller cannot see. Audits project.handover.
+         */
+        post: operations["quoteHandover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/business-units/{unitId}/voice/setup": {
         parameters: {
             query?: never;
@@ -1889,7 +2117,7 @@ export interface paths {
         };
         /**
          * A typed setting of the business unit
-         * @description Keys: navigation, dashboard, approval_rules, quotation_defaults, notification_defaults. A key nobody saved returns its default with `isDefault: true`.
+         * @description Keys: navigation (labels and module switches), data_model (custom fields), communication_templates, dashboard, approval_rules, quotation_defaults, quotation_profile, voice_profile, notification_defaults. A key nobody saved returns its default with `isDefault: true`.
          */
         get: operations["settingGet"];
         /**
@@ -9470,6 +9698,1303 @@ export interface operations {
             };
         };
     };
+    catalogItemList: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                q?: string;
+                category?: "product" | "service" | "package";
+                availability?: "available" | "limited" | "unavailable";
+                sort?: "name:asc" | "name:desc" | "pricePaise:asc" | "pricePaise:desc" | "createdAt:asc" | "createdAt:desc";
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @enum {string} */
+                            category: "product" | "service" | "package";
+                            pricePaise: number;
+                            /** @enum {string} */
+                            availability: "available" | "limited" | "unavailable";
+                            attributes: string | null;
+                            rowVersion: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    catalogItemCreate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A unique value (8 to 200 characters) you choose per attempt. Repeating the same key with the same body within 24 hours returns the first response (`Idempotency-Replayed: true`); the same key with a different body is a 409. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** @enum {string} */
+                    category?: "product" | "service" | "package";
+                    pricePaise: number;
+                    /** @enum {string} */
+                    availability?: "available" | "limited" | "unavailable";
+                    attributes?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        /** @enum {string} */
+                        category: "product" | "service" | "package";
+                        pricePaise: number;
+                        /** @enum {string} */
+                        availability: "available" | "limited" | "unavailable";
+                        attributes: string | null;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    catalogItemGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        /** @enum {string} */
+                        category: "product" | "service" | "package";
+                        pricePaise: number;
+                        /** @enum {string} */
+                        availability: "available" | "limited" | "unavailable";
+                        attributes: string | null;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    catalogItemDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    catalogItemUpdate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    /** @enum {string} */
+                    category?: "product" | "service" | "package";
+                    pricePaise?: number;
+                    /** @enum {string} */
+                    availability?: "available" | "limited" | "unavailable";
+                    attributes?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        /** @enum {string} */
+                        category: "product" | "service" | "package";
+                        pricePaise: number;
+                        /** @enum {string} */
+                        availability: "available" | "limited" | "unavailable";
+                        attributes: string | null;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    bookingList: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                q?: string;
+                status?: "pending" | "confirmed" | "cancelled";
+                leadId?: string;
+                sort?: "name:asc" | "name:desc" | "createdAt:asc" | "createdAt:desc";
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            leadId: string | null;
+                            /** @enum {string} */
+                            status: "pending" | "confirmed" | "cancelled";
+                            balanceDueOn: string | null;
+                            totalPaise: number;
+                            paidPaise: number;
+                            balancePaise: number;
+                            notes: string | null;
+                            schedule: {
+                                title: string;
+                                /** Format: date */
+                                dueOn: string;
+                                amountPaise: number;
+                            }[];
+                            ownerUserId: string | null;
+                            rowVersion: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    bookingCreate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A unique value (8 to 200 characters) you choose per attempt. Repeating the same key with the same body within 24 hours returns the first response (`Idempotency-Replayed: true`); the same key with a different body is a 409. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    totalPaise: number;
+                    leadId?: string | null;
+                    /** @enum {string} */
+                    status?: "pending" | "confirmed" | "cancelled";
+                    balanceDueOn?: string | null;
+                    notes?: string | null;
+                    schedule?: {
+                        title: string;
+                        /** Format: date */
+                        dueOn: string;
+                        amountPaise: number;
+                    }[];
+                    ownerUserId?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        leadId: string | null;
+                        /** @enum {string} */
+                        status: "pending" | "confirmed" | "cancelled";
+                        balanceDueOn: string | null;
+                        totalPaise: number;
+                        paidPaise: number;
+                        balancePaise: number;
+                        notes: string | null;
+                        schedule: {
+                            title: string;
+                            /** Format: date */
+                            dueOn: string;
+                            amountPaise: number;
+                        }[];
+                        ownerUserId: string | null;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    bookingGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        leadId: string | null;
+                        /** @enum {string} */
+                        status: "pending" | "confirmed" | "cancelled";
+                        balanceDueOn: string | null;
+                        totalPaise: number;
+                        paidPaise: number;
+                        balancePaise: number;
+                        notes: string | null;
+                        schedule: {
+                            title: string;
+                            /** Format: date */
+                            dueOn: string;
+                            amountPaise: number;
+                        }[];
+                        ownerUserId: string | null;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    bookingDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    bookingUpdate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    totalPaise?: number;
+                    leadId?: string | null;
+                    /** @enum {string} */
+                    status?: "pending" | "confirmed" | "cancelled";
+                    balanceDueOn?: string | null;
+                    notes?: string | null;
+                    schedule?: {
+                        title: string;
+                        /** Format: date */
+                        dueOn: string;
+                        amountPaise: number;
+                    }[];
+                    ownerUserId?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        leadId: string | null;
+                        /** @enum {string} */
+                        status: "pending" | "confirmed" | "cancelled";
+                        balanceDueOn: string | null;
+                        totalPaise: number;
+                        paidPaise: number;
+                        balancePaise: number;
+                        notes: string | null;
+                        schedule: {
+                            title: string;
+                            /** Format: date */
+                            dueOn: string;
+                            amountPaise: number;
+                        }[];
+                        ownerUserId: string | null;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    paymentList: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                q?: string;
+                bookingId?: string;
+                status?: "paid" | "pending";
+                sort?: "paidOn:asc" | "paidOn:desc" | "amountPaise:asc" | "amountPaise:desc" | "createdAt:asc" | "createdAt:desc";
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            bookingId: string;
+                            name: string;
+                            /** Format: date */
+                            paidOn: string;
+                            amountPaise: number;
+                            /** @enum {string} */
+                            method: "bank_transfer" | "upi" | "card" | "cash";
+                            /** @enum {string} */
+                            status: "paid" | "pending";
+                            reference: string | null;
+                            rowVersion: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    paymentCreate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A unique value (8 to 200 characters) you choose per attempt. Repeating the same key with the same body within 24 hours returns the first response (`Idempotency-Replayed: true`); the same key with a different body is a 409. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** Format: uuid */
+                    bookingId: string;
+                    /** Format: date */
+                    paidOn: string;
+                    amountPaise: number;
+                    /** @enum {string} */
+                    method?: "bank_transfer" | "upi" | "card" | "cash";
+                    /** @enum {string} */
+                    status?: "paid" | "pending";
+                    reference?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        bookingId: string;
+                        name: string;
+                        /** Format: date */
+                        paidOn: string;
+                        amountPaise: number;
+                        /** @enum {string} */
+                        method: "bank_transfer" | "upi" | "card" | "cash";
+                        /** @enum {string} */
+                        status: "paid" | "pending";
+                        reference: string | null;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    paymentGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        bookingId: string;
+                        name: string;
+                        /** Format: date */
+                        paidOn: string;
+                        amountPaise: number;
+                        /** @enum {string} */
+                        method: "bank_transfer" | "upi" | "card" | "cash";
+                        /** @enum {string} */
+                        status: "paid" | "pending";
+                        reference: string | null;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    paymentDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    paymentUpdate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    /** Format: date */
+                    paidOn?: string;
+                    amountPaise?: number;
+                    /** @enum {string} */
+                    method?: "bank_transfer" | "upi" | "card" | "cash";
+                    /** @enum {string} */
+                    status?: "paid" | "pending";
+                    reference?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        bookingId: string;
+                        name: string;
+                        /** Format: date */
+                        paidOn: string;
+                        amountPaise: number;
+                        /** @enum {string} */
+                        method: "bank_transfer" | "upi" | "card" | "cash";
+                        /** @enum {string} */
+                        status: "paid" | "pending";
+                        reference: string | null;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    projectList: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                q?: string;
+                status?: "planned" | "in_progress" | "complete";
+                owner?: "me" | string;
+                sort?: "name:asc" | "name:desc" | "createdAt:asc" | "createdAt:desc";
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            quoteId: string | null;
+                            leadId: string | null;
+                            ownerUserId: string | null;
+                            deadline: string | null;
+                            /** @enum {string} */
+                            status: "planned" | "in_progress" | "complete";
+                            amountPaise: number;
+                            advancePaise: number;
+                            milestones: string | null;
+                            documents: string | null;
+                            rowVersion: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    projectCreate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A unique value (8 to 200 characters) you choose per attempt. Repeating the same key with the same body within 24 hours returns the first response (`Idempotency-Replayed: true`); the same key with a different body is a 409. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    amountPaise: number;
+                    leadId?: string | null;
+                    deadline?: string | null;
+                    /** @enum {string} */
+                    status?: "planned" | "in_progress" | "complete";
+                    advancePaise?: number;
+                    milestones?: string | null;
+                    documents?: string | null;
+                    ownerUserId?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        quoteId: string | null;
+                        leadId: string | null;
+                        ownerUserId: string | null;
+                        deadline: string | null;
+                        /** @enum {string} */
+                        status: "planned" | "in_progress" | "complete";
+                        amountPaise: number;
+                        advancePaise: number;
+                        milestones: string | null;
+                        documents: string | null;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    projectGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        quoteId: string | null;
+                        leadId: string | null;
+                        ownerUserId: string | null;
+                        deadline: string | null;
+                        /** @enum {string} */
+                        status: "planned" | "in_progress" | "complete";
+                        amountPaise: number;
+                        advancePaise: number;
+                        milestones: string | null;
+                        documents: string | null;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    projectDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    projectUpdate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    amountPaise?: number;
+                    deadline?: string | null;
+                    /** @enum {string} */
+                    status?: "planned" | "in_progress" | "complete";
+                    advancePaise?: number;
+                    milestones?: string | null;
+                    documents?: string | null;
+                    ownerUserId?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        quoteId: string | null;
+                        leadId: string | null;
+                        ownerUserId: string | null;
+                        deadline: string | null;
+                        /** @enum {string} */
+                        status: "planned" | "in_progress" | "complete";
+                        amountPaise: number;
+                        advancePaise: number;
+                        milestones: string | null;
+                        documents: string | null;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    quoteHandover: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A unique value (8 to 200 characters) you choose per attempt. Repeating the same key with the same body within 24 hours returns the first response (`Idempotency-Replayed: true`); the same key with a different body is a 409. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                unitId: string;
+                quoteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    deadline?: string | null;
+                    /** @enum {string} */
+                    status?: "planned" | "in_progress" | "complete";
+                    advancePaise?: number;
+                    milestones?: string | null;
+                    documents?: string | null;
+                    ownerUserId?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        quoteId: string | null;
+                        leadId: string | null;
+                        ownerUserId: string | null;
+                        deadline: string | null;
+                        /** @enum {string} */
+                        status: "planned" | "in_progress" | "complete";
+                        amountPaise: number;
+                        advancePaise: number;
+                        milestones: string | null;
+                        documents: string | null;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     voiceSetup: {
         parameters: {
             query?: never;
@@ -10543,7 +12068,7 @@ export interface operations {
             header?: never;
             path: {
                 unitId: string;
-                key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "voice_profile" | "notification_defaults";
+                key: "navigation" | "data_model" | "communication_templates" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "voice_profile" | "notification_defaults";
             };
             cookie?: never;
         };
@@ -10557,7 +12082,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "voice_profile" | "notification_defaults";
+                        key: "navigation" | "data_model" | "communication_templates" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "voice_profile" | "notification_defaults";
                         value: {
                             [key: string]: unknown;
                         };
@@ -10587,7 +12112,7 @@ export interface operations {
             header?: never;
             path: {
                 unitId: string;
-                key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "voice_profile" | "notification_defaults";
+                key: "navigation" | "data_model" | "communication_templates" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "voice_profile" | "notification_defaults";
             };
             cookie?: never;
         };
@@ -10609,7 +12134,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "voice_profile" | "notification_defaults";
+                        key: "navigation" | "data_model" | "communication_templates" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "voice_profile" | "notification_defaults";
                         value: {
                             [key: string]: unknown;
                         };
