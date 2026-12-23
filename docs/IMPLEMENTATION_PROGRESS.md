@@ -50,3 +50,9 @@ Added a tenant-scoped real estate workspace and an end-to-end property sales wor
 - For signed-in workspaces the Calls and Voice agent pages open the calling agent: setup, its own knowledge from files, photos or text, live test calls in the browser, reply times, and a review that lists what the knowledge is missing. The demo keeps the simulator.
 - `src/business/voice-{desk,setup,knowledge,review,session,timing}` and `src/api/voice.ts`; audio through `@sarvam/voice-agents-sdk`, straight between browser and Sarvam.
 - Not yet done: a call with the real service (the agent has to be created at Sarvam), phone numbers, calls to customers.
+
+## Quotation designs and rules (24 December 2026)
+
+- Five template designs, business rules, file intake and editor fixes (commit `0de9b74`). Pricing tests pass; the screens were not tried signed in.
+- Lead page: the Save note button is now disabled while the note is empty, and the `isDisabled` console error is gone (BUG-027).
+- Signed in, Calls opens the voice agent page; the call desk, history and campaign tabs still run only in the demo.
