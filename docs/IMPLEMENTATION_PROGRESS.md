@@ -37,3 +37,10 @@ Added a tenant-scoped real estate workspace and an end-to-end property sales wor
 - Seeded real-estate source, qualification, simulated conversation, call and site-visit examples against the same CRM leads. The real workspace also has pending and accepted unit-linked cost-sheet examples.
 - Added a restartable presenter guide, a real-estate data reset control, UX findings, product walkthrough and team script.
 - Fresh checks: strict typecheck and lint passed. The isolated production build passed. A browser run and final screenshots are in progress; see [QA report](QA_REPORT.md) for final results and limits.
+
+## Live quotations and supplier catalogues (23 December 2026)
+
+- Signed-in workspaces read and save quotations through the backend API: versions, approval, price list and supplier price catalogues with review. The demo still uses browser data.
+- The quotation is edited on the document itself, with six themes, customer-type pricing, and a one-time setup for business details, logo, footer and watermark. PDF and Word export follow the same layout.
+- Typed, voice and photo requests become a proposed change that a person confirms; nothing is saved or sent automatically.
+- Not yet done: real file storage bucket, checks with real supplier price lists, opening the Word export in Microsoft Word.

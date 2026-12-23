@@ -2,6 +2,8 @@
 
 The application uses strict TypeScript. `src/crm.ts` provides `TenantScope` and the core CRM service. `src/business/contracts.ts` defines request and response shapes for qualification, calls, quote generation, template extraction, pricing, revisions, delivery, acceptance, operations, knowledge, owner assistance, usage and policy.
 
+> **Quotations are live (23 December 2026).** For signed-in workspaces the quotation, price list, supplier catalogue and file routes are real and documented by the backend OpenAPI (`/v1/docs`). Types come from `npm run gen:api` (`src/api/schema.d.ts`); the adapters are `src/api/{quotations,catalogues,stored-files}.ts`. The quotation and price book rows below describe the demo adapter and the original proposal.
+
 | Workflow | Proposed operation and constraints |
 | --- | --- |
 | Qualification | Save a disposition against a lead with question answers, evidence and next action. Validate against a versioned tenant questionnaire. |

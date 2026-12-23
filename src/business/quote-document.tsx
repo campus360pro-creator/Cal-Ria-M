@@ -1,23 +1,49 @@
 'use client'
-import {amountInWords} from './quote-pricing'
-import {Button} from '@/components/base/buttons/button'
-import {RiPencilLine} from '@remixicon/react'
-import {cx} from '@/utils/cx'
+import {Fragment} from 'react'
 import Image from 'next/image'
-import {dateLabel} from '../crm'
-import {calculate} from './model'
-import type {QuoteDraft,QuotePackage} from './contracts'
+import {RiAddLine,RiMoreLine} from '@remixicon/react'
+import {Button} from '@/components/base/buttons/button'
+import {Dropdown,DropdownItem,DropdownPopover,DropdownTrigger} from '@/components/base/dropdown/dropdown'
+import {cx} from '@/utils/cx'
+import {dateLabel,uid} from '../crm'
+import {blankLine} from './model'
+import {PaperNumber,PaperText} from './paper-fields'
+import {useStoredImage} from '../api/stored-files'
+import {footerLines,headerLines,WATERMARK_AT} from './quote-identity'
+import {amountInWords,calculate,lineAmounts} from './quote-pricing'
+import {onAccent} from './quote-themes'
+import type {QuoteDraft,QuoteLine,QuotePackage} from './contracts'
 
 export const inr=(amount:number)=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:2}).format(amount)
-type DocumentSection='title'|'customer'|'validity'|'lines'|'payment'|'terms'|'options'
+const measure=new Intl.NumberFormat('en-IN',{maximumFractionDigits:3})
+const PROPERTY_CHARGES=['Parking charges','Amenities charges','Floor-rise charges','Maintenance charges','Other charges']
+/** Limits of the API (packages/contracts/src/quotes.ts). */
+const MAX={rate:1e11,quantity:1e9,side:100_000,percent:100}
 
-export function DocumentPreview({brand,number,draft,pkg,onEdit}:{brand:string;number:string;draft:QuoteDraft;pkg:QuotePackage;onEdit?:(field:DocumentSection)=>void}){
- const t=draft.template, totals=calculate(draft,pkg)
- const edit=(field:DocumentSection,label:string,value:string)=>onEdit?<Button variant="ghost" size="small" className="paper-edit h-auto min-h-0 justify-start rounded-md px-1 text-start [&>span]:whitespace-normal" aria-label={label} title={label} trailingIcon={RiPencilLine} onClick={()=>onEdit(field)}>{value}</Button>:value
- return <article className={cx('quote-paper',t.typeface==='Serif'&&'paper-serif',draft.property&&'paper-property')} data-paper={t.paper} style={{'--document-accent':t.color,'--document-margin':t.margin+'px'} as React.CSSProperties}>
-  <header className={'paper-header '+(t.logoPosition==='Right'?'paper-reverse':'')}><div className="paper-brand">{t.logoData?<Image unoptimized width={90} height={32} className="paper-logo" src={t.logoData} alt={t.businessName?"":t.logoName||brand}/>:null}{t.businessName?<strong>{t.businessName}</strong>:!t.logoData?<strong>{t.logoName||brand}</strong>:null}{t.businessContact&&<small>{t.businessContact}</small>}</div><div><strong>{draft.property?'Property cost sheet':t.header}</strong><small>{number}</small></div></header>
-  <div className="paper-title"><h2>{edit('title','Edit quotation title',draft.title||'Untitled quotation')}</h2><span>{pkg.name}</span></div>
-  <dl className="paper-meta"><div><dt>Prepared for</dt><dd>{edit('customer','Edit customer details',draft.customer||'Add customer')}</dd></div><div><dt>Valid through</dt><dd>{edit('validity','Edit quotation validity',draft.validUntil?dateLabel(draft.validUntil+'T12:00:00'):'Set validity')}</dd></div></dl>
+/** Edits typed on the document. `typing` groups fast keystrokes into one undo step. */
+export type PaperEdit={change:(update:(draft:QuoteDraft)=>QuoteDraft,typing?:boolean)=>void;addFromPriceList:()=>void}
+
+export function DocumentPreview({brand,number,draft,pkg,edit}:{brand:string;number:string;draft:QuoteDraft;pkg:QuotePackage;edit?:PaperEdit}){
+ const t=draft.template,totals=calculate(draft,pkg)
+ const logo=useStoredImage(t.logoFileId)??t.logoData,mark=useStoredImage(t.watermark?.fileId),footer=footerLines(t)
+ const set=(patch:Partial<QuoteDraft>)=>edit?.change(d=>({...d,...patch}),true)
+ const setPackage=(update:(pkg:QuotePackage)=>QuotePackage,typing=false)=>edit?.change(d=>({...d,packages:d.packages.map(p=>p.id===pkg.id?update(p):p)}),typing)
+ const setLines=(update:(lines:QuoteLine[])=>QuoteLine[],typing=false)=>setPackage(p=>({...p,lines:update(p.lines)}),typing)
+ /** A titled block that is only printed when it has text, and can be filled in while editing. */
+ const block=(title:string,value:string,save:(value:string)=>void,maxLength:number,placeholder:string)=>(value||edit)&&<section className={cx('paper-document-section',!value&&'paper-empty')}>
+  <h3>{title}</h3>{edit?<PaperText label={title} value={value} onChange={save} placeholder={placeholder} maxLength={maxLength} className="paper-copy"/>:<p className="paper-copy">{value}</p>}
+ </section>
+ return <article className={cx('quote-paper',t.typeface==='Serif'&&'paper-serif',draft.property&&'paper-property',edit&&'paper-editing')} data-paper={t.paper} data-theme={t.theme} data-footer={footer.length?t.footerStyle:undefined} style={{'--document-accent':t.color,'--document-on-accent':onAccent(t.color),'--document-margin':t.margin+'px'} as React.CSSProperties}>
+  {t.watermark&&mark&&<Image unoptimized aria-hidden alt="" className="paper-watermark" src={mark} width={600} height={600} style={{insetBlockStart:WATERMARK_AT[t.watermark.position]*100+'%',inlineSize:t.watermark.scale+'%',opacity:t.watermark.opacity/100}}/>}
+  <header className={'paper-header '+(t.logoPosition==='Right'?'paper-reverse':'')}>
+   <div className="paper-brand">{logo?<Image unoptimized width={90} height={32} className="paper-logo" src={logo} alt={t.businessName?'':t.logoName||brand}/>:null}{t.businessName?<strong>{t.businessName}</strong>:!logo?<strong>{t.logoName||brand}</strong>:null}{headerLines(t).map(line=><small key={line}>{line}</small>)}</div>
+   <div className="paper-kind"><strong>{draft.property?'Property cost sheet':t.header}</strong><small>{number}</small></div>
+  </header>
+  <div className="paper-title"><h2>{edit?<PaperText label="Quotation title" value={draft.title} onChange={title=>set({title})} placeholder="Quotation title" maxLength={200}/>:draft.title||'Untitled quotation'}</h2>{draft.packages.length>1&&<span>{pkg.name}</span>}</div>
+  <dl className="paper-meta">
+   <div><dt>Prepared for</dt><dd>{edit?<PaperText label="Customer name" value={draft.customer} onChange={customer=>set({customer})} placeholder="Customer name" maxLength={200}/>:draft.customer||'—'}</dd></div>
+   <div><dt>Valid through</dt><dd>{edit?<><input type="date" className="paper-input paper-date" aria-label="Valid through" value={draft.validUntil} onChange={e=>set({validUntil:e.target.value})}/><span className="paper-print">{draft.validUntil&&dateLabel(draft.validUntil+'T12:00:00')}</span></>:draft.validUntil?dateLabel(draft.validUntil+'T12:00:00'):'—'}</dd></div>
+  </dl>
   {draft.property&&<section className="paper-property-summary">
    {draft.property.image&&<Image unoptimized src={draft.property.image} alt={draft.property.projectName} width={640} height={320}/>}
    <div>
@@ -30,18 +56,81 @@ export function DocumentPreview({brand,number,draft,pkg,onEdit}:{brand:string;nu
     </dl>
    </div>
   </section>}
-  {draft.requirements&&<p className="paper-copy">{draft.requirements}</p>}
-  <div className="paper-section-heading"><h3>{draft.property?'Property price and charges':'Items and pricing'}</h3>{onEdit&&edit('lines','Edit line items','Edit items')}</div>
-  <div className="table-wrap"><table><thead><tr><th scope="col">Description</th><th scope="col">Qty</th><th scope="col">Rate</th>{t.showTax&&<th scope="col">Tax</th>}</tr></thead><tbody>{pkg.lines.map(line=><tr key={line.id}><td>{line.description||'Add an item'}{line.optional&&<small>Optional · excluded</small>}{line.specification&&<small>{line.specification}</small>}</td><td>{line.quantity} {line.unit}</td><td>{line.rate===null?'Pending':inr(line.rate)}</td>{t.showTax&&<td>{line.tax===null?'Pending':line.tax+'%'}</td>}</tr>)}</tbody></table></div>
-  <dl className="paper-totals"><div><dt>Subtotal</dt><dd>{inr(totals.subtotal)}</dd></div>{totals.discount!==0&&<div><dt>Discount</dt><dd>{inr(totals.discount)}</dd></div>}{totals.taxes.filter(x=>x.amount!==0).map(x=><div key={x.rate}><dt>Tax at {x.rate}%</dt><dd>{inr(x.amount)}</dd></div>)}{totals.rounding!==0&&<div><dt>Rounding</dt><dd>{inr(totals.rounding)}</dd></div>}<div className="paper-total"><dt>Grand total</dt><dd>{inr(totals.total)}</dd></div>{draft.advance>0&&<><div><dt>Advance</dt><dd>{inr(draft.advance)}</dd></div><div><dt>Balance</dt><dd>{inr(totals.due)}</dd></div></>}</dl>
+  {edit?<PaperText label="Customer requirements" value={draft.requirements} onChange={requirements=>set({requirements})} placeholder="Add an introduction or the customer’s requirement" maxLength={4000} className={cx('paper-copy',!draft.requirements&&'paper-empty')}/>:draft.requirements&&<p className="paper-copy">{draft.requirements}</p>}
+  <h3 className="paper-section-heading">{draft.property?'Property price and charges':'Items and pricing'}</h3>
+  <LineTable draft={draft} pkg={pkg} setLines={edit&&setLines}/>
+  {edit&&<div className="paper-tools">
+   <Button size="small" variant="secondary" leadingIcon={RiAddLine} onClick={()=>setLines(lines=>[...lines,{...blankLine(),section:lines.at(-1)?.section}])}>Add item</Button>
+   <Button size="small" variant="ghost" onClick={edit.addFromPriceList}>Add from price list</Button>
+   {draft.property&&<Dropdown><DropdownTrigger className="button">Add property charge</DropdownTrigger><DropdownPopover aria-label="Property charge categories">{PROPERTY_CHARGES.map(description=><DropdownItem key={description} onSelect={()=>setLines(lines=>[...lines,{...blankLine(),description}])}>{description}</DropdownItem>)}</DropdownPopover></Dropdown>}
+  </div>}
+  <dl className="paper-totals">
+   <div><dt>Subtotal{draft.taxInclusive?' before tax':''}</dt><dd>{inr(totals.subtotal)}</dd></div>
+   {totals.itemDiscount!==0&&<div><dt>Item discounts</dt><dd>−{inr(totals.itemDiscount)}</dd></div>}
+   {(edit||draft.discount>0)&&<div className={draft.discount?undefined:'paper-empty'}><dt>Overall discount {edit?<PaperNumber label="Overall discount percent" value={draft.discount} max={MAX.percent} onChange={value=>set({discount:value??0})}/>:draft.discount}%</dt><dd>−{inr(totals.overallDiscount)}</dd></div>}
+   {totals.taxes.filter(x=>x.amount!==0).map(x=><div key={x.rate}><dt>GST at {x.rate}%</dt><dd>{inr(x.amount)}</dd></div>)}
+   {totals.rounding!==0&&<div><dt>Rounding</dt><dd>{inr(totals.rounding)}</dd></div>}
+   <div className="paper-total"><dt>Grand total</dt><dd>{inr(totals.total)}</dd></div>
+   {totals.discount>0&&<div className="paper-saving"><dt>You save</dt><dd>{inr(totals.discount)} ({measure.format(Math.round(totals.discount/totals.subtotal*1000)/10)}%)</dd></div>}
+   {draft.advance>0&&<><div><dt>Advance</dt><dd>{inr(draft.advance)}</dd></div><div><dt>Balance</dt><dd>{inr(totals.due)}</dd></div></>}
+  </dl>
   <p className="paper-copy">Amount in words · {amountInWords(totals.total)}</p>
-  {(draft.milestones||onEdit)&&<section className="paper-document-section"><div className="paper-section-heading"><h3>Payment schedule</h3>{onEdit&&edit('payment','Edit payment schedule',draft.milestones?'Edit':'Add schedule')}</div>{draft.milestones&&<p className="paper-copy">{draft.milestones}</p>}</section>}
-  {pkg.warranty&&<section className="paper-document-section"><h3>Warranty</h3><p className="paper-copy">{pkg.warranty}</p></section>}
-  {(draft.terms||onEdit)&&<section className="paper-document-section"><div className="paper-section-heading"><h3>Terms and conditions</h3>{onEdit&&edit('terms','Edit terms',draft.terms?'Edit':'Add terms')}</div>{draft.terms&&<p className="paper-copy">{draft.terms}</p>}</section>}
-  {draft.notes&&<section className="paper-document-section"><h3>Notes</h3><p className="paper-copy">{draft.notes}</p></section>}
-  {onEdit&&<div className="paper-utility">{edit('options','Quotation settings','Quotation settings')}</div>}
+  {block('Payment schedule',draft.milestones,milestones=>set({milestones}),1000,'For example: 50% advance, 50% on delivery')}
+  {block('Warranty',pkg.warranty,warranty=>setPackage(p=>({...p,warranty}),true),2000,'Add a warranty')}
+  {block('Terms and conditions',draft.terms,terms=>set({terms}),4000,'Add terms')}
+  {block('Notes',draft.notes,notes=>set({notes}),4000,'Add a note')}
+  {t.bankDetails&&<section className="paper-document-section"><h3>Bank details</h3><p className="paper-copy">{t.bankDetails}</p></section>}
   <footer><span>{t.footer}</span><span>{t.signature}</span></footer>
+  {footer.length>0&&<div className="paper-page-footer" role="group" aria-label="Page footer">{footer.map(line=><span key={line}>{line}</span>)}</div>}
  </article>
+}
+
+function LineTable({draft,pkg,setLines}:{draft:QuoteDraft;pkg:QuotePackage;setLines?:(update:(lines:QuoteLine[])=>QuoteLine[],typing?:boolean)=>void}){
+ const showTax=draft.template.showTax,showDiscount=!!setLines||pkg.lines.some(l=>l.discount>0)
+ const columns=4+Number(showTax)+Number(showDiscount)+Number(!!setLines)
+ const update=(id:string,patch:Partial<QuoteLine>,typing=true)=>setLines?.(lines=>lines.map(l=>l.id===id?{...l,...patch}:l),typing)
+ const rename=(from:number,section:string)=>setLines?.(lines=>{
+  // The heading belongs to every following line that shares it.
+  let end=from
+  while(end<lines.length&&lines[end].section===lines[from].section)end++
+  return lines.map((l,i)=>i>=from&&i<end?{...l,section}:l)
+ },true)
+ const move=(index:number,by:number)=>setLines?.(lines=>{const next=[...lines];const [line]=next.splice(index,1);next.splice(index+by,0,line);return next})
+ return <div className="table-wrap" role="region" aria-label="Quoted items" tabIndex={setLines?undefined:0}><table className="paper-lines">
+  <thead><tr><th scope="col">Description</th><th scope="col">Qty</th><th scope="col">Rate</th>{showDiscount&&<th scope="col">Discount</th>}{showTax&&<th scope="col">GST</th>}<th scope="col">Amount</th>{setLines&&<th scope="col" className="paper-actions"><span className="sr-only">Item actions</span></th>}</tr></thead>
+  <tbody>{pkg.lines.map((line,index)=>{
+   const n=index+1,amounts=lineAmounts(line),sized=!!line.length&&!!line.width
+   const heading=line.section!==undefined&&line.section!==pkg.lines[index-1]?.section
+   return <Fragment key={line.id}>
+    {heading&&<tr className="paper-group"><th colSpan={columns} scope="colgroup">{setLines?<PaperText label={`Heading above item ${n}`} value={line.section??''} onChange={value=>rename(index,value)} placeholder="Heading, such as a room" maxLength={120}/>:line.section}</th></tr>}
+    <tr>
+     <td>{setLines?<>
+       <PaperText label={`Item ${n} description`} value={line.description} onChange={description=>update(line.id,{description})} placeholder="Describe the item" maxLength={500}/>
+       <PaperText label={`Item ${n} specification`} value={line.specification} onChange={specification=>update(line.id,{specification})} placeholder="Add details" maxLength={2000} className={cx('paper-detail',!line.specification&&'paper-empty')}/>
+       {line.hsn!==undefined&&<small>HSN <PaperText label={`Item ${n} HSN code`} value={line.hsn} onChange={hsn=>update(line.id,{hsn})} placeholder="code" maxLength={20}/></small>}
+      </>:<>{line.description||'—'}{line.specification&&<small>{line.specification}</small>}{line.hsn&&<small>HSN {line.hsn}</small>}</>}
+      {line.optional&&<small>Optional · not in the total</small>}</td>
+     <td>{setLines?<span className="paper-pair"><PaperNumber label={`Item ${n} quantity`} value={line.quantity||null} max={MAX.quantity} onChange={value=>update(line.id,{quantity:value??0})}/><PaperText label={`Item ${n} unit`} value={line.unit} onChange={unit=>update(line.id,{unit})} placeholder="unit" maxLength={30}/></span>:<>{measure.format(line.quantity)}{sized?' ×':' '+line.unit}</>}
+      {setLines&&line.length!==undefined&&line.length!==null||setLines&&line.width!==undefined&&line.width!==null?<small className="paper-pair"><PaperNumber label={`Item ${n} length`} value={line.length||null} max={MAX.side} placeholder="L" onChange={length=>update(line.id,{length:length??0})}/>×<PaperNumber label={`Item ${n} width`} value={line.width||null} max={MAX.side} placeholder="W" onChange={width=>update(line.id,{width:width??0})}/></small>:sized&&<small>{line.length} × {line.width}</small>}
+      {sized&&<small>= {measure.format(line.quantity*line.length!*line.width!)} {line.unit}</small>}</td>
+     <td>{setLines?<PaperNumber label={`Item ${n} rate`} value={line.rate} max={MAX.rate} placeholder="Rate" onChange={rate=>update(line.id,{rate,priceSource:'Manual entry',listRate:line.priceItemId?line.rate??undefined:line.listRate,priceItemId:undefined,origin:undefined})}/>:line.rate===null?'To confirm':inr(line.rate)}</td>
+     {showDiscount&&<td>{setLines?<><PaperNumber label={`Item ${n} discount`} value={line.discount} max={MAX.percent} onChange={value=>update(line.id,{discount:value??0})}/>%</>:line.discount?line.discount+'%':'—'}{amounts.discount>0&&<small>−{inr(amounts.discount)}</small>}</td>}
+     {showTax&&<td>{setLines?<><PaperNumber label={`Item ${n} tax`} value={line.tax} max={MAX.percent} onChange={tax=>update(line.id,{tax})}/>%</>:line.tax===null?'To confirm':line.tax+'%'}</td>}
+     <td>{line.rate===null?'—':inr(amounts.amount)}</td>
+     {setLines&&<td className="paper-actions"><Dropdown><DropdownTrigger aria-label={`Actions for item ${n}`} className="paper-menu"><RiMoreLine size={16} aria-hidden/></DropdownTrigger><DropdownPopover variant="compact" aria-label="Item actions">
+      <DropdownItem onSelect={()=>setLines(lines=>lines.toSpliced(index+1,0,{...line,id:uid()}))}>Duplicate item</DropdownItem>
+      {index>0&&<DropdownItem onSelect={()=>move(index,-1)}>Move up</DropdownItem>}
+      {index<pkg.lines.length-1&&<DropdownItem onSelect={()=>move(index,1)}>Move down</DropdownItem>}
+      {!heading&&<DropdownItem onSelect={()=>rename(index,'New section')}>Add a heading above</DropdownItem>}
+      {line.length==null&&line.width==null?<DropdownItem onSelect={()=>update(line.id,{length:0,width:0},false)}>Price by length × width</DropdownItem>:<DropdownItem onSelect={()=>update(line.id,{length:null,width:null},false)}>Remove length × width</DropdownItem>}
+      {line.hsn===undefined&&<DropdownItem onSelect={()=>update(line.id,{hsn:''},false)}>Add HSN code</DropdownItem>}
+      <DropdownItem onSelect={()=>update(line.id,{optional:!line.optional},false)}>{line.optional?'Include in the total':'Make optional'}</DropdownItem>
+      {pkg.lines.length>1&&<DropdownItem onSelect={()=>setLines(lines=>lines.filter(l=>l.id!==line.id))}>Remove item</DropdownItem>}
+     </DropdownPopover></Dropdown></td>}
+    </tr>
+   </Fragment>
+  })}</tbody>
+ </table></div>
 }
 
 export function PackageComparison({draft}:{draft:QuoteDraft}){

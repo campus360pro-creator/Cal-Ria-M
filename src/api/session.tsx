@@ -2,6 +2,7 @@
 import {QueryClient,QueryClientProvider,useMutation,useQuery,useQueryClient} from '@tanstack/react-query'
 import {createContext,useContext,useEffect,useState,type ReactNode} from 'react'
 import {api,ApiError,keys,type Res} from './client'
+import {forgetStoredImages} from './stored-files'
 
 export type Session = Res<'me'>
 export type Unit = Res<'businessUnitList'>['items'][number]
@@ -57,6 +58,9 @@ export function useSignOut(){
  return useMutation({mutationFn:()=>api('POST','/v1/auth/logout'),onSettled:()=>{
   // Tell mounted observers there is no session (clear() alone leaves them showing the old user), then drop the rest.
   localStorage.removeItem(SIGNED_IN)
+  // Unsaved quotation drafts kept for recovery hold customer details.
+  for(const key of Object.keys(localStorage))if(key.startsWith('quotation-recovery:'))localStorage.removeItem(key)
+  forgetStoredImages()
   client.setQueryData(keys.me,null)
   client.removeQueries({predicate:q=>q.queryKey[0]!==keys.me[0]})
  }})
