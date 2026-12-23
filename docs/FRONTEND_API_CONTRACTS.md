@@ -4,6 +4,8 @@ The application uses strict TypeScript. `src/crm.ts` provides `TenantScope` and 
 
 > **Quotations are live (23 December 2026).** For signed-in workspaces the quotation, price list, supplier catalogue and file routes are real and documented by the backend OpenAPI (`/v1/docs`). Types come from `npm run gen:api` (`src/api/schema.d.ts`); the adapters are `src/api/{quotations,catalogues,stored-files}.ts`. The quotation and price book rows below describe the demo adapter and the original proposal.
 
+> **The calling agent is live for tests (23 December 2026).** Signed-in Calls and Voice agent pages use `src/api/voice.ts` and the `/voice` routes. A test call goes: start (our API) → single-use address (our API, asked for by `@sarvam/voice-agents-sdk`) → audio straight between browser and Sarvam → save and review (our API). The Sarvam key is never in the browser. The Calls row below describes the demo adapter.
+
 | Workflow | Proposed operation and constraints |
 | --- | --- |
 | Qualification | Save a disposition against a lead with question answers, evidence and next action. Validate against a versioned tenant questionnaire. |

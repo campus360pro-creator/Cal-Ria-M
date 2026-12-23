@@ -1,0 +1,53 @@
+'use client'
+import {useQuery,useQueryClient} from '@tanstack/react-query'
+import {api,keys,type Req,type Res} from './client'
+import {allPages} from './paging'
+import {smallPhoto,PHOTO} from './quotations'
+import {useLive} from './session'
+import {asBase64} from './stored-files'
+
+export type VoiceSetup = Res<'voiceSetup'>
+export type VoiceProfile = VoiceSetup['profile']
+export type VoiceLanguage = VoiceProfile['startLanguage']
+export type VoiceKnowledge = Res<'voiceKnowledgeList'>['items'][number]
+export type KnowledgeInput = Req<'voiceKnowledgeCreate'>
+export type TestCall = Res<'voiceTestCallList'>['items'][number]
+export type StartedCall = Res<'voiceTestCallStart'>
+export type TestCallResult = Req<'voiceTestCallFinish'>
+
+const LEVELS = ['none','view','edit','manage']
+
+/** The calling agent of the signed-in business unit. Null in demo mode. */
+export function useVoice(){
+ const live = useLive(), client = useQueryClient()
+ const unitId = live?.unit.id??'', base = `/v1/business-units/${unitId}`, voice = `${base}/voice`
+ const key = [...keys.unit(live?.session.org.id??'',unitId),'voice']
+ const can = (module:'voice'|'settings',level:string) => LEVELS.indexOf(live?.session.permissions[module]??'none')>=LEVELS.indexOf(level)
+ const enabled = Boolean(live)&&can('voice','view')
+ const setup = useQuery({queryKey:[...key,'setup'],enabled,queryFn:()=>api<VoiceSetup>('GET',`${voice}/setup`)})
+ const knowledge = useQuery({queryKey:[...key,'knowledge'],enabled,queryFn:()=>allPages<VoiceKnowledge>(`${voice}/knowledge`,{},500)})
+ const calls = useQuery({queryKey:[...key,'calls'],enabled,queryFn:()=>api<Res<'voiceTestCallList'>>('GET',`${voice}/test-calls`,{query:{limit:50}})})
+ if(!live) return null
+ const run = async<T,>(work:Promise<T>) => {try{return await work}finally{await client.invalidateQueries({queryKey:key})}}
+ return {
+  unitName:live.unit.name,userId:live.session.user.id,
+  canView:can('voice','view'),canEdit:can('voice','edit'),canSetUp:can('settings','manage'),
+  setup:setup.data,knowledge:knowledge.data??[],calls:calls.data?.items??[],
+  loading:setup.isPending||knowledge.isPending||calls.isPending,error:setup.error??knowledge.error??calls.error,
+  saveProfile:(profile:VoiceProfile) => run(api('PUT',`${base}/settings/voice_profile`,{body:{value:profile}})),
+  /** Text of a file or photo, for a person to check before it is saved. */
+  read:async(file:File) => {
+   const photo = PHOTO.test(file.name)
+   return api<Res<'voiceKnowledgeRead'>>('POST',`${voice}/knowledge/read`,{body:{fileName:photo?file.name.replace(PHOTO,'.jpg'):file.name,data:await asBase64(photo?await smallPhoto(file):file)}})
+  },
+  addKnowledge:(body:KnowledgeInput) => run(api<VoiceKnowledge>('POST',`${voice}/knowledge`,{body})),
+  updateKnowledge:(k:VoiceKnowledge,body:KnowledgeInput) => run(api<VoiceKnowledge>('PUT',`${voice}/knowledge/${k.id}`,{ifMatch:k.rowVersion,body})),
+  removeKnowledge:(id:string) => run(api('DELETE',`${voice}/knowledge/${id}`)),
+  startCall:(language:VoiceLanguage) => api<StartedCall>('POST',`${voice}/test-calls`,{body:{language}}),
+  /** Where Sarvam's SDK asks for the address of a call. */
+  connectBase:(callId:string) => `/api${voice}/test-calls/${callId}/`,
+  finishCall:(callId:string,body:TestCallResult) => run(api<TestCall>('POST',`${voice}/test-calls/${callId}/finish`,{body})),
+  reviewCall:(callId:string) => run(api<TestCall>('POST',`${voice}/test-calls/${callId}/review`)),
+ }
+}
+export type Voice = NonNullable<ReturnType<typeof useVoice>>

@@ -48,11 +48,11 @@ const toPriceInput = (p:PriceItem):PriceInput => ({
  length:p.length||null,width:p.width||null,tierRatesPaise:Object.fromEntries(Object.entries(p.tierRates??{}).map(([k,v])=>[k,paise(v)])),
 })
 
-const PHOTO = /\.(png|jpe?g|webp)$/i
+export const PHOTO = /\.(png|jpe?g|webp)$/i
 /** Longest side sent for reading: enough for handwriting, a fraction of a phone photo's size. */
 const PHOTO_SIDE = 2000
 /** Redraws a photo smaller. This also drops its metadata, such as where it was taken. */
-async function smallPhoto(file:File){
+export async function smallPhoto(file:File){
  const image = await createImageBitmap(file).catch(()=>{throw Error('This photo could not be opened. Use a JPG or PNG.')})
  const ratio = Math.min(1,PHOTO_SIDE/Math.max(image.width,image.height))
  const canvas = document.createElement('canvas')

@@ -44,3 +44,9 @@ Added a tenant-scoped real estate workspace and an end-to-end property sales wor
 - The quotation is edited on the document itself, with six themes, customer-type pricing, and a one-time setup for business details, logo, footer and watermark. PDF and Word export follow the same layout.
 - Typed, voice and photo requests become a proposed change that a person confirms; nothing is saved or sent automatically.
 - Not yet done: real file storage bucket, checks with real supplier price lists, opening the Word export in Microsoft Word.
+
+## Calling agent (23 December 2026)
+
+- For signed-in workspaces the Calls and Voice agent pages open the calling agent: setup, its own knowledge from files, photos or text, live test calls in the browser, reply times, and a review that lists what the knowledge is missing. The demo keeps the simulator.
+- `src/business/voice-{desk,setup,knowledge,review,session,timing}` and `src/api/voice.ts`; audio through `@sarvam/voice-agents-sdk`, straight between browser and Sarvam.
+- Not yet done: a call with the real service (the agent has to be created at Sarvam), phone numbers, calls to customers.

@@ -1580,6 +1580,178 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/business-units/{unitId}/voice/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calling agent setup
+         * @description The agent's profile, whether the voice engine and the file reader are configured, and how much of the knowledge limit is used. Save the profile with PUT …/settings/voice_profile (settings manage).
+         */
+        get: operations["voiceSetup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/voice/knowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what the calling agent knows
+         * @description Newest first. Separate from supplier catalogues and quotations: calls use nothing else.
+         */
+        get: operations["voiceKnowledgeList"];
+        put?: never;
+        /**
+         * Add to what the calling agent knows
+         * @description Used from the next call. 422 when the sources in use would pass the limit.
+         */
+        post: operations["voiceKnowledgeCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/voice/knowledge/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a file as text for the knowledge
+         * @description PDF (scanned pages too), Word, Excel, CSV, text or a photo, up to 10 MB. Returns the text to check and correct; nothing is stored. Photos and scanned pages are sent to the AI provider. Up to 40 files in 10 minutes. 400 for an unsupported or damaged file, 422 when nothing could be read, 503 without a provider.
+         */
+        post: operations["voiceKnowledgeRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/voice/knowledge/{knowledgeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a knowledge source, or turn it on or off
+         * @description Needs If-Match; 409 when someone else changed it. Used from the next call. 422 when the sources in use would pass the limit.
+         */
+        put: operations["voiceKnowledgeUpdate"];
+        post?: never;
+        /**
+         * Remove a knowledge source
+         * @description Soft delete. Test calls already made keep the title of what they used.
+         */
+        delete: operations["voiceKnowledgeRemove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/voice/test-calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List test calls
+         * @description Newest first, with transcript, reply times and review.
+         */
+        get: operations["voiceTestCallList"];
+        put?: never;
+        /**
+         * Prepare a test call in the browser
+         * @description Freezes the setup and knowledge for this call and returns what the browser sends the voice engine first. No customer record is involved. Billing by the engine starts when the call connects. Up to 20 in 10 minutes per member. 503 when the engine is not configured.
+         */
+        post: operations["voiceTestCallStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/voice/test-calls/{callId}/orgs/crm/workspaces/crm/apps/agent/url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Single-use address of the voice session
+         * @description Called by Sarvam's browser SDK, which fixes the end of this path. Only for the member who prepared the call, once, within 5 minutes; otherwise 409. The engine's API key stays on the server.
+         */
+        get: operations["voiceTestCallConnect"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/voice/test-calls/{callId}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a test call when it ends
+         * @description Transcript and reply times as measured in the browser. Only for the member who made the call. Saving again returns the saved call unchanged.
+         */
+        post: operations["voiceTestCallFinish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/voice/test-calls/{callId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review a test call against the knowledge
+         * @description Summarises the call and lists questions the knowledge does not answer and statements it does not support. Phone numbers, emails and labelled names are hidden from the provider. A finished review is returned as it is. 422 when nothing was said, 429, 503.
+         */
+        post: operations["voiceTestCallReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/business-units/{unitId}/qualifications/queue": {
         parameters: {
             query?: never;
@@ -8958,6 +9130,672 @@ export interface operations {
             };
         };
     };
+    voiceSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        profile: {
+                            configured: boolean;
+                            businessName: string;
+                            agentName: string;
+                            about: string;
+                            goal: string;
+                            questions: string[];
+                            rules: string;
+                            handover: string;
+                            /** @enum {string} */
+                            startLanguage: "Telugu" | "Hindi" | "English";
+                            greetings: {
+                                Telugu: string;
+                                Hindi: string;
+                                English: string;
+                            };
+                            maxMinutes: number;
+                        };
+                        /** @enum {string} */
+                        engine: "ready" | "no_key" | "no_agent";
+                        readerReady: boolean;
+                        knowledgeChars: number;
+                        knowledgeLimit: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceKnowledgeList: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            text: string;
+                            fileName: string | null;
+                            inUse: boolean;
+                            rowVersion: number;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceKnowledgeCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                    text: string;
+                    /** @default null */
+                    fileName?: string | null;
+                    /** @default true */
+                    inUse?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        title: string;
+                        text: string;
+                        fileName: string | null;
+                        inUse: boolean;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceKnowledgeRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    fileName: string;
+                    /** Format: base64 */
+                    data: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        text: string;
+                        truncated: boolean;
+                        fromImage: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceKnowledgeUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                knowledgeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                    text: string;
+                    /** @default null */
+                    fileName?: string | null;
+                    /** @default true */
+                    inUse?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        title: string;
+                        text: string;
+                        fileName: string | null;
+                        inUse: boolean;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceKnowledgeRemove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                knowledgeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceTestCallList: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            status: "ready" | "in_progress" | "completed";
+                            /** @enum {string} */
+                            language: "Telugu" | "Hindi" | "English";
+                            startedBy: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            durationMs: number | null;
+                            endReason: ("caller" | "agent" | "time_limit" | "connection") | null;
+                            metrics: {
+                                replyMs: number[];
+                                interruptions: number;
+                            } | null;
+                            review: {
+                                summary: string;
+                                /** @enum {string} */
+                                mood: "interested" | "neutral" | "unsure" | "frustrated";
+                                answers: {
+                                    question: string;
+                                    answer: string;
+                                }[];
+                                unanswered: string[];
+                                unsupported: string[];
+                            } | null;
+                            transcript: {
+                                /** @enum {string} */
+                                speaker: "caller" | "agent";
+                                text: string;
+                                atMs: number;
+                            }[];
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceTestCallStart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    language: "Telugu" | "Hindi" | "English";
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        call: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            status: "ready" | "in_progress" | "completed";
+                            /** @enum {string} */
+                            language: "Telugu" | "Hindi" | "English";
+                            startedBy: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            durationMs: number | null;
+                            endReason: ("caller" | "agent" | "time_limit" | "connection") | null;
+                            metrics: {
+                                replyMs: number[];
+                                interruptions: number;
+                            } | null;
+                            review: {
+                                summary: string;
+                                /** @enum {string} */
+                                mood: "interested" | "neutral" | "unsure" | "frustrated";
+                                answers: {
+                                    question: string;
+                                    answer: string;
+                                }[];
+                                unanswered: string[];
+                                unsupported: string[];
+                            } | null;
+                            transcript: {
+                                /** @enum {string} */
+                                speaker: "caller" | "agent";
+                                text: string;
+                                atMs: number;
+                            }[];
+                        };
+                        start: {
+                            greeting: string;
+                            /** @enum {string} */
+                            language: "Telugu" | "Hindi" | "English";
+                            variables: {
+                                [key: string]: string;
+                            };
+                        };
+                        maxMinutes: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceTestCallConnect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                callId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uri */
+                        url: string;
+                        reference_id: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceTestCallFinish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                callId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    providerId: string | null;
+                    durationMs: number;
+                    /** @enum {string} */
+                    endReason: "caller" | "agent" | "time_limit" | "connection";
+                    transcript: {
+                        /** @enum {string} */
+                        speaker: "caller" | "agent";
+                        text: string;
+                        atMs: number;
+                    }[];
+                    metrics: {
+                        replyMs: number[];
+                        interruptions: number;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "ready" | "in_progress" | "completed";
+                        /** @enum {string} */
+                        language: "Telugu" | "Hindi" | "English";
+                        startedBy: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        durationMs: number | null;
+                        endReason: ("caller" | "agent" | "time_limit" | "connection") | null;
+                        metrics: {
+                            replyMs: number[];
+                            interruptions: number;
+                        } | null;
+                        review: {
+                            summary: string;
+                            /** @enum {string} */
+                            mood: "interested" | "neutral" | "unsure" | "frustrated";
+                            answers: {
+                                question: string;
+                                answer: string;
+                            }[];
+                            unanswered: string[];
+                            unsupported: string[];
+                        } | null;
+                        transcript: {
+                            /** @enum {string} */
+                            speaker: "caller" | "agent";
+                            text: string;
+                            atMs: number;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceTestCallReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                callId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "ready" | "in_progress" | "completed";
+                        /** @enum {string} */
+                        language: "Telugu" | "Hindi" | "English";
+                        startedBy: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        durationMs: number | null;
+                        endReason: ("caller" | "agent" | "time_limit" | "connection") | null;
+                        metrics: {
+                            replyMs: number[];
+                            interruptions: number;
+                        } | null;
+                        review: {
+                            summary: string;
+                            /** @enum {string} */
+                            mood: "interested" | "neutral" | "unsure" | "frustrated";
+                            answers: {
+                                question: string;
+                                answer: string;
+                            }[];
+                            unanswered: string[];
+                            unsupported: string[];
+                        } | null;
+                        transcript: {
+                            /** @enum {string} */
+                            speaker: "caller" | "agent";
+                            text: string;
+                            atMs: number;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     qualificationQueue: {
         parameters: {
             query?: {
@@ -9365,7 +10203,7 @@ export interface operations {
             header?: never;
             path: {
                 unitId: string;
-                key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "notification_defaults";
+                key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "voice_profile" | "notification_defaults";
             };
             cookie?: never;
         };
@@ -9379,7 +10217,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "notification_defaults";
+                        key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "voice_profile" | "notification_defaults";
                         value: {
                             [key: string]: unknown;
                         };
@@ -9409,7 +10247,7 @@ export interface operations {
             header?: never;
             path: {
                 unitId: string;
-                key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "notification_defaults";
+                key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "voice_profile" | "notification_defaults";
             };
             cookie?: never;
         };
@@ -9431,7 +10269,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "notification_defaults";
+                        key: "navigation" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "voice_profile" | "notification_defaults";
                         value: {
                             [key: string]: unknown;
                         };

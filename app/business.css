@@ -251,3 +251,7 @@ ul.business-warning{padding-left:25px}
  .quotation-mobile-customer{display:block;color:var(--color-text-secondary)}
  .quotation-records tbody td:nth-child(8) .button{width:2.25rem;padding:0;justify-content:center}
 }
+
+/* The calling agent's test desk: no queue column. */
+.cd.va{grid-template-columns:minmax(0,1fr) 300px}
+@media (max-width:900px){.cd.va{grid-template-columns:1fr}}
