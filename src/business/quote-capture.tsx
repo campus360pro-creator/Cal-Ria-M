@@ -7,7 +7,7 @@ import {inputElementClassName} from '@/components/base/input/input'
 import {RiAttachment2,RiImageAddLine,RiMicLine,RiSendPlaneLine,RiStopCircleLine} from '@remixicon/react'
 import {cx} from '@/utils/cx'
 
-export function QuoteCapture({value,onChange,onSubmit,busy=false,initialAttachments=[],onAttachmentsChange,label='Quote instructions',submitLabel='Propose changes',compact=false,read}:{
+export function QuoteCapture({value,onChange,onSubmit,busy=false,initialAttachments=[],onAttachmentsChange,label='Quote instructions',submitLabel='Propose changes',compact=false,read,local=false}:{
  value:string
  onChange:(value:string)=>void
  onSubmit:(attachments:File[])=>void
@@ -18,6 +18,8 @@ export function QuoteCapture({value,onChange,onSubmit,busy=false,initialAttachme
  submitLabel?:string
  compact?:boolean
  /** Turns a file into text for the box. Without it (demo) files are only listed. */
+ /** Files are read in the browser and nothing is sent to an AI. */
+ local?:boolean
  read?:(file:File)=>Promise<{kind:'text'|'photo'|'voice';text:string;truncated:boolean}>
 }){
  const [reading,setReading]=useState(''),[notice,setNotice]=useState('')
@@ -101,7 +103,7 @@ export function QuoteCapture({value,onChange,onSubmit,busy=false,initialAttachme
   </section>}
   {files.length>0&&<ul aria-label="Attached references" className="flex flex-wrap gap-2">{files.map((file,index)=><li key={index} className="flex min-w-0 items-center gap-1 rounded-full bg-background-secondary-default ps-3"><span className="truncate text-caption-1-semibold">{file.name}</span><Button size="small" variant="ghost" onClick={()=>replaceFiles(files.filter((_,i)=>i!==index))} aria-label={'Remove '+file.name}>Remove</Button></li>)}</ul>}
   {expanded&&<FileUpload allowedExtensions={expanded==='images'?['png','jpg','jpeg','webp']:['png','jpg','jpeg','webp','pdf','docx',...(read?['xlsx']:[]),'txt','csv','mp3','wav','m4a','webm','ogg']} maxBytes={10*1024*1024} onUploadComplete={file=>void add(file)}/>}
-  {expanded&&read&&<p className="text-body-2-regular text-text-secondary">Names and phone numbers are hidden from typed text and documents before the AI sees them. Photos and recordings are sent as they are.</p>}
+  {expanded&&read&&!local&&<p className="text-body-2-regular text-text-secondary">Names and phone numbers are hidden from typed text and documents before the AI sees them. Photos and recordings are sent as they are.</p>}
   {(reading||notice)&&<p role="status" className="text-body-2-regular text-text-secondary">{reading?'Reading '+reading+'…':notice}</p>}
   {error&&<p role="alert" className="text-body-2-regular text-text-error-primary">{error}</p>}
   <div className="flex flex-wrap items-center gap-2">

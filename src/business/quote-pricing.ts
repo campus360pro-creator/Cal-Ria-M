@@ -57,43 +57,55 @@ export function lineAmounts(line:QuoteLine){
 }
 
 export function calculate(draft:QuoteDraft,pkg:QuotePackage):Calculation {
- let subtotal=0n,itemDiscount=0n,overallDiscount=0n,tax=0n
+ let subtotal=0n,itemDiscount=0n,categoryDiscount=0n,overallDiscount=0n,tax=0n
  const taxes=new Map<number,bigint>()
  for(const line of pkg.lines.filter(item=>!item.optional)){
   const rate=line.tax??0
   const [taxRate,taxScale]=decimal(rate)
   const gross=grossPaise(line)
   const base=draft.taxInclusive?rounded(gross*100n*taxScale,100n*taxScale+taxRate):gross
+  // Item, then customer category (not on a fixed category price), then the overall discount.
   const discounted=less(base,line.discount)
-  const net=less(discounted,draft.discount)
+  const categorised=line.fixedPrice?discounted:less(discounted,draft.categoryDiscount?.percent??0)
+  const net=less(categorised,draft.discount)
   const part=rounded(net*taxRate,100n*taxScale)
   subtotal+=base
   itemDiscount+=base-discounted
-  overallDiscount+=discounted-net
+  categoryDiscount+=discounted-categorised
+  overallDiscount+=categorised-net
   tax+=part
   taxes.set(rate,(taxes.get(rate)??0n)+part)
  }
- const discount=itemDiscount+overallDiscount
+ const discount=itemDiscount+categoryDiscount+overallDiscount
  const raw=subtotal-discount+tax
  const total=draft.round?rounded(raw,100n)*100n:raw
  const [advance,advanceScale]=decimal(draft.advance)
  const advancePaise=rounded(advance*100n,advanceScale)
  const money=(paise:bigint)=>Number(paise)/100
- return {subtotal:money(subtotal),discount:money(discount),itemDiscount:money(itemDiscount),overallDiscount:money(overallDiscount),tax:money(tax),rounding:money(total-raw),total:money(total),advance:money(advancePaise),due:money(total-advancePaise),taxes:[...taxes].map(([rate,amount])=>({rate,amount:money(amount)}))}
+ return {subtotal:money(subtotal),discount:money(discount),itemDiscount:money(itemDiscount),categoryDiscount:money(categoryDiscount),overallDiscount:money(overallDiscount),tax:money(tax),rounding:money(total-raw),total:money(total),advance:money(advancePaise),due:money(total-advancePaise),taxes:[...taxes].map(([rate,amount])=>({rate,amount:money(amount)}))}
 }
 
-/** Price of an item for a customer type: its fixed price, or the standard price with the type's discount. Same rule as the backend's `priceFor`. */
-export function priceFor(item:PriceItem,types:CustomerType[],key?:string):Pick<QuoteLine,'rate'|'discount'|'priceSource'> {
+/**
+ * Price of an item for a customer type: its fixed price, or the standard price. On a quotation that carries a category
+ * discount the type's percentage is not put on the line as well. Same rule as the backend's `priceFor`.
+ */
+export function priceFor(item:PriceItem,types:CustomerType[],key?:string,categorised=false):Pick<QuoteLine,'rate'|'discount'|'priceSource'|'fixedPrice'> {
  const type=types.find(t=>t.key===key)??types[0]
  const fixed=type&&item.tierRates?.[type.key]
- return {rate:fixed??item.rate,discount:fixed===undefined?type?.discountPercent??0:0,priceSource:['Price list',type?.name].filter(Boolean).join(' · ')}
+ return {rate:fixed??item.rate,discount:fixed===undefined&&!categorised?type?.discountPercent??0:0,priceSource:['Price list',type?.name].filter(Boolean).join(' · '),fixedPrice:fixed===undefined?undefined:true}
+}
+
+/** The configured discount of a customer type, as a quotation carries it. */
+export function categoryDiscountOf(types:CustomerType[],key?:string):QuoteDraft['categoryDiscount']{
+ const type=types.find(t=>t.key===key)??types[0]
+ return type&&{key:type.key,name:type.name,percent:type.discountPercent}
 }
 
 /** The draft for another kind of customer: lines that came from the price list get that customer's price; typed prices stay. */
 export function repriced(draft:QuoteDraft,prices:PriceItem[],types:CustomerType[],key:string):QuoteDraft {
  const byId=new Map(prices.map(p=>[p.id,p]))
- return {...draft,customerType:key,packages:draft.packages.map(pkg=>({...pkg,lines:pkg.lines.map(line=>{
+ return {...draft,customerType:key,categoryDiscount:categoryDiscountOf(types,key),packages:draft.packages.map(pkg=>({...pkg,lines:pkg.lines.map(line=>{
   const item=line.priceItemId&&line.priceSource.startsWith('Price list')?byId.get(line.priceItemId):undefined
-  return item?{...line,...priceFor(item,types,key)}:line
+  return item?{...line,...priceFor(item,types,key,true)}:line
  })}))}
 }

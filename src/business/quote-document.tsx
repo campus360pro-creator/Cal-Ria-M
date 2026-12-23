@@ -9,7 +9,10 @@ import {dateLabel,uid} from '../crm'
 import {blankLine} from './model'
 import {PaperNumber,PaperText} from './paper-fields'
 import {useStoredImage} from '../api/stored-files'
-import {footerLines,headerLines,WATERMARK_AT} from './quote-identity'
+import {footerLines,headerLines,itemsTotal,totalRows,WATERMARK_AT} from './quote-identity'
+import {DesignDocument} from './quote-layouts'
+import {HiddenSections,RemoveSection,SECTION_OF} from './quote-sections'
+import {designOf} from './quote-themes'
 import {amountInWords,calculate,lineAmounts} from './quote-pricing'
 import {onAccent} from './quote-themes'
 import type {QuoteDraft,QuoteLine,QuotePackage} from './contracts'
@@ -23,17 +26,25 @@ const MAX={rate:1e11,quantity:1e9,side:100_000,percent:100}
 /** Edits typed on the document. `typing` groups fast keystrokes into one undo step. */
 export type PaperEdit={change:(update:(draft:QuoteDraft)=>QuoteDraft,typing?:boolean)=>void;addFromPriceList:()=>void}
 
-export function DocumentPreview({brand,number,draft,pkg,edit}:{brand:string;number:string;draft:QuoteDraft;pkg:QuotePackage;edit?:PaperEdit}){
+type PreviewProps={brand:string;number:string;draft:QuoteDraft;pkg:QuotePackage;edit?:PaperEdit}
+
+/** The quotation as a page. The five template designs have their own layouts; the earlier looks share one. */
+export function DocumentPreview(props:PreviewProps){
+ const design=designOf(props.draft.template.theme)
+ return design?<DesignDocument {...props} design={design}/>:<StandardDocument {...props}/>
+}
+
+function StandardDocument({brand,number,draft,pkg,edit}:PreviewProps){
  const t=draft.template,totals=calculate(draft,pkg)
- const logo=useStoredImage(t.logoFileId)??t.logoData,mark=useStoredImage(t.watermark?.fileId),footer=footerLines(t)
+ const logo=useStoredImage(t.logoFileId)??t.logoData,mark=useStoredImage(t.watermark?.fileId)??t.watermarkData,footer=footerLines(t)
  const set=(patch:Partial<QuoteDraft>)=>edit?.change(d=>({...d,...patch}),true)
  const setPackage=(update:(pkg:QuotePackage)=>QuotePackage,typing=false)=>edit?.change(d=>({...d,packages:d.packages.map(p=>p.id===pkg.id?update(p):p)}),typing)
  const setLines=(update:(lines:QuoteLine[])=>QuoteLine[],typing=false)=>setPackage(p=>({...p,lines:update(p.lines)}),typing)
  /** A titled block that is only printed when it has text, and can be filled in while editing. */
- const block=(title:string,value:string,save:(value:string)=>void,maxLength:number,placeholder:string)=>(value||edit)&&<section className={cx('paper-document-section',!value&&'paper-empty')}>
-  <h3>{title}</h3>{edit?<PaperText label={title} value={value} onChange={save} placeholder={placeholder} maxLength={maxLength} className="paper-copy"/>:<p className="paper-copy">{value}</p>}
+ const block=(title:string,value:string,save:(value:string)=>void,maxLength:number,placeholder:string)=>(value||edit&&!draft.hiddenSections?.includes(SECTION_OF[title]))&&<section className={cx('paper-document-section',!value&&'paper-empty')}>
+  <h3>{title}{edit&&<RemoveSection title={title} change={edit.change}/>}</h3>{edit?<PaperText label={title} value={value} onChange={save} placeholder={placeholder} maxLength={maxLength} className="paper-copy"/>:<p className="paper-copy">{value}</p>}
  </section>
- return <article className={cx('quote-paper',t.typeface==='Serif'&&'paper-serif',draft.property&&'paper-property',edit&&'paper-editing')} data-paper={t.paper} data-theme={t.theme} data-footer={footer.length?t.footerStyle:undefined} style={{'--document-accent':t.color,'--document-on-accent':onAccent(t.color),'--document-margin':t.margin+'px'} as React.CSSProperties}>
+ return <article className={cx('quote-paper',t.typeface==='Serif'&&'paper-serif',draft.property&&'paper-property',edit&&'paper-editing')} data-paper={t.paper} data-theme={t.theme} data-font={t.font} data-sized={t.textScale?'':undefined} data-footer={footer.length?t.footerStyle:undefined} style={{'--document-accent':t.color,'--document-on-accent':onAccent(t.color),'--document-margin':t.margin+'px','--ts':t.textScale??1} as React.CSSProperties}>
   {t.watermark&&mark&&<Image unoptimized aria-hidden alt="" className="paper-watermark" src={mark} width={600} height={600} style={{insetBlockStart:WATERMARK_AT[t.watermark.position]*100+'%',inlineSize:t.watermark.scale+'%',opacity:t.watermark.opacity/100}}/>}
   <header className={'paper-header '+(t.logoPosition==='Right'?'paper-reverse':'')}>
    <div className="paper-brand">{logo?<Image unoptimized width={90} height={32} className="paper-logo" src={logo} alt={t.businessName?'':t.logoName||brand}/>:null}{t.businessName?<strong>{t.businessName}</strong>:!logo?<strong>{t.logoName||brand}</strong>:null}{headerLines(t).map(line=><small key={line}>{line}</small>)}</div>
@@ -65,12 +76,9 @@ export function DocumentPreview({brand,number,draft,pkg,edit}:{brand:string;numb
    {draft.property&&<Dropdown><DropdownTrigger className="button">Add property charge</DropdownTrigger><DropdownPopover aria-label="Property charge categories">{PROPERTY_CHARGES.map(description=><DropdownItem key={description} onSelect={()=>setLines(lines=>[...lines,{...blankLine(),description}])}>{description}</DropdownItem>)}</DropdownPopover></Dropdown>}
   </div>}
   <dl className="paper-totals">
-   <div><dt>Subtotal{draft.taxInclusive?' before tax':''}</dt><dd>{inr(totals.subtotal)}</dd></div>
-   {totals.itemDiscount!==0&&<div><dt>Item discounts</dt><dd>−{inr(totals.itemDiscount)}</dd></div>}
-   {(edit||draft.discount>0)&&<div className={draft.discount?undefined:'paper-empty'}><dt>Overall discount {edit?<PaperNumber label="Overall discount percent" value={draft.discount} max={MAX.percent} onChange={value=>set({discount:value??0})}/>:draft.discount}%</dt><dd>−{inr(totals.overallDiscount)}</dd></div>}
-   {totals.taxes.filter(x=>x.amount!==0).map(x=><div key={x.rate}><dt>GST at {x.rate}%</dt><dd>{inr(x.amount)}</dd></div>)}
-   {totals.rounding!==0&&<div><dt>Rounding</dt><dd>{inr(totals.rounding)}</dd></div>}
-   <div className="paper-total"><dt>Grand total</dt><dd>{inr(totals.total)}</dd></div>
+   {totalRows(draft,pkg).filter(r=>!(edit&&r.key==='overall')).map(r=><div key={r.key}><dt>{r.label}</dt><dd>{r.amount<0?'−':''}{inr(Math.abs(r.amount))}</dd></div>)}
+   {edit&&<div className="paper-empty"><dt>Overall discount <PaperNumber label="Overall discount percent" value={draft.discount} max={MAX.percent} onChange={value=>set({discount:value??0})}/>%</dt><dd>−{inr(totals.overallDiscount)}</dd></div>}
+   <div className="paper-total"><dt>Final total</dt><dd>{inr(totals.total)}</dd></div>
    {totals.discount>0&&<div className="paper-saving"><dt>You save</dt><dd>{inr(totals.discount)} ({measure.format(Math.round(totals.discount/totals.subtotal*1000)/10)}%)</dd></div>}
    {draft.advance>0&&<><div><dt>Advance</dt><dd>{inr(draft.advance)}</dd></div><div><dt>Balance</dt><dd>{inr(totals.due)}</dd></div></>}
   </dl>
@@ -78,7 +86,9 @@ export function DocumentPreview({brand,number,draft,pkg,edit}:{brand:string;numb
   {block('Payment schedule',draft.milestones,milestones=>set({milestones}),1000,'For example: 50% advance, 50% on delivery')}
   {block('Warranty',pkg.warranty,warranty=>setPackage(p=>({...p,warranty}),true),2000,'Add a warranty')}
   {block('Terms and conditions',draft.terms,terms=>set({terms}),4000,'Add terms')}
+  {([['Tax and conditions',t.taxConditions],['Exclusive terms',t.exclusiveTerms]] as const).map(([title,text])=>text&&<section key={title} className="paper-document-section"><h3>{title}</h3><p className="paper-copy">{text}</p></section>)}
   {block('Notes',draft.notes,notes=>set({notes}),4000,'Add a note')}
+  {edit&&<HiddenSections draft={draft} change={edit.change}/>}
   {t.bankDetails&&<section className="paper-document-section"><h3>Bank details</h3><p className="paper-copy">{t.bankDetails}</p></section>}
   <footer><span>{t.footer}</span><span>{t.signature}</span></footer>
   {footer.length>0&&<div className="paper-page-footer" role="group" aria-label="Page footer">{footer.map(line=><span key={line}>{line}</span>)}</div>}
@@ -113,7 +123,7 @@ function LineTable({draft,pkg,setLines}:{draft:QuoteDraft;pkg:QuotePackage;setLi
      <td>{setLines?<span className="paper-pair"><PaperNumber label={`Item ${n} quantity`} value={line.quantity||null} max={MAX.quantity} onChange={value=>update(line.id,{quantity:value??0})}/><PaperText label={`Item ${n} unit`} value={line.unit} onChange={unit=>update(line.id,{unit})} placeholder="unit" maxLength={30}/></span>:<>{measure.format(line.quantity)}{sized?' ×':' '+line.unit}</>}
       {setLines&&line.length!==undefined&&line.length!==null||setLines&&line.width!==undefined&&line.width!==null?<small className="paper-pair"><PaperNumber label={`Item ${n} length`} value={line.length||null} max={MAX.side} placeholder="L" onChange={length=>update(line.id,{length:length??0})}/>×<PaperNumber label={`Item ${n} width`} value={line.width||null} max={MAX.side} placeholder="W" onChange={width=>update(line.id,{width:width??0})}/></small>:sized&&<small>{line.length} × {line.width}</small>}
       {sized&&<small>= {measure.format(line.quantity*line.length!*line.width!)} {line.unit}</small>}</td>
-     <td>{setLines?<PaperNumber label={`Item ${n} rate`} value={line.rate} max={MAX.rate} placeholder="Rate" onChange={rate=>update(line.id,{rate,priceSource:'Manual entry',listRate:line.priceItemId?line.rate??undefined:line.listRate,priceItemId:undefined,origin:undefined})}/>:line.rate===null?'To confirm':inr(line.rate)}</td>
+     <td>{setLines?<PaperNumber label={`Item ${n} rate`} value={line.rate} max={MAX.rate} placeholder="Rate" onChange={rate=>update(line.id,{rate,priceSource:'Manual entry',fixedPrice:undefined,listRate:line.priceItemId?line.rate??undefined:line.listRate,priceItemId:undefined,origin:undefined})}/>:line.rate===null?'To confirm':inr(line.rate)}</td>
      {showDiscount&&<td>{setLines?<><PaperNumber label={`Item ${n} discount`} value={line.discount} max={MAX.percent} onChange={value=>update(line.id,{discount:value??0})}/>%</>:line.discount?line.discount+'%':'—'}{amounts.discount>0&&<small>−{inr(amounts.discount)}</small>}</td>}
      {showTax&&<td>{setLines?<><PaperNumber label={`Item ${n} tax`} value={line.tax} max={MAX.percent} onChange={tax=>update(line.id,{tax})}/>%</>:line.tax===null?'To confirm':line.tax+'%'}</td>}
      <td>{line.rate===null?'—':inr(amounts.amount)}</td>
@@ -130,6 +140,7 @@ function LineTable({draft,pkg,setLines}:{draft:QuoteDraft;pkg:QuotePackage;setLi
     </tr>
    </Fragment>
   })}</tbody>
+  <tfoot><tr><th scope="row" colSpan={columns-1-Number(!!setLines)}>Total</th><td>{inr(itemsTotal(pkg))}</td>{setLines&&<td/>}</tr></tfoot>
  </table></div>
 }
 

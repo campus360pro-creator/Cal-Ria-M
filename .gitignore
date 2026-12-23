@@ -12,3 +12,8 @@ next-env.d.ts
 
 .next-redesign-dev/
 .next-redesign/
+
+# Private files
+.env
+.env.*
+!.env.example

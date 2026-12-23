@@ -3,7 +3,9 @@ import type {QuoteDraft} from './contracts'
 
 type Update = QuoteDraft | ((draft:QuoteDraft)=>QuoteDraft)
 
-export function useQuoteDraft(key:string,initial:()=>QuoteDraft,readOnly:boolean){
+/** `fresh` starts from `initial` and keeps unsaved work aside, to be picked up only if asked for. */
+export function useQuoteDraft(key:string,initial:()=>QuoteDraft,readOnly:boolean,fresh=false){
+ const [unsaved,setUnsaved]=useState<QuoteDraft>()
  const [history,setHistory]=useState(()=>{
   const draft=initial()
   return {draft,past:[] as QuoteDraft[],future:[] as QuoteDraft[]}
@@ -20,14 +22,16 @@ export function useQuoteDraft(key:string,initial:()=>QuoteDraft,readOnly:boolean
    if(stored){
     const recovered=JSON.parse(stored) as QuoteDraft
     if(recovered.packages?.length&&recovered.template){
-     setHistory({draft:recovered,past:[],future:[]})
-     setStatus('Recovered from this browser')
+     if(fresh)setUnsaved(recovered)
+     else{
+      setHistory({draft:recovered,past:[],future:[]})
+      setStatus('Recovered from this browser')
+     }
     }
    }
   }catch{setStatus('Local recovery unavailable')}
   finally{setReady(true)}
- },[key,readOnly])
-
+ },[key,readOnly,fresh])
 
  function update(change:Update,groupTyping=false){
   if(readOnly)return
@@ -75,5 +79,12 @@ export function useQuoteDraft(key:string,initial:()=>QuoteDraft,readOnly:boolean
   setStatus('Saved to quotations')
  }
 
- return {ready,draft:history.draft,update,step,canUndo:history.past.length>0,canRedo:history.future.length>0,status,clear}
+ function resume(){
+  if(!unsaved)return
+  setHistory({draft:unsaved,past:[],future:[]})
+  setStatus('Recovered from this browser')
+  setUnsaved(undefined)
+ }
+
+ return {unsaved,resume,ready,draft:history.draft,update,step,canUndo:history.past.length>0,canRedo:history.future.length>0,status,clear}
 }

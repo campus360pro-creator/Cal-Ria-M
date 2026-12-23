@@ -23,7 +23,10 @@ function approvedLine(text: string, prices: readonly PriceItem[]): QuoteLine {
  const scope = quantity?.[3] ?? text
  const priceInput = scope.match(/^(.*?)\s+at\s+(?:INR|₹|Rs\.?)\s*([\d,]+(?:\.\d{1,2})?)(?:\s+each)?(?:,?\s+(?:GST|tax)\s+(\d+(?:\.\d+)?)%)?$/i)
  const description = (priceInput?.[1] ?? scope).trim()
- const candidates = prices.filter(price => isUsablePrice(price) && price.name.toLowerCase() === description.toLowerCase())
+ const usable = prices.filter(isUsablePrice), wanted = description.toLowerCase()
+ const exact = usable.filter(price => price.name.toLowerCase() === wanted)
+ // Without an exact name, one approved item that contains what was asked is it; several are left for the member.
+ const candidates = exact.length ? exact : wanted.length > 5 ? usable.filter(price => price.name.toLowerCase().includes(wanted)) : []
  const price = candidates.length === 1 ? candidates[0] : undefined
  const line = {...blankLine(), description, quantity:Number(quantity?.[1] ?? 1),unit:quantity?.[2]??'unit'}
  if(priceInput)return {...line,rate:Number(priceInput[2].replaceAll(',','')),tax:priceInput[3]?Number(priceInput[3]):null,priceSource:'Provided in instructions'}
@@ -83,7 +86,7 @@ export const simulatedQuoteAssistant: QuoteAssistantProvider = {
     changes.push('Remove '+pkg.lines[index].description)
     pkg.lines.splice(index,1)
    } else {
-    const description = note.replace(/^(?:please )?(?:add|include|quote(?: for)?)\s+/i,'')
+    const description = note.replace(/^(?:please )?(?:(?:i|we) )?(?:need|want|require|add|include|quote(?: for)?)\s+/i,'')
     const line = approvedLine(description,prices)
     pkg.lines = [...pkg.lines.filter(item=>item.description.trim()||item.rate!==null),line]
     changes.push('Add '+line.description+(line.rate===null?' · confirm rate and tax':line.tax===null?' · confirm tax':' · '+line.priceSource))

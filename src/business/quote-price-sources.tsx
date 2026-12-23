@@ -1,5 +1,6 @@
 'use client'
 import {useQuery} from '@tanstack/react-query'
+import {Accordion,AccordionItem} from '@/components/base/accordion/accordion'
 import {Button} from '@/components/base/buttons/button'
 import {useOpenSource} from '../api/catalogues'
 import {listed,type LiveQuotes} from '../api/quotations'
@@ -19,10 +20,10 @@ export function PriceSources({draft}:{draft:QuoteDraft}){
  const open=useOpenSource(),feedback=useFeedback()
  const lines=draft.packages.flatMap(p=>p.lines).filter(l=>l.description.trim())
  if(!lines.length)return null
- return <details><summary className="cursor-pointer text-body-medium">Where the prices come from</summary>
+ return <Accordion variant="separated" indicator="plus"><AccordionItem id="sources" title="Where the prices come from">
   <Feedback error={feedback.error}/>
   <ul className="qs-sources">{lines.map(l=><li key={l.id}><strong>{l.description}</strong><span>{sourceOf(l)}{l.origin&&<> · <button type="button" className="text-link" onClick={()=>void feedback.run(()=>open(l.origin!.fileId,l.origin!.page))}>Open page</button></>}</span>{differs(l)&&<span className="text-text-error-primary">{inr(l.rate!)} instead of the list price {inr(l.listRate!)}</span>}</li>)}</ul>
- </details>
+ </AccordionItem></Accordion>
 }
 
 /** Offers the prices of a newer approved list. Typed and stated rates are never touched. */
@@ -32,6 +33,6 @@ export function NewerPrices({live,desk,draft,change}:{live:LiveQuotes;desk:Quote
  const newer=new Map(data?.newer.map(n=>[n.id,n.item]))
  const count=draft.packages.flatMap(p=>p.lines).filter(l=>l.priceItemId&&newer.has(l.priceItemId)).length
  if(!count)return null
- const update=()=>change(d=>({...d,packages:d.packages.map(p=>({...p,lines:p.lines.map(l=>{const item=l.priceItemId?newer.get(l.priceItemId):undefined;return item?{...l,priceItemId:item.id,origin:item.origin??undefined,...priceFor(listed(item),desk.customerTypes,d.customerType)}:l})}))}))
+ const update=()=>change(d=>({...d,packages:d.packages.map(p=>({...p,lines:p.lines.map(l=>{const item=l.priceItemId?newer.get(l.priceItemId):undefined;return item?{...l,priceItemId:item.id,origin:item.origin??undefined,...priceFor(listed(item),desk.customerTypes,d.customerType),discount:l.discount}:l})}))}))
  return <div className="business-warning" role="note"><p>{count===1?'1 item has':`${count} items have`} a price in a newer approved list.</p><Button size="small" variant="secondary" onClick={update}>Use the new prices</Button></div>
 }

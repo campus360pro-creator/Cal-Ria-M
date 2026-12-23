@@ -4,6 +4,7 @@ import type {AssistantService,BillingService,BusinessMemoryService,Campaign,Cust
 import {calculate} from './quote-pricing'
 export {calculate} from './quote-pricing'
 import type {Brand} from './quote-templates'
+import type {RulesProfile} from './quote-themes'
 import {getPack,getQuestions,type Question} from './industry'
 
 const now=()=>new Date().toISOString()
@@ -32,7 +33,7 @@ export function draftIssues(draft:QuoteDraft) {
 }
 type QuoteDefaults={templateId:string;brand:Brand}
 type ApprovalRules={ownerAbove:number;explainBelowCost:boolean}
-type BusinessData={approvalRules?:ApprovalRules;quoteDefaults?:QuoteDefaults;quotes:Quote[];prices:PriceItem[];templates:QuoteTemplate[];qualifications:Qualification[];calls:DemoCall[];campaigns:Campaign[];projects:Project[];questions?:Question[];subIndustry?:string}
+type BusinessData={quoteRules?:RulesProfile;approvalRules?:ApprovalRules;quoteDefaults?:QuoteDefaults;quotes:Quote[];prices:PriceItem[];templates:QuoteTemplate[];qualifications:Qualification[];calls:DemoCall[];campaigns:Campaign[];projects:Project[];questions?:Question[];subIndustry?:string}
 export const current=(quote:Quote)=>quote.versions[quote.versions.length-1]
 export const isExpired=(quote:Quote)=>current(quote).draft.validUntil<day()&&['Approved','Sent'].includes(quote.state)
 export const scopeOf=(w:Workspace):TenantScope=>({organisationId:w.org,workspaceId:w.id})
@@ -93,7 +94,7 @@ export function business(data:WorkspaceData,workspace:Workspace):BusinessData {
  })
  const catalog=ops.catalog??seedOperations(data.leads,owners,workspace.industry).catalog
  const prices:PriceItem[]=catalog.map(item=>({id:item.id,name:item.title,category:item.category,unit:'unit',cost:0,rate:Number(item.amount||0),tax:0,effective:day(),validUntil:'',status:'Pending',version:1,source:'Catalogue fixture · review rate and tax'}))
- return {quotes:[...(saved.quotes??seed.quotes),...imported],prices:saved.prices??prices,templates:saved.templates??[baseTemplate],qualifications:saved.qualifications??seed.qualifications,calls:saved.calls??seed.calls,campaigns:saved.campaigns??[],projects:saved.projects??[],questions:saved.questions,subIndustry:saved.subIndustry,quoteDefaults:saved.quoteDefaults,approvalRules:saved.approvalRules}
+ return {quotes:[...(saved.quotes??seed.quotes),...imported],prices:saved.prices??prices,templates:saved.templates??[baseTemplate],qualifications:saved.qualifications??seed.qualifications,calls:saved.calls??seed.calls,campaigns:saved.campaigns??[],projects:saved.projects??[],questions:saved.questions,subIndustry:saved.subIndustry,quoteDefaults:saved.quoteDefaults,approvalRules:saved.approvalRules,quoteRules:saved.quoteRules}
 }
 export function read(scope:TenantScope){
  const s=useCRM.getState(),workspace=s.workspaces.find(w=>w.id===scope.workspaceId&&w.org===scope.organisationId),data=s.db[scope.workspaceId]
@@ -269,6 +270,21 @@ export function useBusiness(){
  const workspace=workspaces.find(w=>w.id===workspaceId)!
  return {workspace,data:db[workspaceId],b:business(db[workspaceId],workspace),scope:scopeOf(workspace),role,notify}
 }
+/** Many prices in one write of the browser store. Items already listed (same name and unit) are left as they are. */
+export const importPrices=(scope:TenantScope,items:PriceItem[],approve:boolean)=>change(scope,b=>{
+ const known=new Set(b.prices.map(p=>(p.name+'|'+p.unit).toLowerCase()))
+ const fresh=items.filter(p=>!known.has((p.name+'|'+p.unit).toLowerCase())).map(p=>({...p,status:approve&&canApprove(useCRM.getState().role)?'Approved' as const:'Pending' as const}))
+ return {value:fresh.length,business:{...b,prices:[...fresh,...b.prices]}}
+})
+export const approvePrices=(scope:TenantScope,ids:string[])=>change(scope,b=>{
+ if(!canApprove(useCRM.getState().role))throw Error('Only an owner or administrator can approve prices.')
+ const chosen=new Set(ids)
+ return {value:undefined,business:{...b,prices:b.prices.map(p=>chosen.has(p.id)?{...p,status:'Approved' as const,version:p.version+1}:p)}}
+})
+export const saveQuoteRules=(scope:TenantScope,quoteRules:RulesProfile)=>change(scope,b=>{
+ if(!canApprove(useCRM.getState().role))throw Error('Only an owner or administrator can change the quotation rules.')
+ return {value:undefined,business:{...b,quoteRules}}
+})
 export const saveQuoteDefaults=(scope:TenantScope,quoteDefaults:QuoteDefaults)=>change(scope,b=>({
  value:undefined,business:{...b,quoteDefaults}
 }))

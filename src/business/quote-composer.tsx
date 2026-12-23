@@ -12,7 +12,7 @@ import {ScrollFade,useScrollFade} from '@/components/foundations/scroll-fade/scr
 import type {Lead} from '../crm'
 import {day} from '../operations-data'
 import type {PriceItem,Quote,QuoteDraft,QuoteLine,QuoteTemplate} from './contracts'
-import {blankLine,calculate,createDraft,current,draftIssues,isUsablePrice,saveQuoteDefaults} from './model'
+import {blankLine,calculate,canApprove,createDraft,current,draftIssues,isUsablePrice,saveQuoteDefaults} from './model'
 import type {QuoteProposal} from './quote-assistant'
 import {QuoteCanvas} from './quote-canvas'
 import {QuoteCapture} from './quote-capture'
@@ -20,14 +20,25 @@ import {copyOf,useQuoteDesk} from './quote-desk'
 import {listed,type UsablePrice} from '../api/quotations'
 import {QuoteDetailsPanel} from './quote-details-panel'
 import {PricePicker} from './quote-price-picker'
+import {DesignPicker} from './quote-design-picker'
+import {uid} from '../crm'
+import {missingDetails,QuoteFollowUp} from './quote-followup'
+import {readIntake,type Intake} from './quote-intake'
+import {QuoteReferences} from './quote-references'
 import {PriceSources} from './quote-price-sources'
 import {DocumentPreview,inr} from './quote-document'
 import {useQuoteDraft} from './quote-draft-session'
 import {QuoteExport} from './quote-export'
 import {priceFor} from './quote-pricing'
 import {brandedTemplate,templateChoices,type Brand} from './quote-templates'
-import {profileDraft,THEMES,withTheme} from './quote-themes'
+import {designOf,DESIGNS,FONTS,TEXT_SIZES,profileDraft,THEMES,withDemoRules,withTheme,type DesignKey} from './quote-themes'
 import {Feedback,navigate,Tabs,useFeedback} from './ui'
+
+/** What is printed under the customer's name, from their lead. */
+const detailsOf=(lead?:Lead)=>lead&&[lead.company,lead.phone,lead.email].filter(Boolean).join('\n').slice(0,500)||undefined
+
+/** True until the first composer closes when the page was loaded (or reloaded) straight on a new quotation. */
+let openedOnNewQuote=typeof window!=='undefined'&&window.location.hash.startsWith('#quotes/new')
 
 function quoteExamples(industry:string){
  const examples:Record<string,string[]>={real:['Quote for a 2 BHK apartment','Include parking charges'],interiors:['Quote for modular kitchen installation','Add two site visits'],education:['Quote for an enrolment package'],health:['Estimate for a full-body check-up','Add a follow-up consultation'],loans:['Fee quote for a ₹40 lakh home loan','Add document pickup charges'],general:['Quote for 10 software licences','Add one year of support'],events:['Quote for a 100-guest event']}
@@ -48,7 +59,18 @@ export function QuoteComposer({initialLead,lead,initialDraft,quote,close,entry}:
   return existing?{...existing,businessName:branding.name,businessContact:branding.contact??existing.businessContact,logoData:branding.logoData??existing.logoData,logoName:branding.logoName??existing.logoName}:brandedTemplate(id.replace(/^starter-/,''),branding)
  }
  const readOnly=role==='Viewer'
- const session=useQuoteDraft('quotation-recovery:'+JSON.stringify([scope.workspaceId,quote?.id,previous?.number,initialLead,initialDraft?.property?.unitId]),()=>previous?structuredClone(previous.draft):initialDraft??{...(profile?profileDraft(profile,workspace.org,original):createDraft(original,templateFor(templateId,defaultBrand))),title:original?'Quotation for '+original.name:'Quotation',requirements:qualification?Object.values(qualification.answers).filter(Boolean).join(' · '):''},readOnly)
+ const [reloaded]=useState(()=>openedOnNewQuote)
+ useEffect(()=>()=>{openedOnNewQuote=false},[])
+ const asksFirst=!quote&&!initialDraft&&entry==='assistant'&&!reloaded
+ const session=useQuoteDraft('quotation-recovery:'+JSON.stringify([scope.workspaceId,quote?.id,previous?.number,initialLead,initialDraft?.property?.unitId]),()=>{
+  if(previous)return structuredClone(previous.draft)
+  if(initialDraft)return initialDraft
+  const base=profile?profileDraft(profile,workspace.org,original):createDraft(original,templateFor(templateId,defaultBrand))
+  // New quotations start in one of the five template designs: the business's own choice if it is one of them.
+  const ruled=!profile&&b.quoteRules?withDemoRules(base,b.quoteRules):base
+  return {...ruled,template:withTheme(ruled.template,designOf(profile?.theme)??'starlight'),customerDetails:detailsOf(original),
+   title:original?'Quotation for '+original.name:'Quotation',requirements:qualification?Object.values(qualification.answers).filter(Boolean).join(' · '):''}
+ },readOnly,asksFirst)
  const {draft,update:setDraft}=session
  const isNew=!previous&&!initialDraft
  const [previewId,setPreviewId]=useState('')
@@ -107,7 +129,7 @@ export function QuoteComposer({initialLead,lead,initialDraft,quote,close,entry}:
   // Live: their qualification answers arrive a moment later and fill the requirement only if it is still empty.
   if(live&&id)live.requirementsOf(id).then(text=>{if(text)setDraft(d=>d.leadId===id&&!d.requirements?{...d,requirements:text}:d)}).catch(()=>{})
   const answers=b.qualifications.find(q=>q.leadId===id)?.answers
-  setDraft(d=>({...d,leadId:id,customer:lead?.name??'',title:d.title==='Quotation'||d.title==='Quotation for '+d.customer?(lead?'Quotation for '+lead.name:'Quotation'):d.title,requirements:!d.requirements&&answers?Object.values(answers).filter(Boolean).join(' · '):d.requirements}))
+  setDraft(d=>({...d,leadId:id,customer:lead?.name??'',customerDetails:detailsOf(lead),title:d.title==='Quotation'||d.title==='Quotation for '+d.customer?(lead?'Quotation for '+lead.name:'Quotation'):d.title,requirements:!d.requirements&&answers?Object.values(answers).filter(Boolean).join(' · '):d.requirements}))
  }
  const save=(submit:boolean)=>feedback.run(async()=>{
   let q=await desk.save(savedQuote??quote,draft,reason.trim()||(previous?'Revised quotation':'Created quotation'))
@@ -122,6 +144,27 @@ export function QuoteComposer({initialLead,lead,initialDraft,quote,close,entry}:
   ...templateChoices.map(item=>templateFor('starter-'+item.id,brand)),
   ...b.templates.filter(item=>item.status==='Active').map(item=>templateFor(item.id,brand))
  ]
+ const [references,setReferences]=useState<Intake[]>([]),[useReferences,setUseReferences]=useState(true)
+ const [followUp,setFollowUp]=useState<{draft:QuoteDraft;questions:string[]}>()
+ /** From the start screen: keep the prices in the files, draft from the request, then ask for what is missing. */
+ const generate=()=>feedback.run(async()=>{
+  const found=useReferences?references.flatMap(f=>f.prices):[]
+  const items:PriceItem[]=found.map(p=>({id:uid(),...p,effective:day(),validUntil:'',status:'Pending',version:1,source:'Uploaded file'}))
+  if(items.length){
+   const added=await desk.addPrices(items,'Uploaded file',canApprove(role))
+   if(added)notify(`${added} prices saved to the price list${canApprove(role)?'':', waiting for approval'}`)
+   setReferences([])
+  }
+  const usable=[...items.filter(p=>canApprove(role)).map(p=>({...p,status:'Approved' as const})),...b.prices]
+  const result=await desk.propose(input,draft,activePackage,availableTemplates,usable)
+  // A price file without GST stores 0. That is "not stated", not "no GST", so it is asked unless the request speaks of tax.
+  const taxSaid=/\b(gst|tax)\b/i.test(input)
+  const asked=result.draft.packages[0].lines.map(l=>({...l,...(result.questions.includes(`How many of ${l.description}?`)&&{quantity:0}),...(l.tax===0&&!taxSaid&&draft.template.showTax&&{tax:null})}))
+  const proposed={...result.draft,packages:result.draft.packages.map((p,i)=>i===0?{...p,lines:asked}:p)}
+  if(missingDetails(proposed).length){setFollowUp({draft:proposed,questions:result.questions});return}
+  setProposal(result)
+  setWorkspaceOpen(true)
+ })
  const propose=()=>feedback.run(async()=>{
   const result=await desk.propose(input,draft,activePackage,availableTemplates)
   setProposal(result)
@@ -139,28 +182,35 @@ export function QuoteComposer({initialLead,lead,initialDraft,quote,close,entry}:
   setInput('')
  }
  function addPrice(item:PriceItem|undefined,extra:Partial<QuoteLine>={}){
-  if(item)setDraft(d=>({...d,packages:d.packages.map((p,i)=>i===activePackage?{...p,lines:[...p.lines.filter(l=>l.description.trim()||l.rate!==null),{...blankLine(),section:p.lines.at(-1)?.section,description:item.name,unit:item.unit,tax:item.tax,cost:item.cost||undefined,hsn:item.hsn,length:item.length,width:item.width,priceItemId:item.id,...priceFor(item,desk.customerTypes,d.customerType),...extra}]}:p)}))
+  if(item)setDraft(d=>({...d,packages:d.packages.map((p,i)=>i===activePackage?{...p,lines:[...p.lines.filter(l=>l.description.trim()||l.rate!==null),{...blankLine(),section:p.lines.at(-1)?.section,description:item.name,unit:item.unit,tax:item.tax,cost:item.cost||undefined,hsn:item.hsn,length:item.length,width:item.width,priceItemId:item.id,...priceFor(item,desk.customerTypes,d.customerType,!!d.categoryDiscount),...extra}]}:p)}))
  }
  const addFound=(p:UsablePrice)=>addPrice(listed(p),{origin:p.origin??undefined,tax:p.taxPercent??profile?.defaultTaxPercent??null})
  const exit=()=>close?close():draft.property?navigate('estate','match~'+draft.leadId):navigate('quotes')
  const customerPicker=picker==='customer'&&<CommandPalette isOpen onOpenChange={open=>{if(!open)setPicker(null)}} shortcut={false} aria-label="Choose customer" onAction={key=>{chooseLead(String(key));setPicker(null)}}>
   <CommandPaletteSection title="CRM customers">{data.leads.map(lead=><CommandPaletteItem key={lead.id} id={lead.id} description={lead.company}>{lead.name}</CommandPaletteItem>)}</CommandPaletteSection>
  </CommandPalette>
+ if(followUp)return <QuoteFollowUp draft={followUp.draft} questions={followUp.questions} onBack={()=>setFollowUp(undefined)} onDone={filled=>{setDraft(filled);setFollowUp(undefined);setInput('');setWorkspaceOpen(true);setMobile('Preview')}}/>
  if(!workspaceOpen&&session.status!=='Recovered from this browser')return <div className="quotation-entry quotation-quiet">
   <Button variant="ghost" size="small" leadingIcon={RiArrowLeftLine} onClick={exit}>Quotations</Button>
   <div className="quotation-entry-content qs-start">
-   <div className="flex flex-col gap-2"><h1 className="text-title-1-medium text-text-primary">Let’s create your quotation.</h1><p className="text-body-regular text-text-secondary">Two quick choices, then you edit the details on the next screen.</p></div>
+   <div className="flex flex-col gap-2"><h1 className="text-title-1-medium text-text-primary">Let’s create your quotation.</h1><p className="text-body-regular text-text-secondary">Three quick choices, then you edit the details on the next screen.</p></div>
    <Feedback {...feedback}/>
+   {session.unsaved&&<div className="business-warning" role="note"><p>You have an unsaved quotation{session.unsaved.customer?' for '+session.unsaved.customer:''}.</p><Button size="small" variant="secondary" onClick={()=>{session.resume();setWorkspaceOpen(true);setMobile('Preview')}}>Continue it</Button></div>}
    {live&&!live.setup?.assistantReady&&<p className="business-warning" role="note">The AI assistant is not set up on the server yet. You can still write quotations yourself.</p>}
    <section className="qs-step" aria-labelledby="qs-who"><span className="qs-num" aria-hidden>1</span><div className="qs-body">
     <h2 id="qs-who" className="text-headline-medium text-text-primary">Who is it for?</h2>
     <div className="flex flex-wrap items-center gap-2"><Button size="small" variant="secondary" onClick={()=>setPicker('customer')}>{draft.customer||'Choose a customer'}</Button><span className="text-body-2-regular text-text-tertiary">{draft.customer?'Linked to their lead, calls and history.':'Optional now. You can add it later.'}</span></div>
    </div></section>
-   <section className="qs-step" aria-labelledby="qs-how"><span className="qs-num" aria-hidden>2</span><div className="qs-body">
+   <section className="qs-step" aria-labelledby="qs-look"><span className="qs-num" aria-hidden>2</span><div className="qs-body">
+    <h2 id="qs-look" className="text-headline-medium text-text-primary">Which template?</h2>
+    <DesignPicker draft={draft} brand={workspace.org} onSelect={key=>setDraft(d=>({...d,template:withTheme(d.template,key)}))}/>
+   </div></section>
+   <section className="qs-step" aria-labelledby="qs-how"><span className="qs-num" aria-hidden>3</span><div className="qs-body">
     <h2 id="qs-how" className="text-headline-medium text-text-primary">How do you want to start?</h2>
     <div className="qs-ai">
      <p className="text-body-medium text-text-primary">Describe it and AI drafts the items and prices</p>
-     <QuoteCapture label="Quote instructions" submitLabel="Generate quotation" value={input} onChange={setInput} initialAttachments={files} onAttachmentsChange={setFiles} onSubmit={()=>void propose()} busy={feedback.busy} read={live?.read}/>
+     <QuoteCapture label="Quote instructions" submitLabel="Generate quotation" value={input} onChange={setInput} initialAttachments={files} onAttachmentsChange={setFiles} onSubmit={()=>void generate()} busy={feedback.busy} local={!live} read={live?.read??(async file=>({kind:'text' as const,text:(await readIntake(file,null)).text.slice(0,12_000),truncated:false}))}/>
+     <QuoteReferences live={live} files={references} onChange={setReferences} use={useReferences} onUse={setUseReferences}/>
      <div className="flex flex-wrap gap-2" aria-label="Example prompts">{quoteExamples(workspace.industry).map(example=><Button size="small" variant="secondary" key={example} onClick={()=>setInput(example)}>{example}</Button>)}</div>
     </div>
     <p className="qs-or text-body-2-regular text-text-tertiary">or</p>
@@ -175,7 +225,7 @@ export function QuoteComposer({initialLead,lead,initialDraft,quote,close,entry}:
   {fromQuote&&<CommandPalette isOpen shortcut={false} aria-label="Choose an existing quotation" onOpenChange={setFromQuote} onAction={key=>{
    const source=b.quotes.find(item=>item.id===key)
    if(source){
-    setDraft(copyOf(source,day(profile?.validityDays??30)))
+    setDraft(copyOf(source,day(profile?.validityDays??30),profile?.customerTypes))
     setWorkspaceOpen(true)
     setMobile('Preview')
    }
@@ -191,9 +241,12 @@ export function QuoteComposer({initialLead,lead,initialDraft,quote,close,entry}:
    <div className="flex flex-wrap items-center gap-1">
     <Button size="small" variant="ghost" disabled={!session.canUndo||!!proposal} onClick={()=>session.step('undo')}>Undo</Button>
     <Button size="small" variant="ghost" disabled={!session.canRedo||!!proposal} onClick={()=>session.step('redo')}>Redo</Button>
-    <Dropdown><DropdownTrigger className="button" aria-label="Change theme" isDisabled={readOnly||!!proposal}><RiPaletteLine size={16} aria-hidden/> {THEMES.find(t=>t.key===draft.template.theme)?.name??'Theme'}</DropdownTrigger><DropdownPopover aria-label="Quotation themes">
-     {THEMES.map(theme=><DropdownItem key={theme.key} selected={draft.template.theme===theme.key} onSelect={()=>setDraft(d=>({...d,template:withTheme(d.template,theme.key)}))}><span className="flex flex-col"><span>{theme.name}</span><span className="text-caption-1-medium text-text-secondary">{theme.description}</span></span></DropdownItem>)}
+    <Dropdown><DropdownTrigger className="button" aria-label="Change theme" isDisabled={readOnly||!!proposal}><RiPaletteLine size={16} aria-hidden/> {THEMES.find(t=>!t.design&&t.key===draft.template.theme)?.name??'Theme'}</DropdownTrigger><DropdownPopover aria-label="Quotation themes">
+     {THEMES.filter(theme=>!theme.design).map(theme=><DropdownItem key={theme.key} selected={draft.template.theme===theme.key} onSelect={()=>setDraft(d=>({...d,template:withTheme(d.template,theme.key)}))}><span className="flex flex-col"><span>{theme.name}</span><span className="text-caption-1-medium text-text-secondary">{theme.description}</span></span></DropdownItem>)}
     </DropdownPopover></Dropdown>
+    <select aria-label="Template" className="tpl-select" disabled={readOnly||!!proposal} value={designOf(draft.template.theme)??''} onChange={e=>{const key=e.target.value as DesignKey;setDraft(d=>({...d,template:withTheme(d.template,key)}))}}><option value="">Template: choose one</option>{DESIGNS.map(t=><option key={t.key} value={t.key}>Template: {t.name}</option>)}</select>
+    <select aria-label="Font style" className="tpl-select tpl-select-small" disabled={readOnly||!!proposal} value={draft.template.font??''} onChange={e=>setTemplate({font:(e.target.value||undefined) as QuoteTemplate['font']})}><option value="">Font: template’s own</option>{FONTS.map(([key,name])=><option key={key} value={key}>Font: {name}</option>)}</select>
+    <select aria-label="Text size" className="tpl-select tpl-select-small" disabled={readOnly||!!proposal} value={draft.template.textScale??''} onChange={e=>setTemplate({textScale:Number(e.target.value)||undefined})}><option value="">Text size: fit to page</option>{TEXT_SIZES.map(size=><option key={size} value={size}>Text size: {Math.round(size*100)}%</option>)}</select>
     {!live&&<Button size="small" variant="ghost" disabled={readOnly||!!proposal} onClick={()=>{setPreviewId('');setShowAllTemplates(false);setPanel('template')}}>Templates</Button>}
     <Button size="small" variant="secondary" disabled={feedback.busy||readOnly||!!proposal} onClick={()=>void save(false)}>Save draft</Button>
     <Button size="small" disabled={readOnly||!!proposal} onClick={()=>setPanel('review')}>Review quotation</Button>
@@ -263,7 +316,8 @@ export function QuoteComposer({initialLead,lead,initialDraft,quote,close,entry}:
     <DrawerFooter>
      <Button variant="secondary" onClick={()=>setPanel('branding')}>Branding and layout</Button>
      <Button onClick={()=>{
-      if(previewTemplate.id!==draft.template.id)setDraft({...draft,template:previewTemplate,terms:previewTerms})
+      const {taxConditions,exclusiveTerms,watermark,watermarkData}=draft.template
+      if(previewTemplate.id!==draft.template.id)setDraft({...draft,template:{...previewTemplate,...(b.quoteRules&&{taxConditions,exclusiveTerms,watermark,watermarkData})},terms:previewTerms})
       setPanel(null)
      }}>{previewTemplate.id===draft.template.id?'Keep current template':'Use '+previewTemplate.name}</Button>
     </DrawerFooter>

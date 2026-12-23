@@ -1,6 +1,6 @@
 'use client'
 import {useState} from 'react'
-import {RiFileAddLine,RiMoreLine,RiSettings3Line} from '@remixicon/react'
+import {RiFileAddLine,RiListCheck3,RiMoreLine,RiSettings3Line} from '@remixicon/react'
 import {Chip} from '@/components/base/badges/chip'
 import {Button} from '@/components/base/buttons/button'
 import {Drawer,DrawerBody,DrawerHeader} from '@/components/base/drawer/drawer'
@@ -22,6 +22,7 @@ import {useQuoteDesk} from './quote-desk'
 import {formatDate,QuoteDetail,stateColors} from './quote-detail'
 import {inr} from './quote-document'
 import {QuoteInsights} from './quote-insights'
+import {QuoteRules} from './quote-rules'
 import {PriceBooks,TemplateDesigner} from './quote-settings'
 import {QuoteSetup} from './quote-setup'
 import {Empty,Feedback,Heading,navigate,Section,useFeedback} from './ui'
@@ -76,6 +77,7 @@ export function Quotations({route='',openLead}:{route?:string;openLead:(id:strin
  }
  if(live&&(route==='setup'||route==='templates'||route==='catalogues'))return <QuoteSetup key={route} catalogues={route==='catalogues'}/>
  if(route==='templates')return <TemplateDesigner/>
+ if(route==='rules')return <QuoteRules/>
  if(route==='price-books')return <PriceBooks/>
  if(live&&LIVE_ID.test(route))return <LiveQuote key={route} id={route.replace(/^edit-/,'')} editing={route.startsWith('edit-')} openLead={openLead}/>
  if(route.startsWith('edit-')){
@@ -106,7 +108,7 @@ export function Quotations({route='',openLead}:{route?:string;openLead:(id:strin
   else {setTab(name);if(route)navigate('quotes',Object.keys(linkedTab).find(key=>linkedTab[key]===name)??'')}
  }
  return <div className="business-page quotation-register">
-  <Heading title="Quotations" description="" actions={<>{live&&canApprove(role)&&<Button variant="secondary" leadingIcon={RiSettings3Line} onClick={()=>navigate('quotes','setup')}>Quotation setup</Button>}<Button leadingIcon={RiFileAddLine} disabled={readOnly} onClick={()=>navigate('quotes','new')}>Create quotation</Button></>}/>
+  <Heading title="Quotations" description="" actions={<><Button variant="secondary" leadingIcon={RiListCheck3} onClick={()=>navigate('quotes','rules')}>Rules</Button>{live&&canApprove(role)&&<Button variant="secondary" leadingIcon={RiSettings3Line} onClick={()=>navigate('quotes','setup')}>Quotation setup</Button>}<Button leadingIcon={RiFileAddLine} disabled={readOnly} onClick={()=>navigate('quotes','new')}>Create quotation</Button></>}/>
   {live&&!live.setup?.profile.configured&&canApprove(role)&&<section className="qs-step" aria-label="Finish quotation setup"><div className="qs-body"><h2 className="text-headline-medium text-text-primary">Set up your quotations once</h2><p className="text-body-2-regular text-text-secondary">Add your details, upload a few past quotations and set your rules. Every new quotation then starts in your style.</p><Button size="small" onClick={()=>navigate('quotes','setup')}>Start setup</Button></div></section>}
   <Feedback {...feedback}/>
   <div className="quotation-register-controls">
@@ -140,7 +142,7 @@ export function Quotations({route='',openLead}:{route?:string;openLead:(id:strin
    </div>
    {rows.length?<div className="table-wrap"><table className="quotation-records" aria-label="Quotation records" role="table"><thead role="rowgroup"><tr role="row"><th><input aria-label="Select all quotations" type="checkbox" checked={rows.every(q=>selected.includes(q.id))} onChange={e=>setSelected(e.target.checked?rows.map(q=>q.id):[])}/></th><th>Quotation</th><th>Customer</th><th>Amount</th><th>Status</th><th>Updated</th><th>Next step</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody role="rowgroup">{rows.map(q=>{
     const v=current(q),d=v.draft
-    return <tr key={q.id} role="row"><td role="cell"><input type="checkbox" aria-label={'Select '+q.number} checked={selected.includes(q.id)} onChange={e=>setSelected(prev=>e.target.checked?[...prev,q.id]:prev.filter(id=>id!==q.id))}/></td><td role="cell"><button className="business-record" onClick={()=>navigate('quotes',q.id)}><strong>{d.title}</strong><small>{q.number}</small></button><small className="quotation-mobile-customer">{d.customer||'—'} · {formatDate(v.created)}</small></td><td role="cell">{d.customer||'—'}</td><td role="cell">{inr(calculate(d,d.packages[0]).total)}</td><td role="cell"><Chip color={q.archivedAt?'neutral':stateColors[statusOf(q)]??'neutral'}>{q.archivedAt?'Archived':!live&&statusOf(q)==='Sent'?'Sent (simulation)':statusOf(q)}</Chip></td><td role="cell" className="whitespace-nowrap">{formatDate(v.created)}</td><td role="cell"><button className="text-link" aria-label={quoteNextStep(q,role)+' '+q.number} onClick={()=>navigate('quotes',q.id)}>{quoteNextStep(q,role)}</button>{q.state==='Sent'&&d.followUp&&<div className="muted">{formatDate(d.followUp)}</div>}</td><td role="cell"><Dropdown><DropdownTrigger aria-label={'Actions for '+q.number} className="button"><RiMoreLine size={17} aria-hidden/></DropdownTrigger><DropdownPopover aria-label={'Actions for '+q.number}>
+    return <tr key={q.id} role="row"><td role="cell"><input type="checkbox" aria-label={'Select '+q.number} checked={selected.includes(q.id)} onChange={e=>setSelected(prev=>e.target.checked?[...prev,q.id]:prev.filter(id=>id!==q.id))}/></td><td role="cell"><button className="business-record" onClick={()=>navigate('quotes',openId(q,readOnly))}><strong>{d.title}</strong><small>{q.number}</small></button><small className="quotation-mobile-customer">{d.customer||'—'} · {formatDate(v.created)}</small></td><td role="cell">{d.customer||'—'}</td><td role="cell">{inr(calculate(d,d.packages[0]).total)}</td><td role="cell"><Chip color={q.archivedAt?'neutral':stateColors[statusOf(q)]??'neutral'}>{q.archivedAt?'Archived':!live&&statusOf(q)==='Sent'?'Sent (simulation)':statusOf(q)}</Chip></td><td role="cell" className="whitespace-nowrap">{formatDate(v.created)}</td><td role="cell"><button className="text-link" aria-label={quoteNextStep(q,role)+' '+q.number} onClick={()=>navigate('quotes',openId(q,readOnly))}>{quoteNextStep(q,role)}</button>{openId(q,readOnly)!==q.id&&<button className="text-link ms-3" aria-label={'Preview '+q.number} onClick={()=>navigate('quotes',q.id)}>Preview</button>}{q.state==='Sent'&&d.followUp&&<div className="muted">{formatDate(d.followUp)}</div>}</td><td role="cell"><Dropdown><DropdownTrigger aria-label={'Actions for '+q.number} className="button"><RiMoreLine size={17} aria-hidden/></DropdownTrigger><DropdownPopover aria-label={'Actions for '+q.number}>
      <DropdownItem onSelect={()=>navigate('quotes',q.id)}>Preview</DropdownItem>
      {!readOnly&&!q.archivedAt&&isEditableQuotation(q)&&<DropdownItem onSelect={()=>navigate('quotes','edit-'+q.id)}>Edit draft</DropdownItem>}
      {!readOnly&&<DropdownItem onSelect={()=>void manage(q,'duplicate')}>Duplicate</DropdownItem>}
@@ -166,6 +168,9 @@ export function Quotations({route='',openLead}:{route?:string;openLead:(id:strin
   {deleteId&&<Dialog title="Permanently delete draft?" onClose={()=>setDeleteId('')}><p>This removes the archived draft and its version history.</p><div className="page-actions"><Button variant="secondary" onClick={()=>setDeleteId('')}>Cancel</Button><Button onClick={()=>{const target=b.quotes.find(item=>item.id===deleteId);setDeleteId('');if(target)void manage(target,'delete')}}>Delete draft</Button></div></Dialog>}
  </div>
 }
+
+/** A draft opens where it can be worked on; everything else opens as the finished page. */
+const openId=(quote:Quote,readOnly:boolean)=>!readOnly&&!quote.archivedAt&&statusOf(quote)==='Draft'?'edit-'+quote.id:quote.id
 
 function quoteNextStep(quote:Quote,role:string){
  if(role==='Viewer'||quote.archivedAt)return 'View quotation'

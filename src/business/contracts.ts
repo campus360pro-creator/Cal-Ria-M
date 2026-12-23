@@ -11,7 +11,7 @@ export type QuoteState='Draft'|'Pending approval'|'Approved'|'Sent'|'Accepted'|'
 export interface PriceItem {id:string;name:string;category:string;unit:string;cost:number;rate:number;tax:number;effective:string;validUntil:string;status:'Pending'|'Approved';version:number;source:string;hsn?:string;length?:number|null;width?:number|null;
  /** Fixed prices for some customer types, by type key. Others get the standard price less the type's discount. */
  tierRates?:Record<string,number>}
-export type QuoteTheme='classic'|'modern'|'ledger'|'elegant'|'bold'|'minimal'
+export type QuoteTheme='starlight'|'greenfield'|'teal'|'redcorner'|'orange'|'classic'|'modern'|'ledger'|'elegant'|'bold'|'minimal'
 export interface CustomerType {key:string;name:string;discountPercent:number}
 export type IdentityField='contact'|'phone'|'email'|'website'|'taxId'
 export interface Watermark {fileId:string;position:'top'|'center'|'bottom';scale:number;opacity:number}
@@ -19,20 +19,25 @@ export interface Watermark {fileId:string;position:'top'|'center'|'bottom';scale
 export interface PriceOrigin {brand:string;catalogue:string;version:number;versionId:string;fileId:string;page:number;row:number;text:string}
 export interface QuoteTemplate {theme?:QuoteTheme;phone?:string;email?:string;website?:string;headerFields?:IdentityField[];footerFields?:IdentityField[];footerStyle?:'band'|'line'|'none';logoFileId?:string|null;watermark?:Watermark|null;
  /** Loaded for a download; never saved. */
- watermarkData?:string;taxId?:string;bankDetails?:string;id:string;name:string;version:number;status:'Draft'|'Active';header:string;footer:string;terms:string;color:string;logoName:string;businessName?:string;businessContact?:string;logoData?:string;logoPosition:'Left'|'Right';signature:string;paper:'A4'|'Letter';margin:number;typeface:'Sans'|'Serif';showTax:boolean}
+ watermarkData?:string;taxId?:string;bankDetails?:string;id:string;name:string;version:number;status:'Draft'|'Active';header:string;footer:string;terms:string;color:string;logoName:string;businessName?:string;businessContact?:string;logoData?:string;logoPosition:'Left'|'Right';signature:string;paper:'A4'|'Letter';margin:number;typeface:'Sans'|'Serif';showTax:boolean;
+ font?:'arial'|'calibri'|'georgia'|'times'|'verdana';textScale?:number;
+ /** Wording copied from the Rules page when the quotation was written. */
+ taxConditions?:string;exclusiveTerms?:string}
 export interface QuoteLine {id:string;description:string;specification:string;quantity:number;unit:string;rate:number|null;discount:number;tax:number|null;optional:boolean;priceSource:string;cost?:number;section?:string;hsn?:string;
+ /** The rate is a fixed price for the customer category, so the category discount is not taken again. */
+ fixedPrice?:boolean;
  /** With both sides set, the billed measure is quantity × length × width. */
  length?:number|null;width?:number|null;priceItemId?:string;origin?:PriceOrigin;
  /** What the list says when somebody stated or typed another rate. */
  listRate?:number}
 export interface QuotePackage {id:string;name:string;lines:QuoteLine[];warranty:string}
-export interface QuoteDraft {property?:{unitId:string;projectName:string;unitName:string;area:number;measure:string;configuration?:string;image?:string};leadId:string;customer:string;customerType?:string;title:string;requirements:string;validUntil:string;followUp:string;terms:string;notes:string;discount:number;taxInclusive:boolean;round:boolean;advance:number;milestones:string;template:QuoteTemplate;packages:QuotePackage[]}
+export interface QuoteDraft {property?:{unitId:string;projectName:string;unitName:string;area:number;measure:string;configuration?:string;image?:string};leadId:string;customer:string;customerType?:string;customerDetails?:string;hiddenSections?:('milestones'|'warranty'|'terms'|'notes')[];categoryDiscount?:{key:string;name:string;percent:number};title:string;requirements:string;validUntil:string;followUp:string;terms:string;notes:string;discount:number;taxInclusive:boolean;round:boolean;advance:number;milestones:string;template:QuoteTemplate;packages:QuotePackage[]}
 export interface QuoteVersion {number:number;created:string;actor:string;reason:string;draft:QuoteDraft}
 export interface QuoteEvent {date:string;actor:string;message:string;version:number}
 export interface Quote {id:string;number:string;industry:string;created:string;actor:string;state:QuoteState;versions:QuoteVersion[];events:QuoteEvent[];deliveredVersion?:number;portalToken?:string;responsePackage?:string;projectId?:string;portalViewedAt?:string;archivedAt?:string;
  /** Live quotations only: the row version every write must match. */
  rowVersion?:number}
-export interface Calculation {subtotal:number;discount:number;itemDiscount:number;overallDiscount:number;tax:number;rounding:number;total:number;advance:number;due:number;taxes:{rate:number;amount:number}[]}
+export interface Calculation {subtotal:number;discount:number;itemDiscount:number;categoryDiscount:number;overallDiscount:number;tax:number;rounding:number;total:number;advance:number;due:number;taxes:{rate:number;amount:number}[]}
 export interface Project {id:string;quoteId:string;leadId:string;title:string;owner:string;deadline:string;amount:number;advance:number;status:'Planned'|'In progress'|'Complete';milestones:string;documents:string;created:string}
 export interface QuotationAI {generate(input:{scope:TenantScope;mode:QuoteMode;description:string;draft:QuoteDraft}):Promise<{draft:QuoteDraft;missing:string[];simulated:true}>}
 export interface QualificationService {save(scope:TenantScope,qualification:Qualification):Promise<void>;questions(scope:TenantScope):Promise<Question[]>}

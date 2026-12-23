@@ -89,7 +89,19 @@ export function useLiveQuotes(){
     :api<Res<'quoteCreate'>>('POST',`${base}/quotes`,{body})))
   },
   act:async(quote:Quote,action:QuoteAction,note='') => toQuote(await run(api<Res<'quoteAction'>>('POST',`${base}/quotes/${quote.id}/actions`,{ifMatch:quote.rowVersion,body:{action,note}}))),
-  addPrices:(items:PriceItem[],source:string) => run(api<Res<'priceItemCreate'>>('POST',`${base}/price-items`,{body:{source,items:items.map(toPriceInput)}})),
+  /** Items already on the list (same name and unit) are left as they are. Approving is for items the member chose to use now. */
+  addPrices:(items:PriceItem[],source:string,approve=false) => run((async()=>{
+   const known=new Set((prices.data??[]).map(p=>(p.name+'|'+p.unit).toLowerCase()))
+   const fresh=items.filter(p=>!known.has((p.name.trim()+'|'+p.unit.trim()).toLowerCase()))
+   for(let at=0;at<fresh.length;at+=500){
+    const {items:saved}=await api<Res<'priceItemCreate'>>('POST',`${base}/price-items`,{body:{source,items:fresh.slice(at,at+500).map(toPriceInput)}})
+    if(approve)for(let i=0;i<saved.length;i+=8)await Promise.all(saved.slice(i,i+8).map(p=>api('POST',`${base}/price-items/${p.id}/approve`,{ifMatch:p.rowVersion})))
+   }
+   return fresh.length
+  })()),
+  approvePrices:(items:PriceItem[]) => run((async()=>{
+   for(let i=0;i<items.length;i+=8)await Promise.all(items.slice(i,i+8).map(p=>api('POST',`${base}/price-items/${p.id}/approve`,{ifMatch:p.version})))
+  })()),
   savePrice:(item:PriceItem,isNew:boolean,approve:boolean) => run((async()=>{
    const saved = isNew
     ?(await api<Res<'priceItemCreate'>>('POST',`${base}/price-items`,{body:{source:item.source,items:[toPriceInput(item)]}})).items[0]
@@ -104,6 +116,7 @@ export function useLiveQuotes(){
    const data = await asBase64(photo?await smallPhoto(file):file)
    return api<ReadResult>('POST',`${base}/quotation/assistant/read`,{body:{fileName:photo?file.name.replace(PHOTO,'.jpg'):file.name,data}})
   },
+  calculate:(draft:QuoteDraft) => api<Res<'quoteCalculate'>>('POST',`${base}/quotation/calculate`,{body:{draft:toApiDraft(draft)}}),
   assist:async(instructions:string,draft:QuoteDraft,packageIndex:number) => {
    const r = await api<Res<'quoteAssist'>>('POST',`${base}/quotation/assistant/propose`,{body:{instructions,draft:toApiDraft(draft),packageIndex}})
    return {changes:r.changes,questions:r.questions,draft:withImages(r.draft as QuoteDraft,draft.template.logoData,draft.property?.image)}
