@@ -17,3 +17,12 @@ next-env.d.ts
 .env
 .env.*
 !.env.example
+
+# Local and private files: logs, price lists, sample quotations and reports
+*.log
+.DS_Store
+.data/
+*.xlsx
+*.xls
+*.docx
+*.pdf

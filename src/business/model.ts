@@ -276,6 +276,10 @@ export const importPrices=(scope:TenantScope,items:PriceItem[],approve:boolean)=
  const fresh=items.filter(p=>!known.has((p.name+'|'+p.unit).toLowerCase())).map(p=>({...p,status:approve&&canApprove(useCRM.getState().role)?'Approved' as const:'Pending' as const}))
  return {value:fresh.length,business:{...b,prices:[...fresh,...b.prices]}}
 })
+export const deletePrice=(scope:TenantScope,id:string)=>change(scope,b=>{
+ if(useCRM.getState().role==='Viewer')throw Error('Your demo role has read-only access.')
+ return {value:undefined,business:{...b,prices:b.prices.filter(p=>p.id!==id)}}
+})
 export const approvePrices=(scope:TenantScope,ids:string[])=>change(scope,b=>{
  if(!canApprove(useCRM.getState().role))throw Error('Only an owner or administrator can approve prices.')
  const chosen=new Set(ids)

@@ -11,27 +11,33 @@ import type {QuoteDraft,QuoteLine,QuotePackage} from './contracts'
 import {blankLine} from './model'
 import {PaperNumber,PaperText} from './paper-fields'
 import {inr,type PaperEdit} from './quote-document'
-import {HiddenSections,RemoveSection,SECTION_OF} from './quote-sections'
-import {footerLines,headerLines,itemsTotal,totalRows,WATERMARK_AT,wordingBlocks} from './quote-identity'
+import {Word,wordOf} from './quote-wording'
+import {HiddenSections,isHidden,RemoveSection,SECTION_OF} from './quote-sections'
+import {footerLines,headerLines,itemsTotal,WATERMARK_AT,wordingBlocks} from './quote-identity'
+import {TotalLines} from './quote-totals'
 import {amountInWords,calculate,lineAmounts} from './quote-pricing'
-import type {DesignKey} from './quote-themes'
+import {layoutProps,type DesignKey} from './quote-themes'
 
 const measure=new Intl.NumberFormat('en-IN',{maximumFractionDigits:3})
 const date=(value:string)=>value?dateLabel(value+'T12:00:00'):'—'
 
-type Column='item'|'name'|'details'|'qty'|'rate'|'amount'
-const COLUMNS:Record<DesignKey,[Column,string][]>={
- starlight:[['item','Description'],['qty','Quantity'],['rate','Price'],['amount','Total']],
- greenfield:[['item','Description'],['qty','Quantity'],['rate','Price'],['amount','Total']],
- teal:[['name','Service'],['details','Description'],['amount','Price']],
- redcorner:[['qty','Qty'],['item','Description'],['rate','Price'],['amount','Amount']],
- orange:[['name','Service'],['details','Description'],['amount','Price']],
+type PageDesign=Exclude<DesignKey,'offer'>
+type Column='index'|'item'|'name'|'spec'|'details'|'qty'|'gst'|'rate'|'amount'
+const COLUMNS:Record<PageDesign,[Column,string][]>={
+ simple:[['qty','Qty'],['name','Name'],['spec','Description'],['gst','GST'],['rate','Price'],['amount','Amount']],
+ prestige:[['index','#'],['item','Item description'],['rate','Unit price'],['qty','Qty'],['amount','Total']],
+}
+
+/** The simple theme reads like a price list: quantity and amount appear only when something is not a single piece. */
+export const simpleColumns=(columns:[Column,string][],draft:QuoteDraft,pkg:QuotePackage,editing:boolean)=>{
+ const counted=editing||pkg.lines.some(l=>l.quantity!==1||!!l.length)
+ return columns.filter(([key])=>key==='gst'?draft.template.showTax:key==='spec'?pkg.lines.some(l=>!!l.specification):counted&&!draft.wording?.list||key!=='qty'&&key!=='amount')
 }
 
 /** `thumbnail` draws the same page for the picker without it counting as the quotation document (printing, tests). */
-type Props={brand:string;number:string;draft:QuoteDraft;pkg:QuotePackage;edit?:PaperEdit;design:DesignKey;thumbnail?:boolean}
+type Props={brand:string;number:string;draft:QuoteDraft;pkg:QuotePackage;edit?:PaperEdit;design:PageDesign;thumbnail?:boolean}
 
-/** The five template designs. Each arranges the same editable pieces in its own structure; none calculates anything. */
+/** The themes with their own layouts. Each arranges the same editable pieces in its own structure; none calculates anything. */
 export function DesignDocument({brand,number,draft,pkg,edit,design,thumbnail}:Props){
  const t=draft.template
  const page=useRef<HTMLDivElement>(null)
@@ -42,28 +48,29 @@ export function DesignDocument({brand,number,draft,pkg,edit,design,thumbnail}:Pr
  const name=t.businessName||t.logoName||brand
  const [firstWord,...otherWords]=name.split(' ')
  const header=headerLines(t),footer=footerLines(t)
- const logoImage=logo?<Image unoptimized width={160} height={56} className="tpl-logo" src={logo} alt={t.businessName?'':name}/>:null
- const customer=edit?<PaperText label="Customer name" value={draft.customer} onChange={value=>set({customer:value})} placeholder="Customer name" maxLength={200}/>:draft.customer||'—'
+ const logoImage=logo?<Image unoptimized width={1601} height={561} className="tpl-logo" style={{width:'auto',height:'auto'}} src={logo} alt={t.businessName?'':name}/>:null
+ const customer=edit?<PaperText label="Customer name" value={draft.customer} onChange={value=>set({customer:value})} placeholder="Customer name" maxLength={200}/>:draft.customer
  const details=edit?<PaperText label="Customer details" value={draft.customerDetails??''} onChange={customerDetails=>set({customerDetails})} placeholder="Company, address, phone" maxLength={500} className={cx(!draft.customerDetails&&'paper-empty')}/>:draft.customerDetails
  const validUntil=edit?<><input type="date" className="paper-input paper-date" aria-label="Valid through" value={draft.validUntil} onChange={e=>set({validUntil:e.target.value})}/><span className="paper-print">{date(draft.validUntil)}</span></>:date(draft.validUntil)
- const title=edit?<PaperText label="Quotation title" value={draft.title} onChange={value=>set({title:value})} placeholder="Quotation title" maxLength={200}/>:draft.title||'Untitled quotation'
+ const title=edit?<PaperText label="Quotation title" value={draft.title} onChange={value=>set({title:value})} placeholder="Quotation title" maxLength={200}/>:draft.title
  const requirements=edit?<PaperText label="Customer requirements" value={draft.requirements} onChange={value=>set({requirements:value})} placeholder="Describe the project in a short phrase" maxLength={4000} className={cx('paper-copy',!draft.requirements&&'paper-empty')}/>:draft.requirements&&<p className="paper-copy">{draft.requirements}</p>
  const today=date(new Date().toISOString().slice(0,10))
  const option=draft.packages.length>1?' · '+pkg.name:''
+ const word=(k:string,standard:string)=>edit||wordOf(draft,k,standard)
 
- const totals=calculate(draft,pkg),rows=totalRows(draft,pkg)
+ const totals=calculate(draft,pkg)
  const totalList=<dl className="tpl-totals">
-  {rows.filter(r=>!(edit&&r.key==='overall')).map(r=><div key={r.key}><dt>{r.label}</dt><dd>{inr(r.amount)}</dd></div>)}
-  {edit&&<div className="paper-empty"><dt>Overall discount %</dt><dd><PaperNumber label="Overall discount percent" value={draft.discount} max={100} onChange={value=>set({discount:value??0})}/></dd></div>}
+  <TotalLines draft={draft} pkg={pkg} edit={edit}/>
   <div className="tpl-grand paper-total"><dt>Final total</dt><dd>{inr(totals.total)}</dd></div>
+  {totals.discount>0&&<div className="tpl-saving"><dt>You save</dt><dd>{inr(totals.discount)} ({Math.round(totals.discount/totals.subtotal*1000)/10}%)</dd></div>}
   {draft.advance>0&&<><div><dt>Advance</dt><dd>{inr(draft.advance)}</dd></div><div><dt>Balance</dt><dd>{inr(totals.due)}</dd></div></>}
  </dl>
 
  const tools=edit&&<div className="paper-tools">
   <Button size="small" variant="secondary" leadingIcon={RiAddLine} onClick={()=>setPackage(p=>({...p,lines:[...p.lines,{...blankLine(),section:p.lines.at(-1)?.section}]}))}>Add item</Button>
-  <Button size="small" variant="ghost" onClick={edit.addFromPriceList}>Add from price list</Button>
+  <Button size="small" variant="secondary" onClick={edit.addFromPriceList}>Add from price list</Button>
  </div>
- const table=<><Lines design={design} draft={draft} pkg={pkg} setLines={edit&&((update,typing)=>setPackage(p=>({...p,lines:update(p.lines)}),typing))} foot={inr(itemsTotal(pkg))}/>{tools}</>
+ const table=<><Lines design={design} draft={draft} pkg={pkg} editing={!!edit} setLines={edit&&((update,typing)=>setPackage(p=>({...p,lines:update(p.lines)}),typing))} foot={design==='prestige'?undefined:inr(itemsTotal(pkg))}/>{tools}</>
 
  /** Wording: printed when it has text; the quotation's own blocks can be filled in while editing. */
  const editable:Record<string,[(value:string)=>void,number]>={
@@ -72,119 +79,76 @@ export function DesignDocument({brand,number,draft,pkg,edit,design,thumbnail}:Pr
  }
  const printed=new Map(wordingBlocks(draft,pkg))
  const wording=['Payment schedule','Warranty','Terms and conditions','Tax and conditions','Exclusive terms','Notes'].map(label=>{
-  const value=printed.get(label)??'',save=edit&&!(draft.hiddenSections?.includes(SECTION_OF[label])&&!value)&&editable[label]
+  const value=printed.get(label)??'',save=edit&&!(SECTION_OF[label]&&isHidden(draft,SECTION_OF[label])&&!value)&&editable[label]
   return (value||save)&&<section key={label} className={cx('tpl-block',!value&&'paper-empty')}><h3>{label}{edit&&save&&<RemoveSection title={label} change={edit.change}/>}</h3>{save?<PaperText label={label} value={value} onChange={save[0]} placeholder={'Add '+label.toLowerCase()} maxLength={save[1]} className="paper-copy"/>:<p className="paper-copy">{value}</p>}</section>
  })
  const restore=edit&&<HiddenSections draft={draft} change={edit.change}/>
  const bank=t.bankDetails&&<><h3>Send payment to</h3><p className="paper-copy">{t.bankDetails}</p></>
- const words=<p className="paper-copy tpl-words">Amount in words · {amountInWords(totals.total)}</p>
+ const words=<p className="paper-copy tpl-words"><Word draft={draft} edit={edit} k="amountWords" standard={'Amount in words · '+amountInWords(totals.total)} label="Amount in words"/></p>
 
- const body:Record<DesignKey,()=>ReactNode>={
-  starlight:()=><>
+ const grandTotals=<dl className="tpl-totals">
+  <div><dt>Subtotal</dt><dd>{inr(itemsTotal(pkg))}</dd></div>
+  {totalList.props.children}
+ </dl>
+
+ const body:Record<PageDesign,()=>ReactNode>={
+  simple:()=><>
+   <div className="paper-header tpl-top"><header className="tpl-head">{logoImage}<div className="tpl-name"><strong>{name}</strong><span><Word draft={draft} edit={edit} k="date" standard={'(Dt '+today+')'} label="Date"/></span></div></header>{(t.businessContact||t.phone)&&<p className="tpl-contact">{t.businessContact&&<span>{t.businessContact}</span>}{t.phone&&<span>{t.phone}</span>}</p>}</div>
+   {table}{!draft.wording?.list&&totalList}{wording}{restore}
+  </>,
+  prestige:()=><>
    <div className="paper-header tpl-top"><header className="tpl-head">
-    {logoImage}
-    <div className="tpl-name"><strong>{firstWord}</strong><span>{otherWords.join(' ')}</span></div>
-    <svg className="tpl-spark" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 0C53 35 65 47 100 50 65 53 53 65 50 100 47 65 35 53 0 50 35 47 47 35 50 0Z"/></svg>
-   </header>
-   <h2 className="tpl-kind">{t.header} #{number}{option}</h2>
+    <div className="tpl-brand">{logoImage&&<span className="tpl-logobox">{logoImage}</span>}<div><strong>{name}</strong><ul>{[['✆',t.phone],['✉',t.email],['⌂',t.businessContact],['№',t.taxId&&'GSTIN '+t.taxId]].map(([icon,value])=>value&&<li key={icon}><i aria-hidden="true">{icon}</i>{value}</li>)}</ul></div></div>
+    <div className="tpl-meta"><h2><Word draft={draft} edit={edit} k="kind" standard={t.header} label="Document heading"/></h2><dl>{word('number',number+option)&&<div><dt>Quotation No.</dt><dd><Word draft={draft} edit={edit} k="number" standard={number+option} label="Number"/></dd></div>}{word('date',today)&&<div><dt>Date</dt><dd><Word draft={draft} edit={edit} k="date" standard={today} label="Date"/></dd></div>}{(edit||draft.validUntil)&&<div><dt>Valid until</dt><dd>{validUntil}</dd></div>}</dl></div>
+   </header></div>
+   <section className="tpl-billto tpl-cust"><h3><Word draft={draft} edit={edit} k="billTo" standard="◆ Bill to" label="Customer label"/></h3><span className="tpl-avatar" aria-hidden="true"/><div><p className="tpl-customer">{customer}</p><div className="paper-copy">{details}</div></div></section>
+   {(edit||draft.title)&&<p className="tpl-title">{title}</p>}{requirements}
+   {table}{grandTotals}{words}
+   <div className="tpl-cards">
+    {t.bankDetails&&<section className="tpl-card tpl-pay"><h3>Payment information</h3><p className="paper-copy">{t.bankDetails}</p></section>}
+    <section className="tpl-card tpl-terms">{wording}</section>
    </div>
-   <dl className="tpl-pills"><div><dt>Date:</dt><dd>{today}</dd></div><div><dt>Valid Until:</dt><dd>{validUntil}</dd></div>{draft.leadId&&<div><dt>Customer ID:</dt><dd>{draft.leadId.slice(-6).toUpperCase()}</dd></div>}</dl>
-   <section className="tpl-ruled"><h3 className="tpl-serif">Customer Details</h3><p className="tpl-customer">{customer}</p><div className="paper-copy">{details}</div></section>
-   <section><h3 className="tpl-serif">Project Description</h3><p className="tpl-title">{title}</p>{requirements}</section>
-   {table}{totalList}{words}{wording}{bank}
-   <p className="tpl-sign">{t.signature}</p>
-  </>,
-  greenfield:()=><>
-   <div className="paper-header tpl-top"><header className="tpl-head"><div className="tpl-name">{logoImage}<strong>{name}</strong></div><address>{header.map(line=><span key={line}>{line}</span>)}</address></header>
-   <h2 className="tpl-kind">{t.header}</h2>
-   </div>
-   <div className="tpl-columns tpl-ruled">
-    <dl className="tpl-facts"><div><dt>Quotation No:</dt><dd>#{number}{option}</dd></div><div><dt>Date:</dt><dd>{today}</dd></div><div><dt>Valid Until:</dt><dd>{validUntil}</dd></div>{draft.leadId&&<div><dt>Customer ID:</dt><dd>{draft.leadId.slice(-6).toUpperCase()}</dd></div>}</dl>
-    <div><p className="tpl-customer">{customer}</p><div className="paper-copy">{details}</div></div>
-   </div>
-   <div className="tpl-labelled"><h3>Project description</h3><div><p className="tpl-title">{title}</p>{requirements}</div></div>
-   {table}{totalList}{words}
-   <div className="tpl-rule"/>
-   <div className="tpl-wording">{wording}{bank}</div>
-   <div className="tpl-accept"><p>Please confirm your acceptance of this quote</p><div><span>Signature over printed name</span><span>Date signed</span></div><small>{t.signature}</small></div>
-  </>,
-  teal:()=><>
-   <div className="paper-header tpl-top"><header className="tpl-head"><div className="tpl-name">{logoImage}<strong>{name}</strong></div><div className="tpl-badge">{t.header}</div></header>
-   </div>
-   <div className="tpl-number"><strong>Quotation No:</strong><span>{number}{option}</span><span>{today}</span><span>Valid until {validUntil}</span></div>
-   <section className="tpl-for"><p>Prepared For:</p><p className="tpl-customer">{customer}</p><div className="paper-copy">{details}</div></section>
-   <h3 className="tpl-band">Service details</h3>
-   <p className="tpl-title">{title}</p>{requirements}
-   {table}{totalList}{words}
-   <div className="tpl-columns tpl-close">
-    <div className="tpl-wording">{wording}{bank}</div>
-    <div className="tpl-prepared"><p>Prepared By:</p><span className="tpl-line"/><strong>{t.signature}</strong><small>{name}</small></div>
-   </div>
-  </>,
-  redcorner:()=><>
-   <svg className="tpl-corner tpl-corner-top" viewBox="0 0 478 80" preserveAspectRatio="none" aria-hidden="true"><path fill="#f40000" d="M0 0H345L0 62Z M330 0H346L478 70V78Z"/><path fill="#333333" d="M346 0H478V70Z"/></svg>
-   <svg className="tpl-corner tpl-corner-bottom" viewBox="0 0 478 80" preserveAspectRatio="none" aria-hidden="true"><path fill="#333333" d="M0 8V80H232Z"/><path fill="#f40000" d="M0 0V10L232 80H254Z M254 80L478 14V80Z"/></svg>
-   <div className="paper-header tpl-top"><h2 className="tpl-kind">{t.header}</h2>
-   </div>
-   <div className="tpl-columns">
-    <div><p className="tpl-label">Bill to :</p><p className="tpl-customer">{customer}</p><div className="paper-copy">{details}</div></div>
-    <div className="tpl-due"><p className="tpl-label">Valid until :</p><p>{validUntil}</p><p className="tpl-numberline">{number}{option}</p><small>{today}</small></div>
-   </div>
-   <p className="tpl-title">{title}</p>{requirements}
-   {table}
-   {totalList}{bank&&<div>{bank}</div>}
-   {words}{wording}
-   <div className="tpl-columns tpl-close"><div className="tpl-name">{logoImage}<strong>{name}</strong></div><div className="tpl-thanks">Thank You<small>{t.signature}</small></div></div>
-  </>,
-  orange:()=><>
-   <div className="paper-header tpl-top"><header className="tpl-head"><h2>{t.header}</h2><div className="tpl-name">{logoImage}<strong>{name}</strong></div></header>
-   </div>
-   <div className="tpl-columns tpl-party">
-    <div><p className="tpl-label">Prepared for</p><p className="tpl-customer">{customer}</p><div className="paper-copy">{details}</div></div>
-    <div className="tpl-number"><strong>{number}{option}</strong><strong>{today}</strong></div>
-   </div>
-   <section className="tpl-service"><h3>Service</h3><p className="tpl-title">{title}</p></section>
-   {requirements}{table}{totalList}{words}
-   <section className="tpl-valid"><h3>Valid until</h3><p>{validUntil}</p></section>
-   <div className="tpl-wording">{wording}{bank}</div>
-   <p className="tpl-thanks">Thank you for your business</p>
-   <p className="tpl-sign">{t.signature}</p>
+   {restore}
+   <div className="tpl-thankyou"><div><em><Word draft={draft} edit={edit} k="thanks" standard="Thank you" label="Thank you line"/></em><span><Word draft={draft} edit={edit} k="thanksSub" standard="for your business" label="Second line"/></span></div><p>{[t.phone,t.email].filter(Boolean).map(value=><span key={value}>{value}</span>)}</p></div>
   </>,
  }
 
- return <article className={cx(thumbnail?'quote-thumb':'quote-paper','tpl',edit&&'paper-editing')} data-paper={t.paper} data-theme={design} data-font={t.font} data-footer={footer.length?t.footerStyle:undefined} style={{'--document-margin':t.margin+'px'} as React.CSSProperties}>
-  {t.watermark&&mark&&<Image unoptimized aria-hidden alt="" className="paper-watermark" src={mark} width={600} height={600} style={{insetBlockStart:WATERMARK_AT[t.watermark.position]*100+'%',inlineSize:t.watermark.scale+'%',opacity:t.watermark.opacity/100}}/>}
+ return <article className={cx(thumbnail?'quote-thumb':'quote-paper','tpl',edit&&'paper-editing')} data-paper={t.paper} data-theme={design} data-font={t.font} {...layoutProps(t.layout)} style={{'--document-margin':t.margin+'px','--table-width':(t.layout?.tableWidth??100)+'%'} as React.CSSProperties}>
+  {t.watermark&&mark&&<Image unoptimized aria-hidden alt="" className="paper-watermark" src={mark} data-at={WATERMARK_AT[t.watermark.position]} width={600} height={600} style={{height:'auto',insetBlockStart:WATERMARK_AT[t.watermark.position]*100+'%',inlineSize:t.watermark.scale+'%',opacity:t.watermark.opacity/100}}/>}
   <div className="tpl-page" ref={page}>
   {body[design]()}
-  {restore}
-  {/* greenfield prints the address at the top; the others show the business details under the content. */}
-  {design!=='greenfield'&&header.length>0&&<p className="tpl-contact">{header.join('  |  ')}</p>}
-  {t.footer&&<p className="tpl-closing">{t.footer}</p>}
   </div>
-  {footer.length>0&&<div className="paper-page-footer" role="group" aria-label="Page footer">{footer.map(line=><span key={line}>{line}</span>)}</div>}
  </article>
 }
 
 /** Applies the chosen text size, or else the largest at which the content fits one page. */
 function useFit(page:React.RefObject<HTMLDivElement|null>,chosen?:number){
+ const fitted=useRef(false)
  useLayoutEffect(()=>{
   const el=page.current
   if(!el)return
   const size=(scale:number)=>el.style.setProperty('--ts',String(scale))
   if(chosen){size(chosen);return}
-  // Measured as it will be printed: without the editing controls.
-  el.classList.add('tpl-measuring')
-  const height=parseFloat(getComputedStyle(el).minHeight)||0
-  for(const scale of [1,0.95,0.9,0.85,0.8,0.75,0.7]){size(scale);if(!height||el.scrollHeight<=height+2)break}
-  el.classList.remove('tpl-measuring')
+  const fit=()=>{
+   // Measured as it will be printed: without the editing controls.
+   el.classList.add('tpl-measuring')
+   const height=parseFloat(getComputedStyle(el).minHeight)||0
+   for(const scale of [1,0.95,0.9,0.85,0.8,0.75,0.7]){size(scale);if(!height||el.scrollHeight<=height+2)break}
+   el.classList.remove('tpl-measuring')
+   fitted.current=true
+  }
+  if(!fitted.current){fit();return}
+  // Measuring redraws the page several times, so while somebody is typing it waits for a pause.
+  const wait=window.setTimeout(fit,500)
+  return ()=>window.clearTimeout(wait)
  })
 }
 
 type SetLines=(update:(lines:QuoteLine[])=>QuoteLine[],typing?:boolean)=>void
 
 /** The items, in the columns of the design. Discount and GST sit under the amount so that no design gains a column. */
-function Lines({design,draft,pkg,setLines,foot}:{design:DesignKey;draft:QuoteDraft;pkg:QuotePackage;setLines?:SetLines;foot:string}){
- const columns=COLUMNS[design],span=columns.length+Number(!!setLines),showTax=draft.template.showTax
+function Lines({design,draft,pkg,setLines,editing,foot}:{design:PageDesign;draft:QuoteDraft;pkg:QuotePackage;setLines?:SetLines;editing:boolean;foot?:string}){
+ const columns=design==='simple'?simpleColumns(COLUMNS.simple,draft,pkg,editing):COLUMNS[design],span=columns.length+Number(!!setLines),showTax=draft.template.showTax
  const update=(id:string,patch:Partial<QuoteLine>,typing=true)=>setLines?.(lines=>lines.map(l=>l.id===id?{...l,...patch}:l),typing)
  const rename=(from:number,section:string)=>setLines?.(lines=>{
   let end=from
@@ -195,24 +159,30 @@ function Lines({design,draft,pkg,setLines,foot}:{design:DesignKey;draft:QuoteDra
 
  function cell(column:Column,line:QuoteLine,n:number):ReactNode{
   const sized=!!line.length&&!!line.width,amounts=lineAmounts(line)
-  const description=setLines?<PaperText label={`Item ${n} description`} value={line.description} onChange={value=>update(line.id,{description:value})} placeholder="Describe the item or service" maxLength={500}/>:line.description||'—'
+  const description=setLines?<PaperText label={`Item ${n} description`} value={line.description} onChange={value=>update(line.id,{description:value})} placeholder="Describe the item or service" maxLength={500}/>:line.description
   const specification=setLines?<PaperText label={`Item ${n} specification`} value={line.specification} onChange={value=>update(line.id,{specification:value})} placeholder="Add details" maxLength={2000} className={cx('paper-detail',!line.specification&&'paper-empty')}/>:line.specification&&<small>{line.specification}</small>
   const extra=<>{setLines?line.hsn!==undefined&&<small>HSN <PaperText label={`Item ${n} HSN code`} value={line.hsn} onChange={hsn=>update(line.id,{hsn})} placeholder="code" maxLength={20}/></small>:line.hsn&&<small>HSN {line.hsn}</small>}{line.optional&&<small>Optional · not in the total</small>}</>
   const quantity=<>
    {setLines?<span className="paper-pair"><PaperNumber label={`Item ${n} quantity`} value={line.quantity||null} max={1e9} onChange={value=>update(line.id,{quantity:value??0})}/><PaperText label={`Item ${n} unit`} value={line.unit} onChange={unit=>update(line.id,{unit})} placeholder="unit" maxLength={30}/></span>:<span>{measure.format(line.quantity)}{sized?' ×':' '+line.unit}</span>}
    {setLines&&(line.length!=null||line.width!=null)?<small className="paper-pair"><PaperNumber label={`Item ${n} length`} value={line.length||null} max={100_000} placeholder="L" onChange={length=>update(line.id,{length:length??0})}/>×<PaperNumber label={`Item ${n} width`} value={line.width||null} max={100_000} placeholder="W" onChange={width=>update(line.id,{width:width??0})}/></small>:sized&&<small>{line.length} × {line.width}</small>}
-   {sized&&<small>= {measure.format(line.quantity*line.length!*line.width!)} {line.unit}</small>}
+   {sized&&design!=='simple'&&<small>= {measure.format(line.quantity*line.length!*line.width!)} {line.unit}</small>}
   </>
-  const rate=setLines?<PaperNumber label={`Item ${n} rate`} value={line.rate} max={1e11} placeholder="Rate" onChange={value=>update(line.id,{rate:value,priceSource:'Manual entry',fixedPrice:undefined,listRate:line.priceItemId?line.rate??undefined:line.listRate,priceItemId:undefined,origin:undefined})}/>:line.rate===null?'To confirm':inr(line.rate)
+  const rate=setLines?<PaperNumber label={`Item ${n} rate`} value={line.rate} max={1e11} placeholder="Rate" onChange={value=>update(line.id,{rate:value,priceSource:'Manual entry',fixedPrice:undefined,listRate:line.priceItemId?line.rate??undefined:line.listRate,priceItemId:undefined,origin:undefined})}/>:line.rate===null?'':inr(line.rate)
+  const gst=setLines?<span className="paper-pair"><PaperNumber label={`Item ${n} tax`} value={line.tax} max={100} onChange={tax=>update(line.id,{tax})}/>%</span>:line.tax===null?'':line.tax+'%'
+  if(column==='index')return n
+  if(column==='spec')return specification
+  if(column==='gst')return gst
   if(column==='item')return <>{description}{specification}{extra}</>
   if(column==='name')return <>{description}{extra}</>
   if(column==='details')return <>{specification}<span className="tpl-working">{quantity}<span>× {rate}</span></span></>
   if(column==='qty')return quantity
-  if(column==='rate')return rate
+  const off=setLines?<small className="paper-pair">Disc <PaperNumber label={`Item ${n} discount`} value={line.discount} max={100} onChange={value=>update(line.id,{discount:value??0})}/>%</small>:line.discount>0&&<small>{line.discount}% off (−{inr(amounts.discount)})</small>
+  if(column==='rate')return design==='simple'&&!columns.some(([key])=>key==='amount')?<>{rate}{off}</>:rate
+  if(design==='simple')return <>{line.rate===null?'—':inr(amounts.amount)}{off}</>
   return <>
    {line.rate===null?'—':inr(amounts.amount)}
    {setLines?<small className="paper-pair">Disc <PaperNumber label={`Item ${n} discount`} value={line.discount} max={100} onChange={value=>update(line.id,{discount:value??0})}/>%{showTax&&<> GST <PaperNumber label={`Item ${n} tax`} value={line.tax} max={100} onChange={tax=>update(line.id,{tax})}/>%</>}</small>
-    :<>{line.discount>0&&<small>{line.discount}% off (−{inr(amounts.discount)})</small>}{showTax&&<small>{line.tax===null?'GST to confirm':'+ GST '+line.tax+'%'}</small>}</>}
+    :<>{line.discount>0&&<small>{line.discount}% off (−{inr(amounts.discount)})</small>}{showTax&&design!=='prestige'&&<small>{line.tax===null?'GST to confirm':'+ GST '+line.tax+'%'}</small>}</>}
   </>
  }
 
@@ -236,6 +206,6 @@ function Lines({design,draft,pkg,setLines,foot}:{design:DesignKey;draft:QuoteDra
     </tr>
    </Fragment>
   })}</tbody>
-  <tfoot><tr><th scope="row" colSpan={columns.length-1}>Total</th><td data-col="amount">{foot}</td>{setLines&&<td/>}</tr></tfoot>
+  {foot&&<tfoot><tr><th scope="row" colSpan={columns.length-1}>Total</th><td data-col={columns[columns.length-1][0]}>{foot}</td>{setLines&&<td/>}</tr></tfoot>}
  </table></div>
 }

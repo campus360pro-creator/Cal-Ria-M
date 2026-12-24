@@ -1,6 +1,6 @@
 'use client'
 import {useState} from 'react'
-import {RiFileAddLine,RiListCheck3,RiMoreLine,RiSettings3Line} from '@remixicon/react'
+import {RiFileAddLine,RiBookOpenLine,RiMoreLine,RiSettings3Line} from '@remixicon/react'
 import {Chip} from '@/components/base/badges/chip'
 import {Button} from '@/components/base/buttons/button'
 import {Drawer,DrawerBody,DrawerHeader} from '@/components/base/drawer/drawer'
@@ -22,8 +22,7 @@ import {useQuoteDesk} from './quote-desk'
 import {formatDate,QuoteDetail,stateColors} from './quote-detail'
 import {inr} from './quote-document'
 import {QuoteInsights} from './quote-insights'
-import {QuoteRules} from './quote-rules'
-import {PriceBooks,TemplateDesigner} from './quote-settings'
+import {QuoteKnowledge} from './quote-knowledge'
 import {QuoteSetup} from './quote-setup'
 import {Empty,Feedback,Heading,navigate,Section,useFeedback} from './ui'
 
@@ -70,15 +69,14 @@ export function Quotations({route='',openLead}:{route?:string;openLead:(id:strin
   try{return <QuoteComposer key={route} initialLead={lead} initialDraft={costDraft(estate(ctx.data),ctx.data,lead,unit)}/>}
   catch(error){return <Empty text={error instanceof Error?error.message:'Cost sheet unavailable'} action={()=>navigate('estate','match~'+lead)} label="Back to property matching"/>}
  }
- if(route==='new'||route.startsWith('new-')||route==='manual'||route==='template-gallery'||route==='opportunity'){
+ if(route==='new'||route.startsWith('new-')||route==='manual'||route==='opportunity'){
   if(readOnly)return <Empty text="Your workspace access is read-only."/>
   if(live&&route.startsWith('new-'))return <NewForLead key={route} leadId={route.slice(4)}/>
-  return <QuoteComposer key={workspace.id+route} initialLead={route.startsWith('new-')?route.slice(4):undefined} entry={route==='manual'?'edit':route==='template-gallery'?'template':route==='opportunity'?'opportunity':'assistant'}/>
+  return <QuoteComposer key={workspace.id+route} initialLead={route.startsWith('new-')?route.slice(4):undefined} entry={route==='manual'?'edit':route==='opportunity'?'opportunity':'assistant'}/>
  }
- if(live&&(route==='setup'||route==='templates'||route==='catalogues'))return <QuoteSetup key={route} catalogues={route==='catalogues'}/>
- if(route==='templates')return <TemplateDesigner/>
- if(route==='rules')return <QuoteRules/>
- if(route==='price-books')return <PriceBooks/>
+ if(['setup','templates','rules'].includes(route))return <QuoteSetup key={route}/>
+ if(route==='catalogues'||route==='price-books')return <QuoteSetup key={route} catalogues/>
+ if(route==='knowledge')return <QuoteKnowledge/>
  if(live&&LIVE_ID.test(route))return <LiveQuote key={route} id={route.replace(/^edit-/,'')} editing={route.startsWith('edit-')} openLead={openLead}/>
  if(route.startsWith('edit-')){
   const target=b.quotes.find(item=>item.id===route.slice(5))
@@ -101,21 +99,19 @@ export function Quotations({route='',openLead}:{route?:string;openLead:(id:strin
  const exportRows=()=>downloadCsv('quotations.csv',[['Number','Title','Customer','Industry','Version','Amount INR','Status','Follow-up'],...visibleRows.filter(q=>!selected.length||selected.includes(q.id)).map(q=>{const v=current(q);return [q.number,v.draft.title,v.draft.customer,q.industry,v.number,calculate(v.draft,v.draft.packages[0]).total,statusOf(q),v.draft.followUp]})])
  function select(name:string){
   setSelected([])
-  if(name==='Templates')navigate('quotes','templates')
-  else if(name==='Price books')navigate('quotes','price-books')
-  else if(name==='Supplier catalogues')navigate('quotes','catalogues')
+  if(name==='Supplier catalogues')navigate('quotes','catalogues')
   else if(name==='Reports'||name==='Archived')navigate('quotes',name.toLowerCase())
   else {setTab(name);if(route)navigate('quotes',Object.keys(linkedTab).find(key=>linkedTab[key]===name)??'')}
  }
  return <div className="business-page quotation-register">
-  <Heading title="Quotations" description="" actions={<><Button variant="secondary" leadingIcon={RiListCheck3} onClick={()=>navigate('quotes','rules')}>Rules</Button>{live&&canApprove(role)&&<Button variant="secondary" leadingIcon={RiSettings3Line} onClick={()=>navigate('quotes','setup')}>Quotation setup</Button>}<Button leadingIcon={RiFileAddLine} disabled={readOnly} onClick={()=>navigate('quotes','new')}>Create quotation</Button></>}/>
+  <Heading title="Quotations" description="" actions={<>{live&&<Button variant="secondary" leadingIcon={RiBookOpenLine} onClick={()=>navigate('quotes','knowledge')}>Knowledge base</Button>}<Button variant="secondary" leadingIcon={RiSettings3Line} onClick={()=>navigate('quotes','setup')}>Quotation setup</Button><Button leadingIcon={RiFileAddLine} disabled={readOnly} onClick={()=>navigate('quotes','new')}>Create quotation</Button></>}/>
   {live&&!live.setup?.profile.configured&&canApprove(role)&&<section className="qs-step" aria-label="Finish quotation setup"><div className="qs-body"><h2 className="text-headline-medium text-text-primary">Set up your quotations once</h2><p className="text-body-2-regular text-text-secondary">Add your details, upload a few past quotations and set your rules. Every new quotation then starts in your style.</p><Button size="small" onClick={()=>navigate('quotes','setup')}>Start setup</Button></div></section>}
   <Feedback {...feedback}/>
   <div className="quotation-register-controls">
    <div className="quotation-quiet flex min-w-0 flex-wrap items-center gap-1" role="group" aria-label="Quotation status filters">
     {mainViews.map(name=><Button key={name} size="small" variant={visible===name?'secondary':'ghost'} aria-pressed={visible===name} onClick={()=>select(name)}>{name}<span className="ms-2 text-caption-1-semibold text-text-secondary">{b.quotes.filter(q=>!q.archivedAt&&matches(q,name)).length}</span></Button>)}
     <Dropdown><DropdownTrigger className="button" aria-label="More quotation views">{mainViews.includes(visible)?'More views':visible}</DropdownTrigger><DropdownPopover aria-label="More quotation views" variant="compact">
-     {states.filter(state=>!mainViews.includes(state)).concat(live?['Reports','Archived','Price books','Supplier catalogues']:['Viewed','Reports','Archived','Version history','Templates','Price books']).map(view=><DropdownItem key={view} selected={visible===view} onSelect={()=>select(view)}>{view}</DropdownItem>)}
+     {states.filter(state=>!mainViews.includes(state)).concat(live?['Reports','Archived','Supplier catalogues']:['Viewed','Reports','Archived','Version history']).map(view=><DropdownItem key={view} selected={visible===view} onSelect={()=>select(view)}>{view}</DropdownItem>)}
      {canApprove(role)&&<DropdownItem onSelect={()=>{setThreshold(String(b.approvalRules?.ownerAbove??0));setExplain(!!b.approvalRules?.explainBelowCost);setRulesOpen(true)}}>Approval rules</DropdownItem>}
     </DropdownPopover></Dropdown>
    </div>

@@ -61,6 +61,37 @@ export function QuoteCatalogues(){
  </div>
 }
 
+/** The products of the uploaded supplier lists, shown with the price book. */
+export function SupplierPrices({search}:{search:string}){
+ const desk=useCatalogues()
+ if(!desk)return null
+ // Of each list: the version in use, and a newer one that still waits for approval.
+ const shown=desk.catalogues.flatMap(c=>{
+  const use=c.versions.find(v=>v.status==='approved'),next=c.versions.find(v=>v.status==='review'&&v.number>(use?.number??0))
+  return [use,next].flatMap(v=>v?[{c,v}]:[])
+ })
+ return <>{shown.map(({c,v})=><SupplierList key={v.id} desk={desk} catalogue={c} version={v} search={search.trim()}/>)}</>
+}
+
+function SupplierList({desk,catalogue,version:v,search}:{desk:Catalogues;catalogue:Catalogue;version:CatalogueVersion;search:string}){
+ const {role,notify}=useQuoteDesk(),feedback=useFeedback()
+ const [at,setAt]=useState<{q:string;cursors:(string|null)[]}>({q:search,cursors:[null]}),[edit,setEdit]=useState<CatalogueRow>()
+ const cursors=at.q===search?at.cursors:[null]
+ const rows=useCatalogueRows(v.id,{attention:false,q:search,cursor:cursors.at(-1)??null})
+ // An approved list is locked in the database, so that saved quotations can still explain their prices.
+ const change=v.status==='review'&&role!=='Viewer'
+ const shown=rows.data?.items.filter(r=>r.included)??[]
+ return <Section title={`${catalogue.brand} · ${catalogue.name}`} sub={v.status==='review'?'Not approved yet. Approve it under Add supplier price lists to use these prices in quotations.':`${v.itemCount} items from your approved list. To change them, upload the corrected file as a new version.`}>
+  <Feedback {...feedback}/>
+  {rows.error?<Empty text={rows.error.message}/>:!shown.length?<p className="muted">{rows.isPending?'Loading…':'No items match.'}</p>:
+  <div className="table-wrap qs-list-table"><table><thead><tr><th>Item</th><th>Code</th><th>Size</th><th>Unit</th><th>Selling price</th><th>GST</th>{change&&<th><span className="sr-only">Actions</span></th>}</tr></thead><tbody>
+   {shown.map(r=><tr key={r.id}><td><strong>{r.name}</strong>{r.description&&<small>{r.description}</small>}</td><td>{r.code??'—'}</td><td>{[r.thicknessMm===null?'':r.thicknessMm+' mm',r.size??''].filter(Boolean).join(' · ')||'—'}</td><td>{r.unit||'—'}</td><td>{r.ratePaise===null?'—':inr(r.ratePaise/100)}</td><td>{r.taxPercent===null?'—':r.taxPercent+'%'}</td>{change&&<td className="whitespace-nowrap"><button type="button" className="text-link" aria-label={'Edit '+r.name} onClick={()=>setEdit(r)}>Edit</button> <button type="button" className="text-link ms-3" aria-label={'Delete '+r.name} disabled={feedback.busy} onClick={()=>{if(confirm(`Delete ${r.name} from this price list?`))void feedback.run(async()=>{await desk.updateRow(v,r,{...fields(r),included:false});notify('Price deleted')})}}>Delete</button></td>}</tr>)}
+  </tbody></table></div>}
+  {(cursors.length>1||rows.data?.nextCursor)&&<div className="flex gap-2"><Button size="small" variant="ghost" disabled={cursors.length<2} onClick={()=>setAt({q:search,cursors:cursors.slice(0,-1)})}>Previous</Button><Button size="small" variant="ghost" disabled={!rows.data?.nextCursor} onClick={()=>setAt({q:search,cursors:[...cursors,rows.data?.nextCursor??null]})}>Next</Button></div>}
+  {edit&&<RowDialog row={edit} busy={feedback.busy} error={feedback.error} close={()=>setEdit(undefined)} save={body=>void feedback.run(async()=>{await desk.updateRow(v,edit,body);setEdit(undefined)})}/>}
+ </Section>
+}
+
 function Review({desk,catalogue,version:v,close}:{desk:Catalogues;catalogue:Catalogue;version:CatalogueVersion;close:()=>void}){
  const {role,notify,customerTypes}=useQuoteDesk(),feedback=useFeedback(),openSource=useOpenSource()
  const [use,setUse]=useState(v.use),[from,setFrom]=useState(v.effectiveFrom),[until,setUntil]=useState(v.validUntil??''),[unit,setUnit]=useState(''),[tax,setTax]=useState<number>(NaN)
@@ -89,7 +120,7 @@ function Review({desk,catalogue,version:v,close}:{desk:Catalogues;catalogue:Cata
   </div></Section>}
   <Section title={`Items (${v.itemCount})`} sub={v.blockedCount?`${v.blockedCount} need a decision before you can approve.`:undefined} actions={<div className="flex flex-wrap items-end gap-2"><Input aria-label="Search items" placeholder="Search items" size="small" value={q} onChange={value=>{setQ(value);reset()}}/><Switch isSelected={attention} onChange={value=>{setAttention(value);reset()}}>Only rows to check</Switch></div>}>
    {rows.error?<Empty text={rows.error.message}/>:<div className="table-wrap qs-list-table" role="region" aria-label="Items in this price list" tabIndex={0}><table><thead><tr><th>Use</th><th>Item</th><th>Code</th><th>Grade</th><th>Thickness</th><th>Size</th><th>Unit</th><th>Selling rate</th>{shownColumns.map(c=><th key={c}>{c}</th>)}<th>GST</th><th>Printed on</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
-    {rows.data?.items.map(r=><tr key={r.id} data-left-out={!r.included||undefined}><td><input type="checkbox" aria-label={'Use '+r.name} disabled={!editable||feedback.busy} checked={r.included} onChange={e=>{const included=e.target.checked;void feedback.run(()=>desk.updateRow(v,r,{...fields(r),included}))}}/></td><td><strong>{r.name}</strong>{r.description&&<small>{r.description}</small>}{r.issues.map(i=><small key={i}><Chip variant="caption" color={i==='repeated'||i==='machine_read'?'yellow':'rose'}>{ISSUES[i]}</Chip></small>)}</td><td>{r.code??'—'}</td><td>{r.grade??'—'}</td><td>{r.thicknessMm===null?'—':r.thicknessMm+' mm'}</td><td>{r.size??'—'}</td><td>{r.unit||'—'}</td><td>{r.ratePaise===null?'—':inr(r.ratePaise/100)}</td>{shownColumns.map(c=><td key={c}>{r.rates[c]===undefined?'—':inr(r.rates[c]/100)}</td>)}<td>{r.taxPercent===null?'—':r.taxPercent+'%'}</td><td><button type="button" className="text-link" title={r.sourceText} onClick={()=>void feedback.run(()=>openSource(v.fileId,r.page))}>Page {r.page}, row {r.row}</button></td><td>{editable&&<Button size="small" variant="secondary" aria-label={'Correct '+r.name} onClick={()=>setEdit(r)}>Correct</Button>}</td></tr>)}
+    {rows.data?.items.map(r=><tr key={r.id} data-left-out={!r.included||undefined}><td><input type="checkbox" aria-label={'Use '+r.name} disabled={!editable||feedback.busy} checked={r.included} onChange={e=>{const included=e.target.checked;void feedback.run(()=>desk.updateRow(v,r,{...fields(r),included}))}}/></td><td><strong>{r.name}</strong>{r.description&&<small>{r.description}</small>}{r.issues.map(i=><small key={i}><Chip variant="caption" color={i==='repeated'||i==='machine_read'?'yellow':'rose'}>{ISSUES[i]}</Chip></small>)}</td><td>{r.code??'—'}</td><td>{r.grade??'—'}</td><td>{r.thicknessMm===null?'—':r.thicknessMm+' mm'}</td><td>{r.size??'—'}</td><td>{r.unit||'—'}</td><td>{r.ratePaise===null?'—':inr(r.ratePaise/100)}</td>{shownColumns.map(c=><td key={c}>{r.rates[c]===undefined?'—':inr(r.rates[c]/100)}</td>)}<td>{r.taxPercent===null?'—':r.taxPercent+'%'}</td><td><button type="button" className="text-link" title={r.sourceText} onClick={()=>void feedback.run(()=>openSource(v.fileId,r.page))}>Page {r.page}, row {r.row}</button></td><td>{editable&&<Button size="small" variant="secondary" aria-label={'Edit '+r.name} onClick={()=>setEdit(r)}>Edit</Button>}</td></tr>)}
    </tbody></table></div>}
    {rows.data&&!rows.data.items.length&&<p className="muted">No rows here.</p>}
    <div className="flex gap-2"><Button size="small" variant="ghost" disabled={cursors.length<2} onClick={()=>setCursors(c=>c.slice(0,-1))}>Previous</Button><Button size="small" variant="ghost" disabled={!rows.data?.nextCursor} onClick={()=>setCursors(c=>[...c,rows.data?.nextCursor??null])}>Next</Button></div>
@@ -112,7 +143,7 @@ function RowDialog({row,busy,error,close,save}:{row:CatalogueRow;busy:boolean;er
  const set=(patch:Partial<RowBody>)=>setB(old=>({...old,...patch}))
  const words=(label:string,key:'code'|'grade'|'size'|'packSize'|'hsn')=><Input label={label} value={b[key]??''} onChange={value=>set({[key]:value.trim()?value:null})}/>
  const amount=(value:number)=>Number.isFinite(value)?value:null
- return <Dialog title="Correct this row" onClose={close}><form className="dialog-form" onSubmit={e=>{e.preventDefault();save(b)}}>
+ return <Dialog title="Edit this row" onClose={close}><form className="dialog-form" onSubmit={e=>{e.preventDefault();save(b)}}>
   <p className="muted">Printed: {row.sourceText}</p>
   <Input label="Item" value={b.name} maxLength={300} isRequired onChange={name=>set({name})}/>
   <div className="form-grid">{words('Code','code')}{words('Grade','grade')}<NumberField label="Thickness (mm)" minValue={0.01} value={b.thicknessMm??NaN} onChange={value=>set({thicknessMm:amount(value)})}/>{words('Size','size')}<Input label="Unit" value={b.unit} maxLength={30} onChange={unit=>set({unit})}/>{words('Pack','packSize')}{words('HSN','hsn')}<NumberField label="GST %" minValue={0} maxValue={100} value={b.taxPercent??NaN} onChange={value=>set({taxPercent:amount(value)})}/><NumberField label="Selling rate (INR)" minValue={0} value={b.ratePaise===null?NaN:b.ratePaise/100} onChange={value=>set({ratePaise:Number.isFinite(value)?Math.round(value*100):null})}/></div>

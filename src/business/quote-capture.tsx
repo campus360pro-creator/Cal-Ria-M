@@ -7,6 +7,15 @@ import {inputElementClassName} from '@/components/base/input/input'
 import {RiAttachment2,RiImageAddLine,RiMicLine,RiSendPlaneLine,RiStopCircleLine} from '@remixicon/react'
 import {cx} from '@/utils/cx'
 
+/** The parts of the browser's speech recognition that are used (it is not in the TypeScript DOM library). */
+interface Dictation {lang:string;continuous:boolean;interimResults:boolean;start:()=>void;stop:()=>void
+ onresult:((event:{results:ArrayLike<ArrayLike<{transcript:string}>>})=>void)|null;onerror:((event:{error:string})=>void)|null;onend:(()=>void)|null}
+const speechRecognition=()=>{
+ const w=window as unknown as {SpeechRecognition?:new()=>Dictation;webkitSpeechRecognition?:new()=>Dictation}
+ return w.SpeechRecognition??w.webkitSpeechRecognition
+}
+const SPEECH_ERRORS:Record<string,string>={'not-allowed':'Microphone access is blocked. Allow it from the address bar and try again.','audio-capture':'No microphone was found.','no-speech':'Nothing was heard. Press the microphone and speak.',network:'The browser’s speech service could not be reached. Check the internet connection.'}
+
 export function QuoteCapture({value,onChange,onSubmit,busy=false,initialAttachments=[],onAttachmentsChange,label='Quote instructions',submitLabel='Propose changes',compact=false,read,local=false}:{
  value:string
  onChange:(value:string)=>void
@@ -24,19 +33,21 @@ export function QuoteCapture({value,onChange,onSubmit,busy=false,initialAttachme
 }){
  const [reading,setReading]=useState(''),[notice,setNotice]=useState('')
  /** A photo or recording read into the box. It has to be compared with the original before it is used. */
- const [unchecked,setUnchecked]=useState<{kind:'photo'|'voice';url:string}|null>(null),[confirmed,setConfirmed]=useState(false)
+ const [unchecked,setUnchecked]=useState<{url:string}|null>(null),[confirmed,setConfirmed]=useState(false)
  const unclear=!!read&&value.includes('(check)')
  useEffect(()=>()=>{if(unchecked)URL.revokeObjectURL(unchecked.url)},[unchecked])
  const text=useRef(value)
  text.current=value
  const [files,setFiles]=useState(initialAttachments),[expanded,setExpanded]=useState<false|'files'|'images'>(false),[recording,setRecording]=useState(false),[error,setError]=useState('')
  const recorder=useRef<MediaRecorder|null>(null)
+ const dictation=useRef<Dictation|null>(null)
  const mounted=useRef(true)
  const currentFiles=useRef(files)
  useEffect(()=>{
   mounted.current=true
   return ()=>{
    mounted.current=false
+   dictation.current?.stop()
    if(recorder.current?.state==='recording')recorder.current.stop()
    recorder.current?.stream.getTracks().forEach(track=>track.stop())
   }
@@ -54,16 +65,35 @@ export function QuoteCapture({value,onChange,onSubmit,busy=false,initialAttachme
    if(!mounted.current)return
    if(!result.text.trim()){setError('Nothing could be read from '+file.name+'.');return}
    onChange([text.current.trim(),result.text.trim()].filter(Boolean).join('\n'))
-   if(result.kind!=='text'){setUnchecked({kind:result.kind,url:URL.createObjectURL(file)});setConfirmed(false)}
-   setNotice((result.kind==='text'?'Text added from '+file.name+'.':'Read from the '+(result.kind==='photo'?'photo':'recording')+'.')+(result.truncated?' The file is long, so only the first part was read.':''))
+   if(result.kind==='photo'){setUnchecked({url:URL.createObjectURL(file)});setConfirmed(false)}
+   setNotice(result.kind==='voice'?'':(result.kind==='text'?'Text added from '+file.name+'.':'Read from the photo.')+(result.truncated?' The file is long, so only the first part was read.':''))
   }catch(e){if(mounted.current)setError(e instanceof Error?e.message:'This file could not be read.')}
   finally{if(mounted.current)setReading('')}
  }
+ /** Without the server's reader (sample-data demo) speech is turned into text by the browser as it is spoken. */
+ function dictate(){
+  if(recording){dictation.current?.stop();return}
+  const Recognition=speechRecognition()
+  if(!Recognition){setError('This browser cannot turn speech into text. Use Edge or Chrome, or sign in to record.');return}
+  const session=new Recognition(),before=text.current.trim()
+  session.lang='en-IN';session.continuous=true;session.interimResults=true
+  session.onresult=event=>{
+   const said=Array.from(event.results).map(result=>result[0].transcript.trim()).join(' ').trim()
+   onChange([before,said].filter(Boolean).join('\n'))
+  }
+  session.onerror=event=>setError(SPEECH_ERRORS[event.error]??'Speech could not be heard. Try again.')
+  session.onend=()=>{if(mounted.current){setRecording(false);setNotice('')}}
+  dictation.current=session
+  setError('');setNotice('Listening… speak, then press stop.');setRecording(true)
+  try{session.start()}catch{setRecording(false);setError('The microphone could not be started.')}
+ }
+  /**
+  * Signed in, the recording so far goes to the server's Whisper model every two seconds, so the words appear while
+  * the member talks. The model tells the language itself and writes English.
+  */
  async function startRecording(){
   if(recording){recorder.current?.stop();return}
-  if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined'){
-   setError('Recording is unavailable here. Attach an audio file instead.');return
-  }
+  if(!read||local||!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined'){dictate();return}
   let stream:MediaStream|undefined
   try{
    setError('')
@@ -71,20 +101,35 @@ export function QuoteCapture({value,onChange,onSubmit,busy=false,initialAttachme
    if(!mounted.current){stream.getTracks().forEach(track=>track.stop());return}
    const current=new MediaRecorder(stream)
    recorder.current=current
-   const chunks:Blob[]=[]
-   current.ondataavailable=event=>{if(event.data.size)chunks.push(event.data)}
-   current.onstop=()=>{
+   const chunks:Blob[]=[],before=text.current.trim()
+   let heard='',busy:Promise<void>|null=null,failure=''
+   const hear=async()=>{
+    const type=current.mimeType,extension=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm'
+    try{
+     const said=(await read(new File(chunks,'Voice note.'+extension,{type}))).text.trim()
+     // What Whisper writes for silence.
+     if(!mounted.current||/^(thank you\.?|thanks for watching\.?|you|bye\.?|[.\s]*)$/i.test(said))return
+     heard=said;failure=''
+     onChange([before,heard].filter(Boolean).join('\n'))
+    }catch(e){failure=e instanceof Error?e.message:'Speech could not be turned into text.'}
+   }
+   current.ondataavailable=event=>{
+    if(!event.data.size)return
+    chunks.push(event.data)
+    if(current.state==='recording'&&!busy)busy=hear().finally(()=>{busy=null})
+   }
+   current.onstop=async()=>{
     current.stream.getTracks().forEach(track=>track.stop())
     if(!mounted.current)return
-    setRecording(false)
-    if(chunks.length){
-     const extension=current.mimeType.includes('mp4')?'m4a':current.mimeType.includes('ogg')?'ogg':'webm'
-     const next=new File(chunks,['Voice note',extension].join('.'),{type:current.mimeType})
-     void add(next)
-    }
+    setRecording(false);setNotice('');setReading('the last words')
+    await busy
+    if(chunks.length)await hear()
+    if(!mounted.current)return
+    setReading('')
+    if(!heard)setError(failure||'No words could be made out. Speak a little longer.')
    }
-   current.start()
-   setRecording(true)
+   current.start(1500)
+   setRecording(true);setNotice('Listening… speak in any language, then press stop.')
   }catch{
    stream?.getTracks().forEach(track=>track.stop())
    setError('Microphone access is unavailable. You can attach a recording.')
@@ -92,11 +137,11 @@ export function QuoteCapture({value,onChange,onSubmit,busy=false,initialAttachme
  }
  return <div className={cx("quotation-prompt quotation-quiet flex min-w-0 flex-col gap-2 rounded-3xl border border-border-button-default bg-background-primary-default p-3 focus-within:border-border-focus-ring",!compact&&"p-4")}>
   <TextField aria-label={label} value={value} onChange={onChange}>
-   <TextArea rows={unchecked?12:compact?2:4} className={cx(inputElementClassName,'w-full resize-y px-1 py-2',compact?'min-h-12':'min-h-24')} placeholder={compact?'Ask for a change…':'Describe what you’re quoting or paste a customer request…'}/>
+   <TextArea rows={unchecked?12:compact?7:5} className={cx(inputElementClassName,'w-full resize-y px-1 py-2',compact?'min-h-28':'min-h-32')} placeholder={compact?'Ask for a change…':'Describe what you’re quoting or paste a customer request…'}/>
   </TextField>
   {unchecked&&<section className="qs-check" aria-label="Check what was read">
    {/* eslint-disable-next-line @next/next/no-img-element -- a local preview of the member's own file */}
-   {unchecked.kind==='photo'?<a href={unchecked.url} target="_blank" rel="noreferrer" title="Open the photo full size"><img src={unchecked.url} alt="The photo that was read"/></a>:<audio controls src={unchecked.url} aria-label="The recording that was read"/>}
+   <a href={unchecked.url} target="_blank" rel="noreferrer" title="Open the photo full size"><img src={unchecked.url} alt="The photo that was read"/></a>
    <p className="text-body-2-regular text-text-secondary">AI misreads handwriting, most often digits: 70 as 40, 12 as 13, codes such as 14190. Correct the text above line by line.</p>
    {unclear&&<p role="note" className="text-body-2-medium text-text-error-primary">Lines marked “(check)” were unclear. Correct them and remove the mark.</p>}
    <label className="flex items-center gap-2 text-body-2-medium"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> I checked every size, code and quantity</label>
@@ -106,11 +151,12 @@ export function QuoteCapture({value,onChange,onSubmit,busy=false,initialAttachme
   {expanded&&read&&!local&&<p className="text-body-2-regular text-text-secondary">Names and phone numbers are hidden from typed text and documents before the AI sees them. Photos and recordings are sent as they are.</p>}
   {(reading||notice)&&<p role="status" className="text-body-2-regular text-text-secondary">{reading?'Reading '+reading+'…':notice}</p>}
   {error&&<p role="alert" className="text-body-2-regular text-text-error-primary">{error}</p>}
-  <div className="flex flex-wrap items-center gap-2">
+  {unchecked&&!confirmed&&<p role="status" className="text-body-2-medium text-text-secondary">Tick the box above to continue.</p>}
+  <div className="qs-actions flex flex-wrap items-center gap-2">
    <Button size="small" variant="ghost" iconOnly aria-label="Attach files" title="Attach files as references" leadingIcon={RiAttachment2} aria-expanded={expanded==='files'} onClick={()=>setExpanded(expanded==='files'?false:'files')}/>
    <Button size="small" variant="ghost" iconOnly aria-label="Attach images" title="Attach images as references" leadingIcon={RiImageAddLine} aria-expanded={expanded==='images'} onClick={()=>setExpanded(expanded==='images'?false:'images')}/>
    <Button size="small" variant="ghost" iconOnly aria-label={recording?'Stop recording':'Record voice'} title={recording?'Stop recording':'Record a voice reference'} leadingIcon={recording?RiStopCircleLine:RiMicLine} onClick={()=>void startRecording()}/>
-   <Button size="small" className="ms-auto" trailingIcon={RiSendPlaneLine} disabled={!value.trim()||busy||!!reading||unclear||(!!unchecked&&!confirmed)} onClick={()=>{setUnchecked(null);setNotice('');onSubmit(files)}}>{submitLabel}</Button>
+   <Button size="small" className="ms-auto" trailingIcon={RiSendPlaneLine} disabled={!value.trim()||busy||recording||!!reading||unclear||(!!unchecked&&!confirmed)} onClick={()=>{setUnchecked(null);setNotice('');onSubmit(files)}}>{submitLabel}</Button>
   </div>
  </div>
 }

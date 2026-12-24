@@ -14,6 +14,8 @@ import {useQuoteDesk} from './quote-desk'
 import {DocumentPreview,inr} from './quote-document'
 import {profileDraft,THEMES} from './quote-themes'
 import {QuoteCatalogues} from './quote-catalogues'
+import {PriceBooks} from './quote-settings'
+import {QuoteRules} from './quote-rules'
 import {BrandSetup} from './quote-brand-setup'
 import {Empty,Feedback,Heading,navigate,Section,Tabs,useFeedback} from './ui'
 
@@ -30,9 +32,18 @@ const candidateItem=(c:Candidate):PriceItem=>({id:uid(),name:c.name,category:c.c
 /** One-time setup of how this business quotes. Everything stays editable, and new quotations start from it. */
 export function QuoteSetup({catalogues=false}:{catalogues?:boolean}){
  const {live,role}=useQuoteDesk()
- if(!live?.setup)return <Empty text="Quotation setup is unavailable." action={()=>navigate('quotes')} label="Back to quotations"/>
- if(!canApprove(role))return <Empty text="Only an owner or administrator can change the quotation setup." action={()=>navigate('quotes')} label="Back to quotations"/>
+ // The demo, and members who may not change the setup, still reach the rules and the price book here.
+ if(!live?.setup||!canApprove(role))return <ShortSetup prices={catalogues}/>
  return <SetupForm live={live} saved={live.setup.profile} assistantReady={live.setup.assistantReady} initialTab={catalogues?TABS[2]:undefined}/>
+}
+
+function ShortSetup({prices}:{prices:boolean}){
+ const [tab,setTab]=useState(prices?TABS[2]:TABS[0])
+ return <div className="business-page">
+  <Heading title="Quotation setup" description="Your business details, rules and prices." actions={<Button variant="secondary" leadingIcon={RiArrowLeftLine} onClick={()=>navigate('quotes')}>Quotations</Button>}/>
+  <Tabs items={[TABS[0],TABS[2]]} active={tab} onSelect={setTab}/>
+  {tab===TABS[2]?<PriceBooks embedded/>:<QuoteRules embedded/>}
+ </div>
 }
 
 function SetupForm({live,saved,assistantReady,initialTab}:{live:LiveQuotes;saved:QuotationProfile;assistantReady:boolean;initialTab?:string}){
@@ -40,6 +51,10 @@ function SetupForm({live,saved,assistantReady,initialTab}:{live:LiveQuotes;saved
  const [p,setP]=useState(saved),[samples,setSamples]=useState<Sample[]>([]),[reading,setReading]=useState(''),[prices,setPrices]=useState<Candidate[]>([]),[learned,setLearned]=useState(false),[tab,setTab]=useState(initialTab??TABS[0])
  const set=(patch:Partial<QuotationProfile>)=>setP(old=>({...old,...patch}))
  const area=(label:string,key:'rules'|'style'|'terms'|'paymentSchedule',rows:number,maxLength:number,placeholder='')=><label>{label}<textarea rows={rows} maxLength={maxLength} placeholder={placeholder} value={p[key]} onChange={e=>set({[key]:e.target.value})}/></label>
+ const wording=(key:'taxConditions'|'exclusiveTerms',title:string,sub:string)=><Section title={title} sub={sub}><div className="business-form">
+  <Switch isSelected={p[key].enabled} onChange={enabled=>set({[key]:{...p[key],enabled}})}>{'Print '+title.toLowerCase()}</Switch>
+  <label>{title} text{!p[key].enabled&&' (switch it on to write)'}<textarea rows={4} maxLength={4000} disabled={!p[key].enabled} value={p[key].text} onChange={e=>set({[key]:{...p[key],text:e.target.value}})}/></label>
+ </div></Section>
  const addSample=(file:File)=>feedback.run(async()=>{
   setReading(file.name)
   try{
@@ -68,8 +83,11 @@ function SetupForm({live,saved,assistantReady,initialTab}:{live:LiveQuotes;saved
   <Heading title="Quotation setup" description="Do this once. You can change it any time; quotations you already saved stay as they are." actions={<><Button variant="secondary" leadingIcon={RiArrowLeftLine} onClick={()=>navigate('quotes')}>Quotations</Button>{tab!==TABS[2]&&<Button disabled={feedback.busy} onClick={()=>void save()}>Save setup</Button>}</>}/>
   <Tabs items={TABS} active={tab} onSelect={setTab}/>
   <Feedback {...feedback}/>
-  {tab===TABS[2]?<QuoteCatalogues/>:<div className="quote-intake template-layout"><div className="business-sidebar">
-   {tab===TABS[0]?<BrandSetup p={p} set={set} live={live} run={feedback.run}/>:<>
+  {tab===TABS[2]?<><PriceBooks embedded/><QuoteCatalogues/></>:<div className="quote-intake template-layout"><div className="business-sidebar">
+   {tab===TABS[0]?<><BrandSetup p={p} set={set} live={live} run={feedback.run}/>
+    {wording('taxConditions','Tax and conditions','GST details, tax applicability and payment-related tax conditions.')}
+    {wording('exclusiveTerms','Exclusive terms','Your own special clauses, switched separately.')}
+   </>:<>
    <Section title="Learn from your past quotations" sub="Upload up to 10. PDF, Word, Excel, CSV or photos."><div className="business-form">
     {!assistantReady&&<p className="business-warning" role="note">The AI assistant is not set up on the server yet. You can fill in the setup yourself.</p>}
     <p className="muted">Names, phone numbers and tax numbers in documents are hidden before the AI reads them. Photos are sent as they are, so crop out customer details. The files are not kept, only what you save here.</p>

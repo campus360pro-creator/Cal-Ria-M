@@ -590,6 +590,22 @@
 .qs-side-tabs [role=tab][aria-selected=true]{background:var(--color-accent-800);color:var(--color-text-white)}
 .qs-side-tabs [role=tab]:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-border-focus-ring)}
 .qs-side-tabs>:last-child{margin-inline-start:auto}
+.qs-side-tabs [role=tab]{border:1px solid var(--color-border-button-default);cursor:pointer}
+.qs-side-tabs [role=tab][aria-selected=true]{border-color:var(--color-accent-800)}
+.qs-side-tabs [role=tab]:hover:not([aria-selected=true]){background:var(--color-background-secondary-default)}
+/* The message box scrolls within the panel, so a photo never pushes the button or the conversation away. */
+.quotation-conversation>div.qs-compose:last-child{max-block-size:72%;overflow-y:auto}
+/* With nothing said yet, the box takes the empty space above it. */
+.quotation-conversation>div:has(+.qs-compose .quotation-prompt):not(:has(.quotation-conversation-scroll>:is(.flex,section))){flex:0 0 auto}
+.quotation-conversation>div:not(:has(.quotation-conversation-scroll>:is(.flex,section)))+div.qs-compose:last-child{flex:1 1 auto;max-block-size:none;display:flex;flex-direction:column}
+.quotation-conversation>div:not(:has(.quotation-conversation-scroll>:is(.flex,section)))+.qs-compose :is(.quotation-prompt,.react-aria-TextField){flex:1;display:flex;flex-direction:column}
+.quotation-conversation>div:not(:has(.quotation-conversation-scroll>:is(.flex,section)))+.qs-compose textarea{flex:1;max-block-size:none}
+.qs-compose textarea{min-block-size:9rem;max-block-size:18rem}
+.qs-compose .qs-check img{max-block-size:11rem}
+.qs-compose .qs-actions{position:sticky;inset-block-end:-12px;background:var(--color-background-primary-default);padding-block:4px}
+.drag-bar{align-self:stretch}
+@media(min-width:761px){.quotation-editor-grid:has(>.drag-bar){grid-template-columns:minmax(17rem,var(--split,35%)) 10px minmax(0,1fr)}}
+@media(max-width:760px){.drag-bar{display:none!important}}
 .qs-steps{display:grid;gap:4px;padding:12px;overflow:auto;min-block-size:0;flex:1}
 .qs-row{display:flex;gap:12px;padding:12px;border-radius:16px}
 .qs-row+.qs-row{border-block-start:1px solid var(--color-separator-border);border-radius:0}

@@ -1330,7 +1330,11 @@ export interface paths {
          */
         put: operations["priceItemUpdate"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete a price item
+         * @description Takes the item off the list (If-Match). Quotations that used it keep their prices. A member deletes their own items; whoever manages the catalogue can delete any. Audits price_item.delete.
+         */
+        delete: operations["priceItemDelete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1410,6 +1414,90 @@ export interface paths {
          * @description Suggests terms, payment schedule, tax handling, writing style and price candidates from the text of past quotations. Saves nothing: the owner reviews and saves, and prices still need approval. 10 requests per 10 minutes.
          */
         post: operations["quoteLearnStyle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/quotation/knowledge/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read and sort a file for the knowledge base
+         * @description Reads it like the assistant does, then names its kind, customer and items. A rate not written in the file is left empty. Saves nothing. 503 provider_unavailable when the assistant is not answering.
+         */
+        post: operations["knowledgeRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/quotation/knowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My knowledge base
+         * @description The documents I saved, newest first (200 at most). With q, also the closest passages, by words and by meaning.
+         */
+        get: operations["knowledgeList"];
+        put?: never;
+        /**
+         * Keep a document in my knowledge base
+         * @description Only the member who saved it can read or search it. Audits knowledge.create. 60 per 10 minutes.
+         */
+        post: operations["knowledgeSave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/quotation/knowledge/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a document from my knowledge base
+         * @description Removes the document and its passages. Audits knowledge.delete.
+         */
+        delete: operations["knowledgeDelete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/quotation/assistant/agent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the quotation agent
+         * @description A tool-using conversation: it looks up customers, earlier quotations, approved prices and my knowledge base, asks for what is missing, and proposes a draft. Numbers in the draft come from my messages, my documents, earlier quotations or approved prices. Saves nothing. Known names are masked before text leaves the server. 40 requests per 10 minutes.
+         */
+        post: operations["quoteAgent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6741,7 +6829,7 @@ export interface operations {
                                 enabled: boolean;
                             };
                             /** @enum {string} */
-                            theme: "starlight" | "greenfield" | "teal" | "redcorner" | "orange" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal";
+                            theme: "simple" | "prestige" | "offer" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal" | "starlight" | "greenfield" | "teal" | "redcorner" | "orange";
                             color: string;
                             showTax: boolean;
                             taxInclusive: boolean;
@@ -6861,6 +6949,9 @@ export interface operations {
                                     customer: string;
                                     customerDetails?: string;
                                     hiddenSections?: ("milestones" | "warranty" | "terms" | "notes")[];
+                                    wording?: {
+                                        [key: string]: string;
+                                    };
                                     customerType?: string;
                                     categoryDiscount?: {
                                         key: string;
@@ -6885,7 +6976,7 @@ export interface operations {
                                         /** @enum {string} */
                                         status: "Draft" | "Active";
                                         /** @enum {string} */
-                                        theme?: "starlight" | "greenfield" | "teal" | "redcorner" | "orange" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal";
+                                        theme?: "simple" | "prestige" | "offer" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal" | "starlight" | "greenfield" | "teal" | "redcorner" | "orange";
                                         header: string;
                                         footer: string;
                                         terms: string;
@@ -6923,6 +7014,19 @@ export interface operations {
                                         /** @enum {string} */
                                         font?: "arial" | "calibri" | "georgia" | "times" | "verdana";
                                         textScale?: number;
+                                        layout?: {
+                                            /** @enum {string} */
+                                            name?: "left" | "center" | "right";
+                                            /** @enum {string} */
+                                            customer?: "left" | "center" | "right";
+                                            /** @enum {string} */
+                                            table?: "left" | "center" | "right";
+                                            /** @enum {string} */
+                                            totals?: "left" | "center" | "right";
+                                            /** @enum {string} */
+                                            wording?: "left" | "center" | "right";
+                                            tableWidth?: number;
+                                        };
                                         taxConditions?: string;
                                         exclusiveTerms?: string;
                                     };
@@ -6946,6 +7050,8 @@ export interface operations {
                                             priceSource: string;
                                             /** Format: uuid */
                                             priceItemId?: string;
+                                            erectionRate?: number;
+                                            materials?: string;
                                             origin?: {
                                                 brand: string;
                                                 catalogue: string;
@@ -7014,6 +7120,9 @@ export interface operations {
                         customer: string;
                         customerDetails?: string;
                         hiddenSections?: ("milestones" | "warranty" | "terms" | "notes")[];
+                        wording?: {
+                            [key: string]: string;
+                        };
                         customerType?: string;
                         categoryDiscount?: {
                             key: string;
@@ -7038,7 +7147,7 @@ export interface operations {
                             /** @enum {string} */
                             status: "Draft" | "Active";
                             /** @enum {string} */
-                            theme?: "starlight" | "greenfield" | "teal" | "redcorner" | "orange" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal";
+                            theme?: "simple" | "prestige" | "offer" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal" | "starlight" | "greenfield" | "teal" | "redcorner" | "orange";
                             header: string;
                             footer: string;
                             terms: string;
@@ -7076,6 +7185,19 @@ export interface operations {
                             /** @enum {string} */
                             font?: "arial" | "calibri" | "georgia" | "times" | "verdana";
                             textScale?: number;
+                            layout?: {
+                                /** @enum {string} */
+                                name?: "left" | "center" | "right";
+                                /** @enum {string} */
+                                customer?: "left" | "center" | "right";
+                                /** @enum {string} */
+                                table?: "left" | "center" | "right";
+                                /** @enum {string} */
+                                totals?: "left" | "center" | "right";
+                                /** @enum {string} */
+                                wording?: "left" | "center" | "right";
+                                tableWidth?: number;
+                            };
                             taxConditions?: string;
                             exclusiveTerms?: string;
                         };
@@ -7099,6 +7221,8 @@ export interface operations {
                                 priceSource: string;
                                 /** Format: uuid */
                                 priceItemId?: string;
+                                erectionRate?: number;
+                                materials?: string;
                                 origin?: {
                                     brand: string;
                                     catalogue: string;
@@ -7166,6 +7290,9 @@ export interface operations {
                                 customer: string;
                                 customerDetails?: string;
                                 hiddenSections?: ("milestones" | "warranty" | "terms" | "notes")[];
+                                wording?: {
+                                    [key: string]: string;
+                                };
                                 customerType?: string;
                                 categoryDiscount?: {
                                     key: string;
@@ -7190,7 +7317,7 @@ export interface operations {
                                     /** @enum {string} */
                                     status: "Draft" | "Active";
                                     /** @enum {string} */
-                                    theme?: "starlight" | "greenfield" | "teal" | "redcorner" | "orange" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal";
+                                    theme?: "simple" | "prestige" | "offer" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal" | "starlight" | "greenfield" | "teal" | "redcorner" | "orange";
                                     header: string;
                                     footer: string;
                                     terms: string;
@@ -7228,6 +7355,19 @@ export interface operations {
                                     /** @enum {string} */
                                     font?: "arial" | "calibri" | "georgia" | "times" | "verdana";
                                     textScale?: number;
+                                    layout?: {
+                                        /** @enum {string} */
+                                        name?: "left" | "center" | "right";
+                                        /** @enum {string} */
+                                        customer?: "left" | "center" | "right";
+                                        /** @enum {string} */
+                                        table?: "left" | "center" | "right";
+                                        /** @enum {string} */
+                                        totals?: "left" | "center" | "right";
+                                        /** @enum {string} */
+                                        wording?: "left" | "center" | "right";
+                                        tableWidth?: number;
+                                    };
                                     taxConditions?: string;
                                     exclusiveTerms?: string;
                                 };
@@ -7251,6 +7391,8 @@ export interface operations {
                                         priceSource: string;
                                         /** Format: uuid */
                                         priceItemId?: string;
+                                        erectionRate?: number;
+                                        materials?: string;
                                         origin?: {
                                             brand: string;
                                             catalogue: string;
@@ -7344,6 +7486,9 @@ export interface operations {
                                 customer: string;
                                 customerDetails?: string;
                                 hiddenSections?: ("milestones" | "warranty" | "terms" | "notes")[];
+                                wording?: {
+                                    [key: string]: string;
+                                };
                                 customerType?: string;
                                 categoryDiscount?: {
                                     key: string;
@@ -7368,7 +7513,7 @@ export interface operations {
                                     /** @enum {string} */
                                     status: "Draft" | "Active";
                                     /** @enum {string} */
-                                    theme?: "starlight" | "greenfield" | "teal" | "redcorner" | "orange" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal";
+                                    theme?: "simple" | "prestige" | "offer" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal" | "starlight" | "greenfield" | "teal" | "redcorner" | "orange";
                                     header: string;
                                     footer: string;
                                     terms: string;
@@ -7406,6 +7551,19 @@ export interface operations {
                                     /** @enum {string} */
                                     font?: "arial" | "calibri" | "georgia" | "times" | "verdana";
                                     textScale?: number;
+                                    layout?: {
+                                        /** @enum {string} */
+                                        name?: "left" | "center" | "right";
+                                        /** @enum {string} */
+                                        customer?: "left" | "center" | "right";
+                                        /** @enum {string} */
+                                        table?: "left" | "center" | "right";
+                                        /** @enum {string} */
+                                        totals?: "left" | "center" | "right";
+                                        /** @enum {string} */
+                                        wording?: "left" | "center" | "right";
+                                        tableWidth?: number;
+                                    };
                                     taxConditions?: string;
                                     exclusiveTerms?: string;
                                 };
@@ -7429,6 +7587,8 @@ export interface operations {
                                         priceSource: string;
                                         /** Format: uuid */
                                         priceItemId?: string;
+                                        erectionRate?: number;
+                                        materials?: string;
                                         origin?: {
                                             brand: string;
                                             catalogue: string;
@@ -7468,6 +7628,9 @@ export interface operations {
                                 customer: string;
                                 customerDetails?: string;
                                 hiddenSections?: ("milestones" | "warranty" | "terms" | "notes")[];
+                                wording?: {
+                                    [key: string]: string;
+                                };
                                 customerType?: string;
                                 categoryDiscount?: {
                                     key: string;
@@ -7492,7 +7655,7 @@ export interface operations {
                                     /** @enum {string} */
                                     status: "Draft" | "Active";
                                     /** @enum {string} */
-                                    theme?: "starlight" | "greenfield" | "teal" | "redcorner" | "orange" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal";
+                                    theme?: "simple" | "prestige" | "offer" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal" | "starlight" | "greenfield" | "teal" | "redcorner" | "orange";
                                     header: string;
                                     footer: string;
                                     terms: string;
@@ -7530,6 +7693,19 @@ export interface operations {
                                     /** @enum {string} */
                                     font?: "arial" | "calibri" | "georgia" | "times" | "verdana";
                                     textScale?: number;
+                                    layout?: {
+                                        /** @enum {string} */
+                                        name?: "left" | "center" | "right";
+                                        /** @enum {string} */
+                                        customer?: "left" | "center" | "right";
+                                        /** @enum {string} */
+                                        table?: "left" | "center" | "right";
+                                        /** @enum {string} */
+                                        totals?: "left" | "center" | "right";
+                                        /** @enum {string} */
+                                        wording?: "left" | "center" | "right";
+                                        tableWidth?: number;
+                                    };
                                     taxConditions?: string;
                                     exclusiveTerms?: string;
                                 };
@@ -7553,6 +7729,8 @@ export interface operations {
                                         priceSource: string;
                                         /** Format: uuid */
                                         priceItemId?: string;
+                                        erectionRate?: number;
+                                        materials?: string;
                                         origin?: {
                                             brand: string;
                                             catalogue: string;
@@ -7627,6 +7805,9 @@ export interface operations {
                         customer: string;
                         customerDetails?: string;
                         hiddenSections?: ("milestones" | "warranty" | "terms" | "notes")[];
+                        wording?: {
+                            [key: string]: string;
+                        };
                         customerType?: string;
                         categoryDiscount?: {
                             key: string;
@@ -7651,7 +7832,7 @@ export interface operations {
                             /** @enum {string} */
                             status: "Draft" | "Active";
                             /** @enum {string} */
-                            theme?: "starlight" | "greenfield" | "teal" | "redcorner" | "orange" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal";
+                            theme?: "simple" | "prestige" | "offer" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal" | "starlight" | "greenfield" | "teal" | "redcorner" | "orange";
                             header: string;
                             footer: string;
                             terms: string;
@@ -7689,6 +7870,19 @@ export interface operations {
                             /** @enum {string} */
                             font?: "arial" | "calibri" | "georgia" | "times" | "verdana";
                             textScale?: number;
+                            layout?: {
+                                /** @enum {string} */
+                                name?: "left" | "center" | "right";
+                                /** @enum {string} */
+                                customer?: "left" | "center" | "right";
+                                /** @enum {string} */
+                                table?: "left" | "center" | "right";
+                                /** @enum {string} */
+                                totals?: "left" | "center" | "right";
+                                /** @enum {string} */
+                                wording?: "left" | "center" | "right";
+                                tableWidth?: number;
+                            };
                             taxConditions?: string;
                             exclusiveTerms?: string;
                         };
@@ -7712,6 +7906,8 @@ export interface operations {
                                 priceSource: string;
                                 /** Format: uuid */
                                 priceItemId?: string;
+                                erectionRate?: number;
+                                materials?: string;
                                 origin?: {
                                     brand: string;
                                     catalogue: string;
@@ -7779,6 +7975,9 @@ export interface operations {
                                 customer: string;
                                 customerDetails?: string;
                                 hiddenSections?: ("milestones" | "warranty" | "terms" | "notes")[];
+                                wording?: {
+                                    [key: string]: string;
+                                };
                                 customerType?: string;
                                 categoryDiscount?: {
                                     key: string;
@@ -7803,7 +8002,7 @@ export interface operations {
                                     /** @enum {string} */
                                     status: "Draft" | "Active";
                                     /** @enum {string} */
-                                    theme?: "starlight" | "greenfield" | "teal" | "redcorner" | "orange" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal";
+                                    theme?: "simple" | "prestige" | "offer" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal" | "starlight" | "greenfield" | "teal" | "redcorner" | "orange";
                                     header: string;
                                     footer: string;
                                     terms: string;
@@ -7841,6 +8040,19 @@ export interface operations {
                                     /** @enum {string} */
                                     font?: "arial" | "calibri" | "georgia" | "times" | "verdana";
                                     textScale?: number;
+                                    layout?: {
+                                        /** @enum {string} */
+                                        name?: "left" | "center" | "right";
+                                        /** @enum {string} */
+                                        customer?: "left" | "center" | "right";
+                                        /** @enum {string} */
+                                        table?: "left" | "center" | "right";
+                                        /** @enum {string} */
+                                        totals?: "left" | "center" | "right";
+                                        /** @enum {string} */
+                                        wording?: "left" | "center" | "right";
+                                        tableWidth?: number;
+                                    };
                                     taxConditions?: string;
                                     exclusiveTerms?: string;
                                 };
@@ -7864,6 +8076,8 @@ export interface operations {
                                         priceSource: string;
                                         /** Format: uuid */
                                         priceItemId?: string;
+                                        erectionRate?: number;
+                                        materials?: string;
                                         origin?: {
                                             brand: string;
                                             catalogue: string;
@@ -7928,6 +8142,9 @@ export interface operations {
                         customer: string;
                         customerDetails?: string;
                         hiddenSections?: ("milestones" | "warranty" | "terms" | "notes")[];
+                        wording?: {
+                            [key: string]: string;
+                        };
                         customerType?: string;
                         categoryDiscount?: {
                             key: string;
@@ -7952,7 +8169,7 @@ export interface operations {
                             /** @enum {string} */
                             status: "Draft" | "Active";
                             /** @enum {string} */
-                            theme?: "starlight" | "greenfield" | "teal" | "redcorner" | "orange" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal";
+                            theme?: "simple" | "prestige" | "offer" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal" | "starlight" | "greenfield" | "teal" | "redcorner" | "orange";
                             header: string;
                             footer: string;
                             terms: string;
@@ -7990,6 +8207,19 @@ export interface operations {
                             /** @enum {string} */
                             font?: "arial" | "calibri" | "georgia" | "times" | "verdana";
                             textScale?: number;
+                            layout?: {
+                                /** @enum {string} */
+                                name?: "left" | "center" | "right";
+                                /** @enum {string} */
+                                customer?: "left" | "center" | "right";
+                                /** @enum {string} */
+                                table?: "left" | "center" | "right";
+                                /** @enum {string} */
+                                totals?: "left" | "center" | "right";
+                                /** @enum {string} */
+                                wording?: "left" | "center" | "right";
+                                tableWidth?: number;
+                            };
                             taxConditions?: string;
                             exclusiveTerms?: string;
                         };
@@ -8013,6 +8243,8 @@ export interface operations {
                                 priceSource: string;
                                 /** Format: uuid */
                                 priceItemId?: string;
+                                erectionRate?: number;
+                                materials?: string;
                                 origin?: {
                                     brand: string;
                                     catalogue: string;
@@ -8139,6 +8371,9 @@ export interface operations {
                                 customer: string;
                                 customerDetails?: string;
                                 hiddenSections?: ("milestones" | "warranty" | "terms" | "notes")[];
+                                wording?: {
+                                    [key: string]: string;
+                                };
                                 customerType?: string;
                                 categoryDiscount?: {
                                     key: string;
@@ -8163,7 +8398,7 @@ export interface operations {
                                     /** @enum {string} */
                                     status: "Draft" | "Active";
                                     /** @enum {string} */
-                                    theme?: "starlight" | "greenfield" | "teal" | "redcorner" | "orange" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal";
+                                    theme?: "simple" | "prestige" | "offer" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal" | "starlight" | "greenfield" | "teal" | "redcorner" | "orange";
                                     header: string;
                                     footer: string;
                                     terms: string;
@@ -8201,6 +8436,19 @@ export interface operations {
                                     /** @enum {string} */
                                     font?: "arial" | "calibri" | "georgia" | "times" | "verdana";
                                     textScale?: number;
+                                    layout?: {
+                                        /** @enum {string} */
+                                        name?: "left" | "center" | "right";
+                                        /** @enum {string} */
+                                        customer?: "left" | "center" | "right";
+                                        /** @enum {string} */
+                                        table?: "left" | "center" | "right";
+                                        /** @enum {string} */
+                                        totals?: "left" | "center" | "right";
+                                        /** @enum {string} */
+                                        wording?: "left" | "center" | "right";
+                                        tableWidth?: number;
+                                    };
                                     taxConditions?: string;
                                     exclusiveTerms?: string;
                                 };
@@ -8224,6 +8472,8 @@ export interface operations {
                                         priceSource: string;
                                         /** Format: uuid */
                                         priceItemId?: string;
+                                        erectionRate?: number;
+                                        materials?: string;
                                         origin?: {
                                             brand: string;
                                             catalogue: string;
@@ -8515,6 +8765,70 @@ export interface operations {
             };
         };
     };
+    priceItemDelete: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                priceItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        category: string;
+                        unit: string;
+                        hsn: string | null;
+                        costPaise: number;
+                        ratePaise: number;
+                        tierRatesPaise: {
+                            [key: string]: number;
+                        };
+                        taxPercent: number;
+                        length: number | null;
+                        width: number | null;
+                        /** Format: date */
+                        effectiveFrom: string;
+                        validUntil: string | null;
+                        /** @enum {string} */
+                        status: "pending" | "approved";
+                        source: string;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     priceItemApprove: {
         parameters: {
             query?: never;
@@ -8653,6 +8967,9 @@ export interface operations {
                         customer: string;
                         customerDetails?: string;
                         hiddenSections?: ("milestones" | "warranty" | "terms" | "notes")[];
+                        wording?: {
+                            [key: string]: string;
+                        };
                         customerType?: string;
                         categoryDiscount?: {
                             key: string;
@@ -8677,7 +8994,7 @@ export interface operations {
                             /** @enum {string} */
                             status: "Draft" | "Active";
                             /** @enum {string} */
-                            theme?: "starlight" | "greenfield" | "teal" | "redcorner" | "orange" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal";
+                            theme?: "simple" | "prestige" | "offer" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal" | "starlight" | "greenfield" | "teal" | "redcorner" | "orange";
                             header: string;
                             footer: string;
                             terms: string;
@@ -8715,6 +9032,19 @@ export interface operations {
                             /** @enum {string} */
                             font?: "arial" | "calibri" | "georgia" | "times" | "verdana";
                             textScale?: number;
+                            layout?: {
+                                /** @enum {string} */
+                                name?: "left" | "center" | "right";
+                                /** @enum {string} */
+                                customer?: "left" | "center" | "right";
+                                /** @enum {string} */
+                                table?: "left" | "center" | "right";
+                                /** @enum {string} */
+                                totals?: "left" | "center" | "right";
+                                /** @enum {string} */
+                                wording?: "left" | "center" | "right";
+                                tableWidth?: number;
+                            };
                             taxConditions?: string;
                             exclusiveTerms?: string;
                         };
@@ -8738,6 +9068,8 @@ export interface operations {
                                 priceSource: string;
                                 /** Format: uuid */
                                 priceItemId?: string;
+                                erectionRate?: number;
+                                materials?: string;
                                 origin?: {
                                     brand: string;
                                     catalogue: string;
@@ -8783,6 +9115,9 @@ export interface operations {
                             customer: string;
                             customerDetails?: string;
                             hiddenSections?: ("milestones" | "warranty" | "terms" | "notes")[];
+                            wording?: {
+                                [key: string]: string;
+                            };
                             customerType?: string;
                             categoryDiscount?: {
                                 key: string;
@@ -8807,7 +9142,7 @@ export interface operations {
                                 /** @enum {string} */
                                 status: "Draft" | "Active";
                                 /** @enum {string} */
-                                theme?: "starlight" | "greenfield" | "teal" | "redcorner" | "orange" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal";
+                                theme?: "simple" | "prestige" | "offer" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal" | "starlight" | "greenfield" | "teal" | "redcorner" | "orange";
                                 header: string;
                                 footer: string;
                                 terms: string;
@@ -8845,6 +9180,19 @@ export interface operations {
                                 /** @enum {string} */
                                 font?: "arial" | "calibri" | "georgia" | "times" | "verdana";
                                 textScale?: number;
+                                layout?: {
+                                    /** @enum {string} */
+                                    name?: "left" | "center" | "right";
+                                    /** @enum {string} */
+                                    customer?: "left" | "center" | "right";
+                                    /** @enum {string} */
+                                    table?: "left" | "center" | "right";
+                                    /** @enum {string} */
+                                    totals?: "left" | "center" | "right";
+                                    /** @enum {string} */
+                                    wording?: "left" | "center" | "right";
+                                    tableWidth?: number;
+                                };
                                 taxConditions?: string;
                                 exclusiveTerms?: string;
                             };
@@ -8868,6 +9216,8 @@ export interface operations {
                                     priceSource: string;
                                     /** Format: uuid */
                                     priceItemId?: string;
+                                    erectionRate?: number;
+                                    materials?: string;
                                     origin?: {
                                         brand: string;
                                         catalogue: string;
@@ -8965,6 +9315,541 @@ export interface operations {
                             /** @default null */
                             validUntil: string | null;
                         }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    knowledgeRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    fileName: string;
+                    /** Format: base64 */
+                    data: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** @enum {string} */
+                        kind: "price_list" | "quotation" | "requirement" | "other";
+                        customerName: string;
+                        text: string;
+                        items: {
+                            name: string;
+                            unit: string;
+                            rate: number | null;
+                            taxPercent: number | null;
+                        }[];
+                        truncated: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    knowledgeList: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @enum {string} */
+                            kind: "price_list" | "quotation" | "requirement" | "other";
+                            customerName: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            excerpt: string;
+                        }[];
+                        matches: {
+                            /** Format: uuid */
+                            documentId: string;
+                            name: string;
+                            content: string;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    knowledgeSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** @enum {string} */
+                    kind: "price_list" | "quotation" | "requirement" | "other";
+                    customerName: string;
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        /** @enum {string} */
+                        kind: "price_list" | "quotation" | "requirement" | "other";
+                        customerName: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        excerpt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    knowledgeDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        /** @enum {string} */
+                        kind: "price_list" | "quotation" | "requirement" | "other";
+                        customerName: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        excerpt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    quoteAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    message: string;
+                    history: {
+                        /** @enum {string} */
+                        role: "user" | "assistant";
+                        text: string;
+                    }[];
+                    draft: {
+                        property?: {
+                            unitId: string;
+                            projectName: string;
+                            unitName: string;
+                            area: number;
+                            measure: string;
+                            configuration?: string;
+                        };
+                        leadId: string | "";
+                        customer: string;
+                        customerDetails?: string;
+                        hiddenSections?: ("milestones" | "warranty" | "terms" | "notes")[];
+                        wording?: {
+                            [key: string]: string;
+                        };
+                        customerType?: string;
+                        categoryDiscount?: {
+                            key: string;
+                            name: string;
+                            percent: number;
+                        };
+                        title: string;
+                        requirements: string;
+                        validUntil: string | "";
+                        followUp: string | "";
+                        terms: string;
+                        notes: string;
+                        discount: number;
+                        taxInclusive: boolean;
+                        round: boolean;
+                        advance: number;
+                        milestones: string;
+                        template: {
+                            id: string;
+                            name: string;
+                            version: number;
+                            /** @enum {string} */
+                            status: "Draft" | "Active";
+                            /** @enum {string} */
+                            theme?: "simple" | "prestige" | "offer" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal" | "starlight" | "greenfield" | "teal" | "redcorner" | "orange";
+                            header: string;
+                            footer: string;
+                            terms: string;
+                            color: string;
+                            logoName: string;
+                            businessName?: string;
+                            businessContact?: string;
+                            phone?: string;
+                            email?: string;
+                            website?: string;
+                            taxId?: string;
+                            headerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                            footerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                            /** @enum {string} */
+                            footerStyle?: "band" | "line" | "none";
+                            logoFileId?: string | null;
+                            watermark?: {
+                                /** Format: uuid */
+                                fileId: string;
+                                /** @enum {string} */
+                                position: "top" | "center" | "bottom";
+                                scale: number;
+                                opacity: number;
+                            } | null;
+                            bankDetails?: string;
+                            /** @enum {string} */
+                            logoPosition: "Left" | "Right";
+                            signature: string;
+                            /** @enum {string} */
+                            paper: "A4" | "Letter";
+                            margin: number;
+                            /** @enum {string} */
+                            typeface: "Sans" | "Serif";
+                            showTax: boolean;
+                            /** @enum {string} */
+                            font?: "arial" | "calibri" | "georgia" | "times" | "verdana";
+                            textScale?: number;
+                            layout?: {
+                                /** @enum {string} */
+                                name?: "left" | "center" | "right";
+                                /** @enum {string} */
+                                customer?: "left" | "center" | "right";
+                                /** @enum {string} */
+                                table?: "left" | "center" | "right";
+                                /** @enum {string} */
+                                totals?: "left" | "center" | "right";
+                                /** @enum {string} */
+                                wording?: "left" | "center" | "right";
+                                tableWidth?: number;
+                            };
+                            taxConditions?: string;
+                            exclusiveTerms?: string;
+                        };
+                        packages: {
+                            id: string;
+                            name: string;
+                            lines: {
+                                id: string;
+                                section?: string;
+                                description: string;
+                                specification: string;
+                                hsn?: string;
+                                quantity: number;
+                                unit: string;
+                                length?: number | null;
+                                width?: number | null;
+                                rate: number | null;
+                                discount: number;
+                                tax: number | null;
+                                optional: boolean;
+                                priceSource: string;
+                                /** Format: uuid */
+                                priceItemId?: string;
+                                erectionRate?: number;
+                                materials?: string;
+                                origin?: {
+                                    brand: string;
+                                    catalogue: string;
+                                    version: number;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                    /** Format: uuid */
+                                    fileId: string;
+                                    page: number;
+                                    row: number;
+                                    text: string;
+                                };
+                                listRate?: number;
+                                cost?: number;
+                                fixedPrice?: boolean;
+                            }[];
+                            warranty: string;
+                        }[];
+                    };
+                    /** @default 0 */
+                    packageIndex?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        reply: string;
+                        draft: {
+                            property?: {
+                                unitId: string;
+                                projectName: string;
+                                unitName: string;
+                                area: number;
+                                measure: string;
+                                configuration?: string;
+                            };
+                            leadId: string | "";
+                            customer: string;
+                            customerDetails?: string;
+                            hiddenSections?: ("milestones" | "warranty" | "terms" | "notes")[];
+                            wording?: {
+                                [key: string]: string;
+                            };
+                            customerType?: string;
+                            categoryDiscount?: {
+                                key: string;
+                                name: string;
+                                percent: number;
+                            };
+                            title: string;
+                            requirements: string;
+                            validUntil: string | "";
+                            followUp: string | "";
+                            terms: string;
+                            notes: string;
+                            discount: number;
+                            taxInclusive: boolean;
+                            round: boolean;
+                            advance: number;
+                            milestones: string;
+                            template: {
+                                id: string;
+                                name: string;
+                                version: number;
+                                /** @enum {string} */
+                                status: "Draft" | "Active";
+                                /** @enum {string} */
+                                theme?: "simple" | "prestige" | "offer" | "classic" | "modern" | "ledger" | "elegant" | "bold" | "minimal" | "starlight" | "greenfield" | "teal" | "redcorner" | "orange";
+                                header: string;
+                                footer: string;
+                                terms: string;
+                                color: string;
+                                logoName: string;
+                                businessName?: string;
+                                businessContact?: string;
+                                phone?: string;
+                                email?: string;
+                                website?: string;
+                                taxId?: string;
+                                headerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                                footerFields?: ("contact" | "phone" | "email" | "website" | "taxId")[];
+                                /** @enum {string} */
+                                footerStyle?: "band" | "line" | "none";
+                                logoFileId?: string | null;
+                                watermark?: {
+                                    /** Format: uuid */
+                                    fileId: string;
+                                    /** @enum {string} */
+                                    position: "top" | "center" | "bottom";
+                                    scale: number;
+                                    opacity: number;
+                                } | null;
+                                bankDetails?: string;
+                                /** @enum {string} */
+                                logoPosition: "Left" | "Right";
+                                signature: string;
+                                /** @enum {string} */
+                                paper: "A4" | "Letter";
+                                margin: number;
+                                /** @enum {string} */
+                                typeface: "Sans" | "Serif";
+                                showTax: boolean;
+                                /** @enum {string} */
+                                font?: "arial" | "calibri" | "georgia" | "times" | "verdana";
+                                textScale?: number;
+                                layout?: {
+                                    /** @enum {string} */
+                                    name?: "left" | "center" | "right";
+                                    /** @enum {string} */
+                                    customer?: "left" | "center" | "right";
+                                    /** @enum {string} */
+                                    table?: "left" | "center" | "right";
+                                    /** @enum {string} */
+                                    totals?: "left" | "center" | "right";
+                                    /** @enum {string} */
+                                    wording?: "left" | "center" | "right";
+                                    tableWidth?: number;
+                                };
+                                taxConditions?: string;
+                                exclusiveTerms?: string;
+                            };
+                            packages: {
+                                id: string;
+                                name: string;
+                                lines: {
+                                    id: string;
+                                    section?: string;
+                                    description: string;
+                                    specification: string;
+                                    hsn?: string;
+                                    quantity: number;
+                                    unit: string;
+                                    length?: number | null;
+                                    width?: number | null;
+                                    rate: number | null;
+                                    discount: number;
+                                    tax: number | null;
+                                    optional: boolean;
+                                    priceSource: string;
+                                    /** Format: uuid */
+                                    priceItemId?: string;
+                                    erectionRate?: number;
+                                    materials?: string;
+                                    origin?: {
+                                        brand: string;
+                                        catalogue: string;
+                                        version: number;
+                                        /** Format: uuid */
+                                        versionId: string;
+                                        /** Format: uuid */
+                                        fileId: string;
+                                        page: number;
+                                        row: number;
+                                        text: string;
+                                    };
+                                    listRate?: number;
+                                    cost?: number;
+                                    fixedPrice?: boolean;
+                                }[];
+                                warranty: string;
+                            }[];
+                        } | null;
+                        changes: string[];
+                        questions: string[];
+                        sources: string[];
                     };
                 };
             };
