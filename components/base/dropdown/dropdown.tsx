@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import {
   Button as AriaButton,
   Dialog as AriaDialog,
@@ -102,16 +102,45 @@ export function Dropdown({ isOpen: controlledOpen, onOpenChange, children }: Dro
   };
 
   useDismissOnOutsidePress(isOpen, () => setOpen(false), [triggerRef, popoverRef]);
+  const ignoreScrollClose = useIgnoreScrollWhileOpening(isOpen);
   // Pressing the trigger while open closes the menu instead of reopening
   const allowOpenChange = useTriggerToggle(isOpen, triggerRef);
 
   return (
     <DropdownContext.Provider value={{ triggerRef, popoverRef, close: () => setOpen(false) }}>
-      <AriaDialogTrigger isOpen={isOpen} onOpenChange={(o) => allowOpenChange(o) && setOpen(o)}>
+      <AriaDialogTrigger isOpen={isOpen} onOpenChange={(o) => allowOpenChange(o) && !(!o && ignoreScrollClose()) && setOpen(o)}>
         {children}
       </AriaDialogTrigger>
     </DropdownContext.Provider>
   );
+}
+
+/** A scroll this soon after the menu opened is the page settling, not the user moving away. */
+const OPENING_MS = 400;
+/** The scroll can land a moment before the open state is committed. */
+const OPENING_SLACK_MS = 100;
+
+/**
+ * When the page last scrolled. Recorded by one listener added when this module loads, so it runs before the one React
+ * Aria adds on the window when a popover opens (listeners on one target run in the order they were added).
+ */
+let lastScrollAt = 0;
+if (typeof window !== "undefined") {
+  window.addEventListener("scroll", () => { lastScrollAt = performance.now(); }, true);
+}
+
+/**
+ * Opening the panel focuses it, which can scroll a scrolled page container (for example after typing in a field near
+ * the bottom). A non-modal React Aria popover closes on any scroll of its page, so the menu would shut the moment it
+ * opened. Returns a check that is true for exactly that case: a close request in the opening moment with a scroll
+ * around it. Escape and outside presses are not scrolls and still close the menu.
+ */
+function useIgnoreScrollWhileOpening(isOpen: boolean) {
+  const openedAt = useRef(0);
+  useEffect(() => {
+    if (isOpen) openedAt.current = performance.now();
+  }, [isOpen]);
+  return () => performance.now() - openedAt.current < OPENING_MS && lastScrollAt >= openedAt.current - OPENING_SLACK_MS;
 }
 
 /** The element that opens the menu. Style it entirely via className. */

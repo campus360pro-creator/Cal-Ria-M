@@ -227,7 +227,7 @@ ul.business-warning{padding-left:25px}
 .quotation-viewer-canvas>.quotation-canvas{height:100%}
 @media print{.quotation-viewer-canvas{height:auto;overflow:visible;border:0}.quotation-viewer>.business-section{display:none!important}}
 
-.quotation-quiet button.bg-button-ghost-background{background:transparent;color:var(--color-text-secondary)}
+.quotation-quiet button.bg-button-ghost-background{background:transparent;color:color-mix(in oklch,var(--color-text-secondary),black 18%)}
 .quotation-quiet button.bg-button-ghost-background:hover{background:var(--color-background-primary-hover);color:var(--color-text-primary)}
 .quotation-quiet button.bg-button-ghost-background:disabled{color:var(--color-text-tertiary)}
 .quotation-register-search input{background:transparent}

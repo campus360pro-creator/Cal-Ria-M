@@ -10,6 +10,7 @@ import {api} from './api/client'
 import type {Res} from './api/client'
 import {useLiveLeads} from './api/leads'
 import {useLiveOps} from './api/ops'
+import {useRecentActivity} from './api/insights'
 import {useLive} from './api/session'
 import {Avatar} from './dashboard'
 
@@ -29,7 +30,7 @@ export function Home({go,openLead,create,onAI}:{go:(page:string,id?:string)=>voi
  const w=workspaces.find(x=>x.id===workspaceId)!,local=db[workspaceId],t=templates[w.industry]
  // Signed in: leads, stages, team and tasks come from the API. Calls have no API yet, so none are shown.
  // shortcut: figures cover the newest 100 leads and 100 open tasks; use a server summary when units outgrow that.
- const live=useLive(),liveLeads=useLiveLeads(),ops=useLiveOps()
+ const live=useLive(),liveLeads=useLiveLeads(),ops=useLiveOps(),feed=useRecentActivity()
  const liveTasks=useQuery({queryKey:[...(ops?.unitKey??[]),'tasks','home'],enabled:Boolean(ops),queryFn:()=>api<Res<'taskList'>>('GET',ops!.path('tasks'),{query:{status:'open',limit:100}})})
  const d=liveLeads?{...local,leads:liveLeads.leads,stages:liveLeads.stages.length?liveLeads.stages:local.stages}:local
  const people=liveLeads?liveLeads.ownerNames:owners
@@ -49,11 +50,12 @@ export function Home({go,openLead,create,onAI}:{go:(page:string,id?:string)=>voi
   const soon=tasks.filter(x=>x.date>day()&&x.status!=='Done').sort((a,b)=>a.date.localeCompare(b.date))
   const today=(todayAll.length?todayAll:soon).slice(0,4),agendaToday=todayAll.length>0
   const overdue=tasks.filter(x=>x.date<day()&&x.status!=='Done').length
-  const activity=all.flatMap(l=>l.activity.slice(0,2).map(a=>({...a,lead:l}))).sort((x,y)=>y.date.localeCompare(x.date)).slice(0,6)
+  // Signed in: the newest timeline entries across the unit come from the API; demo mode reads the local leads.
+  const activity:{id:string;text:string;date:string;lead:{id:string;name:string}}[]=feed?feed.map(a=>({id:a.id,text:a.body?`${a.subject}: ${a.body}`:a.subject,date:a.occurredAt,lead:{id:a.leadId,name:a.leadName}})):all.flatMap(l=>l.activity.slice(0,2).map(a=>({...a,lead:l}))).sort((x,y)=>y.date.localeCompare(x.date)).slice(0,6)
   const team=people.map(o=>({name:o,count:d.leads.filter(l=>l.owner===o).length,won:won.filter(l=>l.owner===o).reduce((n,l)=>n+l.value,0)})).sort((x,y)=>y.won-x.won)
   const delta=prev.length?Math.round((inRange.length-prev.length)/prev.length*100):0
   return {agendaToday,todayCount:todayAll.length,last,inRange,open,won,weeks,callNext,today,overdue,activity,team,delta,calls:b.calls.filter(c=>+new Date(c.date)>=cut).length,called}
- },[d,local,people,taskRows,w,range,owner])
+ },[d,local,people,taskRows,feed,w,range,owner])
  const hour=new Date().getHours(),greet=hour<12?'Good morning':hour<17?'Good afternoon':'Good evening'
  const kpis=[
   {label:t.metrics[0],value:String(m.inRange.length),note:`${m.delta>=0?'+':''}${m.delta}% vs previous`,up:m.delta>=0,spark:m.weeks(()=>1),go:()=>go('leads')},
@@ -72,7 +74,7 @@ export function Home({go,openLead,create,onAI}:{go:(page:string,id?:string)=>voi
   <section className="hm-hero" aria-label="Today">
    <div className="hm-hero-main">
     <span className="hm-eyebrow">{greet}, {live?live.session.user.name.split(' ')[0]:'Aarav'}</span>
-    <h2>{m.callNext.length} people to call{m.todayCount?` and ${m.todayCount} ${m.todayCount===1?'appointment':'appointments'} today`:' today'}.</h2>
+    <h2>{m.callNext.length} {m.callNext.length===1?'person':'people'} to call{m.todayCount?` and ${m.todayCount} ${m.todayCount===1?'appointment':'appointments'} today`:' today'}.</h2>
     <p>{m.overdue?`${m.overdue} overdue ${m.overdue===1?'task needs':'tasks need'} attention first.`:'Nothing overdue. A clean slate.'}</p>
     <div className="hm-hero-actions">
      {canCall&&<Button leadingIcon={RiPhoneFill} onClick={()=>go('telecalling')}>Start calling</Button>}
@@ -113,6 +115,7 @@ export function Home({go,openLead,create,onAI}:{go:(page:string,id?:string)=>voi
 
    <section className="hm-card" aria-labelledby="hm-act">
     <div className="hm-card-head"><h3 id="hm-act">Recent activity</h3></div>
+    {!m.activity.length&&<p className="hm-empty">No activity yet. Notes, calls and stage changes on leads appear here.</p>}
     <ol className="hm-feed">{m.activity.map(a=><li key={a.lead.id+a.id}><button type="button" onClick={()=>openLead(a.lead.id)}><strong>{a.lead.name}</strong><span>{a.text}</span><small>{timeAgo(a.date)}</small></button></li>)}</ol>
    </section>
 

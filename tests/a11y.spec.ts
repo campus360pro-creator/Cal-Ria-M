@@ -31,6 +31,8 @@ test('axe: board, stage-move dialog (manual and auto), quotation options, call p
  await scan(page,'Quotation branding')
  await page.getByRole('button',{name:'Done',exact:true}).click()
  await page.getByLabel('Item 1 description').fill('Site visit')
+ // Undo fades from its disabled grey to its normal colour after the edit; scan once it has settled.
+ await expect(page.getByRole('button',{name:'Undo',exact:true})).toBeEnabled();await page.waitForTimeout(500)
  await scan(page,'Quotation editor')
  for(const theme of ['Modern','Ledger','Elegant','Bold','Minimal']){
   await page.getByRole('button',{name:'Change theme'}).click()

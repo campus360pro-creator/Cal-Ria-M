@@ -1,9 +1,11 @@
 "use client";
+import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import type { TeamRole } from "./api/team";
-import { ApiError } from "./api/client";
+import { api, ApiError, type Res } from "./api/client";
 import { useWorkspaceTeam } from "./api/team";
 import { usePreferences } from "./api/preferences";
+import { useLive } from "./api/session";
 import { useLivePipeline } from "./api/config";
 import { CheckField } from "./settings-ui";
 import { useCRM } from "./crm";
@@ -166,5 +168,26 @@ export function LivePipelines() {
           <div><Btn submit primary disabled={pipe.busy}>Add stage</Btn></div>
         </form>
       </div>}
+  </Section>;
+}
+
+const AUDIT_PAGE = 100;
+const readable = (action: string) => action.replaceAll("_", " ").replaceAll(".", " · ");
+const stamp = (at: string) => new Date(at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+
+/** Settings → Audit log for a signed-in workspace: what the server recorded (latest first), not the local change list. */
+export function LiveAuditLog() {
+  const team = useWorkspaceTeam(), org = useLive()?.session.org.id ?? "";
+  const audit = useQuery({ queryKey: ["org", org, "audit", "latest"], enabled: Boolean(org), queryFn: () => api<Res<"auditList">>("GET", "/v1/audit", { query: { limit: String(AUDIT_PAGE) } }) });
+  const names = new Map((team?.members ?? []).map(m => [m.userId, m.name]));
+  const forbidden = audit.error instanceof ApiError && audit.error.status === 403;
+  return <Section title="Audit log" description={`The latest ${AUDIT_PAGE} changes the server recorded in this workspace.`}>
+    {forbidden && <p className="settings-muted" role="status">You need the Audit permission to see this.</p>}
+    {audit.error && !forbidden && <p role="alert" className="form-error">{message(audit.error)}</p>}
+    {audit.isPending && <p className="settings-muted" role="status">Loading…</p>}
+    {audit.data && <Table headers={["Action", "Record", "By", "Time (IST)"]}>
+      {audit.data.items.map(e => <tr key={e.id}><td>{readable(e.action)}</td><td>{e.entity}</td><td>{e.actorId ? names.get(e.actorId) ?? "A member" : "System"}</td><td>{stamp(e.at)}</td></tr>)}
+      {!audit.data.items.length && <tr><td colSpan={4}>Nothing has been recorded yet.</td></tr>}
+    </Table>}
   </Section>;
 }

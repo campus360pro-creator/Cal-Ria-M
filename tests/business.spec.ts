@@ -51,7 +51,8 @@ for(const industry of industries){
   await expect(page.getByRole('heading',{name:'Let’s create your quotation.'})).toBeVisible()
   await page.getByLabel('Quote instructions').fill('Reviewed delivery scope')
   await page.getByRole('button',{name:'Generate quotation'}).click()
-  await page.getByRole('button',{name:'Apply changes'}).click()
+  // The assistant asks for what is missing; the test finishes the quotation in the editor.
+  await page.getByRole('button',{name:'Fill the rest in the editor'}).click()
   await page.getByRole('button',{name:'Review quotation'}).click()
   await expect(page.getByRole('button',{name:'Request approval'})).toBeDisabled()
   await page.getByRole('dialog',{name:'Review quotation'}).getByRole('button',{name:'Keep editing'}).click()

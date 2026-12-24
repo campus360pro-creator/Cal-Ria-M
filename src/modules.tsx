@@ -18,11 +18,15 @@ import {channels,day,dateKey,timeLabel,record,seedOperations,type LocalRecord,ty
 import "./modules.css";
 import { navigate } from "./business/ui";
 import { downloadFromApi } from "./api/shell";
-import { LIVE_SORTS, LIVE_STATUSES, useLiveOps, useLiveRow, useLiveRows, useLiveTaskRange, useTaskWorkload, type LiveOps } from "./api/ops";
+import { LIVE_SORTS, LIVE_STATUSES, useBookingChoices, useLiveOps, useLiveRow, useLiveRows, useLiveTaskRange, useTaskWorkload, type LiveOps } from "./api/ops";
 import { useLiveLeads } from "./api/leads";
+import { useLiveAnalytics } from "./api/insights";
+import { useUnitMembers } from "./api/members";
+import { useLive } from "./api/session";
+import { LIVE_PERIODS, LiveAnalyticsView, analyticsRows } from "./analytics-live";
 import { ApiError } from "./api/client";
 
-const LIVE_PAGES = ["contacts", "companies", "tasks", "calendar"];
+const LIVE_PAGES = ["contacts", "companies", "tasks", "calendar", "catalog", "bookings", "payments"];
 const errorText = (e: unknown) => e instanceof ApiError ? e.display : e instanceof Error ? e.message : "Something went wrong. Try again.";
 
 type Field = { key: string; label: string; kind?: "date" | "number" | "email" | "textarea"; choices?: string[]; required?: boolean };
@@ -137,10 +141,10 @@ function Editor({ collection, row, title, owners, data, people, customFields, sa
     <form className="op-editor" onSubmit={submit}>
       <div className="op-fields">
         <label className="op-wide">Name<input name="title" required defaultValue={row.title} autoFocus/></label>
-        {["tasks", "quotes", "bookings", "catalog", "contacts"].includes(collection) && <label>Related CRM record<select aria-label="Related CRM record" name={collection === "contacts" ? "leadId" : "customer"} defaultValue={row.customer || row.leadId || ""}><option value="">No related record</option>{people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>}
+        {["tasks", "quotes", "bookings", "contacts"].includes(collection) && <label>Related CRM record<select aria-label="Related CRM record" name={collection === "contacts" ? "leadId" : "customer"} defaultValue={row.customer || row.leadId || ""}><option value="">No related record</option>{people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>}
         {collection === "payments" && <label>Booking<select aria-label="Booking" name="booking" defaultValue={row.booking || ""} required><option value="">Select booking</option>{data.bookings.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>}
         {fields.map(field => <label key={field.key} className={field.kind === "textarea" ? "op-wide" : undefined}>{field.label}
-          {field.choices?.length ? <select aria-label={field.label} name={field.key} required={field.required} defaultValue={row[field.key] || (field.key === "company" ? "" : field.choices[0])}>{field.key === "company" && <option value="">No company</option>}{row[field.key] && !field.choices.includes(row[field.key]) && <option>{row[field.key]}</option>}{field.choices.map(choice => <option key={choice}>{choice}</option>)}</select>
+          {field.choices?.length || field.key === "company" ? <select aria-label={field.label} name={field.key} required={field.required} defaultValue={row[field.key] || (field.key === "company" ? "" : field.choices?.[0])}>{field.key === "company" && <option value="">{field.choices?.length ? "No company" : "No company yet (add one on the Companies tab)"}</option>}{row[field.key] && !field.choices?.includes(row[field.key]) && <option>{row[field.key]}</option>}{field.choices?.map(choice => <option key={choice}>{choice}</option>)}</select>
             : field.kind === "textarea" ? <textarea name={field.key} defaultValue={row[field.key]} required={field.required}/>
               : <input name={field.key} type={field.kind || "text"} defaultValue={row[field.key] || (field.kind === "date" ? day() : undefined)} required={field.required} min={field.kind === "number" ? 0 : undefined} max={["tax", "discount"].includes(field.key) ? 100 : undefined} step={["amount", "tax", "discount"].includes(field.key) ? ".01" : undefined}/>}
         </label>)}
@@ -188,7 +192,7 @@ function Calendar({ rows, view, create, move, onRange }: { rows: LocalRecord[]; 
   return <div className="op-panel op-calendar">
     <div className="op-calendar-bar"><h2>{new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" }).format(month)}</h2><div className="op-actions">
       <button className="op-button" onClick={() => setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}>Today</button>
-      <button className="op-icon" title="Previous month" onClick={() => shift(-1)}><ArrowLeft size={15}/></button><button className="op-icon" title="Next month" onClick={() => shift(1)}><ArrowRight size={15}/></button>
+      <button className="op-icon" title="Previous month" aria-label="Previous month" onClick={() => shift(-1)}><ArrowLeft size={15}/></button><button className="op-icon" title="Next month" aria-label="Next month" onClick={() => shift(1)}><ArrowRight size={15}/></button>
     </div></div>
     <div className="op-calendar-scroll"><div className="op-calendar-grid" ref={gridRef}>
       {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(name => <span key={name} className="op-weekday">{name}</span>)}
@@ -422,10 +426,16 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
   const calendarRows = useLiveTaskRange(live && page === "calendar" ? live : null, range);
   const workload = useTaskWorkload(live && page === "tasks" ? live : null);
   const linked = useLiveRow(live ?? null, collection, viewId);
+  const bookingChoices = useBookingChoices(live ?? null, collection === "payments");
   const rows = live ? (page === "calendar" ? calendarRows : livePage.rows) : data[collection] || [];
   const active = rows.find(row => row.id === viewId) ?? linked;
   const target = rows.find(row => row.id === deleteId);
   const isReport = page === "marketing" || page === "analytics";
+  // Signed in, Analytics is computed by the API from the unit's records; Marketing stays local until campaigns are connected.
+  const signedIn = Boolean(useLive());
+  const liveReport = signedIn && page === "analytics";
+  const report = useLiveAnalytics(liveReport, Number(period) || 30);
+  const unitMembers = useUnitMembers();
   const isList = page !== "calendar" && page !== "analytics";
   const fields = fieldSetup(collection, owners, data);
   const columnNames = (columns[collection] || []).map(key => ({ key, label: fields.find(field => field.key === key)?.label || ({ customer: "Customer", booking: "Booking", total: "Total", balance: "Outstanding" })[key as "customer" | "booking" | "total" | "balance"] || key }));
@@ -437,8 +447,9 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
     (!query || Object.values(row).some(value => value?.toLowerCase().includes(query.trim().toLowerCase()))));
   const raw = (row: LocalRecord, key: string) => {
     if (key === "customer") return people.find(person => person.id === row.customer)?.name || "—";
-    if (key === "booking") return data.bookings.find(booking => booking.id === row.booking)?.title || "—";
+    if (key === "booking") return (live ? bookingChoices : data.bookings).find(booking => booking.id === row.booking)?.title || "—";
     if (key === "total") return quoteTotal(row).total;
+    if (key === "balance" && row.balance !== undefined) return Number(row.balance);
     if (key === "balance") return Math.max(0, Number(row.amount) - data.payments.filter(payment => payment.booking === row.id && payment.status === "Paid").reduce((sum, payment) => sum + Number(payment.amount), 0));
     if (key === "amount" || ["leads", "qualified", "conversions"].includes(key)) return Number(row[key]);
     return row[key] || "";
@@ -448,7 +459,12 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
   const sortable = (key: string) => !live || key in (LIVE_SORTS[liveCollection] ?? {});
   // Company drawer: its people come from the API (contacts of that company), not from the current page.
   const companyPeople = useLiveRows(live && collection === "companies" && active ? live : null, "contacts", { accountId: active?.id }, 100);
-  const detailData = live && collection === "companies" && active ? { ...data, contacts: companyPeople.rows.map(row => ({ ...row, company: active.title })) } : data;
+  // Booking drawer: its payments come from the API. Payment form and receipt: the bookings to choose from.
+  const bookingPayments = useLiveRows(live && collection === "bookings" && active ? live : null, "payments", { bookingId: active?.id }, 100);
+  const detailData = live && collection === "companies" && active ? { ...data, contacts: companyPeople.rows.map(row => ({ ...row, company: active.title })) }
+    : live && collection === "bookings" && active ? { ...data, payments: bookingPayments.rows }
+    : live && collection === "payments" ? { ...data, bookings: bookingChoices } : data;
+  const editorData = live && collection === "payments" ? { ...data, bookings: bookingChoices } : data;
   const inPeriod = (date?: string) => !period || (!!date && date.slice(0, 10) >= day(-Number(period)) && date.slice(0, 10) <= day());
   const render = (row: LocalRecord, key: string) => {
     const value = raw(row, key);
@@ -476,15 +492,15 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
   return <section className="op-page">
     {(page === "contacts" || page === "companies") && <div className="segmented" role="group" aria-label="Customer type"><button aria-pressed={page === "contacts"} onClick={() => navigate("contacts")}>People</button><button aria-pressed={page === "companies"} onClick={() => navigate("companies")}>Companies</button></div>}
     <header className="op-title"><div><h1>{title}</h1><p>{descriptions[page]}</p></div><div className="op-actions">
-      {isReport && <select aria-label="Report period" value={period} onChange={event => { setPeriod(event.target.value); setPart(0); }}><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="">All time</option></select>}
-      {(isList || page === "analytics") && <button className="op-button" onClick={() => { const request = live && page !== "analytics" ? live.exportRequest(liveCollection, { query, status: filter, scope, sort }, route === "overdue" ? "true" : undefined) : null; if (request) downloadFromApi(request.path, request.query); else csv(page, page === "analytics" ? campaigns : sorted); }}><ArrowDownToLine size={15}/> Export</button>}
+      {isReport && <select aria-label="Report period" value={period} onChange={event => { setPeriod(event.target.value); setPart(0); }}>{liveReport ? LIVE_PERIODS.map(([value, label]) => <option key={value} value={value}>{label}</option>) : <><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="">All time</option></>}</select>}
+      {(isList || page === "analytics") && <button className="op-button" onClick={() => { const request = live && page !== "analytics" ? live.exportRequest(liveCollection, { query, status: filter, scope, sort }, route === "overdue" ? "true" : undefined) : null; if (request) downloadFromApi(request.path, request.query); else if (liveReport) { if (report.data) downloadCsv("analytics.csv", analyticsRows(report.data, id => unitMembers?.nameOf(id) ?? "Unassigned")); } else csv(page, page === "analytics" ? campaigns : sorted); }} disabled={liveReport && !report.data}><ArrowDownToLine size={15}/> Export</button>}
       {page !== "analytics" && !readOnly && <button className="op-button op-primary" onClick={() => create()}><Plus size={16}/> New {itemName.toLowerCase()}</button>}
     </div></header>
     {page === "marketing" && <nav className="op-tabs" aria-label="Marketing views">{["Campaigns", "Integrations"].map(tab => <button key={tab} aria-pressed={marketingTab === tab} onClick={() => setMarketingTab(tab)} className={"op-tab " + (marketingTab === tab ? "active" : "")}>{tab}</button>)}</nav>}
     {isReport && marketingTab !== "Integrations" && <>
       {period && <label className="op-comparison"><input type="checkbox" checked={compare} onChange={event => setCompare(event.target.checked)}/> Compare with prior period</label>}
-      <Analytics campaigns={campaigns} people={people.filter(person => inPeriod(person.created))} conversations={data.inbox.filter(conversation => inPeriod(conversation.date))}/>
-      {compare && period && <div className="op-panel op-insight"><strong>Previous {period} days</strong><p>{previousCampaigns.reduce((sum, row) => sum + Number(row.leads), 0)} leads · {rupees(previousCampaigns.reduce((sum, row) => sum + Number(row.amount), 0))} spend</p></div>}
+      {liveReport ? (report.data ? <LiveAnalyticsView data={report.data} compare={compare}/> : report.isError ? <Empty>Analytics could not be loaded. Try again in a moment.</Empty> : <Empty>Loading analytics…</Empty>) : <Analytics campaigns={campaigns} people={people.filter(person => inPeriod(person.created))} conversations={data.inbox.filter(conversation => inPeriod(conversation.date))}/>}
+      {compare && period && !liveReport && <div className="op-panel op-insight"><strong>Previous {period} days</strong><p>{previousCampaigns.reduce((sum, row) => sum + Number(row.leads), 0)} leads · {rupees(previousCampaigns.reduce((sum, row) => sum + Number(row.amount), 0))} spend</p></div>}
     </>}
     {page === "marketing" && marketingTab === "Integrations" && <IntegrationSetup readOnly={readOnly} rows={data.integrations} update={change => update("integrations", change)} notify={notify}/>}
     {page === "calendar" && <Calendar rows={rows} onRange={live ? setRange : undefined} view={row => setViewId(row.id)} create={date => { if (!readOnly) create(date); }} move={readOnly ? undefined : (id, date) => { const row = rows.find(r => r.id === id); if (!row || row.date === date) return; if (live) { void live.move(row, date).then(() => notify(`${row.title || itemName} moved to ${formatDay(date)}`), e => notify(errorText(e))); return; } update(collection, list => list.map(r => r.id === id ? { ...r, date } : r)); notify(`${row.title || itemName} moved to ${formatDay(date)}`); }}/>}
@@ -516,7 +532,7 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
       {!live && sorted.length > 10 && <div className="op-pagination"><Pagination page={pageIndex+1} totalPages={Math.ceil(sorted.length/10)} onChange={next=>setPart(next-1)}/></div>}
     </div>}
     {active && !editing && <Detail collection={collection} row={active} data={detailData} people={people} owners={owners} customFields={customFields} close={() => setViewId("")} edit={readOnly ? undefined : () => setEditing(active)} openLead={openLead}/>}
-    {editing && <Editor collection={collection} row={editing} title={(rows.some(row => row.id === editing.id) ? "Edit " : "New ") + itemName.toLowerCase()} data={data} people={people} owners={owners} customFields={customFields} save={save} close={() => setEditing(undefined)}/>}
+    {editing && <Editor collection={collection} row={editing} title={(rows.some(row => row.id === editing.id) ? "Edit " : "New ") + itemName.toLowerCase()} data={editorData} people={people} owners={owners} customFields={customFields} save={save} close={() => setEditing(undefined)}/>}
     {target && <Dialog title={"Delete " + itemName.toLowerCase()} close={() => setDeleteId("")}><p>Delete “{target.title}” from this workspace?</p><div className="op-dialog-actions"><button className="op-button" onClick={() => setDeleteId("")}>Cancel</button><button className="op-button op-danger" onClick={remove}>Delete record</button></div></Dialog>}
   </section>;
 }

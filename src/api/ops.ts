@@ -9,10 +9,13 @@ import {useLive} from './session'
 type Contact = Res<'contactList'>['items'][number]
 type Account = Res<'accountList'>['items'][number]
 type Task = Res<'taskList'>['items'][number]
-type Row = Contact|Account|Task
+type CatalogItem = Res<'catalogItemList'>['items'][number]
+type Booking = Res<'bookingList'>['items'][number]
+type Payment = Res<'paymentList'>['items'][number]
+type Row = Contact|Account|Task|CatalogItem|Booking|Payment
 
 /** The operational screens backed by the API, and the API resource behind each. */
-export const LIVE_COLLECTIONS = {contacts:'contacts',companies:'accounts',tasks:'tasks'} as const
+export const LIVE_COLLECTIONS = {contacts:'contacts',companies:'accounts',tasks:'tasks',catalog:'catalog-items',bookings:'bookings',payments:'payments'} as const
 type Collection = keyof typeof LIVE_COLLECTIONS
 const isLive = (c:string):c is Collection => c in LIVE_COLLECTIONS
 // shortcut: the company picker and company names on People cover the first 200 companies by name; upgrade by
@@ -27,11 +30,25 @@ const priority = pairs<Task['priority']>([['Low','low'],['Normal','normal'],['Hi
 const reminder = pairs<Task['reminder']>([['None','none'],['On due date','on_due_date'],['30 minutes before','minutes_30_before'],['1 day before','day_before']])
 const recurrence = pairs<Task['recurrence']>([['Once','once'],['Daily','daily'],['Weekly','weekly'],['Monthly','monthly']])
 const accountStatus = pairs<Account['status']>([['Active','active'],['Prospect','prospect'],['Archived','archived']])
+const catalogCategory = pairs<CatalogItem['category']>([['Product','product'],['Service','service'],['Package','package']])
+const availability = pairs<CatalogItem['availability']>([['Available','available'],['Limited','limited'],['Unavailable','unavailable']])
+const bookingStatus = pairs<Booking['status']>([['Pending','pending'],['Confirmed','confirmed'],['Cancelled','cancelled']])
+const paymentMethod = pairs<Payment['method']>([['Bank transfer','bank_transfer'],['UPI','upi'],['Card','card'],['Cash','cash']])
+const paymentStatus = pairs<Payment['status']>([['Paid','paid'],['Pending','pending']])
+/** The screens show rupees; the API holds whole paise. */
+const toPaise = (v?:string|number) => Math.round(Number(v||0)*100)
+const rupees = (paise:number) => String(paise/100)
+const readSchedule = (v?:string):{title:string;date:string;amount:number}[] => { try { const p:unknown = JSON.parse(v||'[]'); return Array.isArray(p)?p:[] } catch { return [] } }
+/** Status filter: the screen's label to the API value, and the query parameter that carries it. */
+const statusFilter:Record<Collection,{param:string;value:(label?:string)=>string|undefined}> = {
+ contacts:{param:'status',value:()=>undefined}, companies:{param:'status',value:accountStatus.value}, tasks:{param:'status',value:taskStatus.value},
+ catalog:{param:'availability',value:availability.value}, bookings:{param:'status',value:bookingStatus.value}, payments:{param:'status',value:paymentStatus.value},
+}
 const scopes:Record<string,string> = {'All tasks':'all','My tasks':'my','Team tasks':'team','Due today':'all'}
 /** Columns each API can sort by (screen key → API field). Other columns are not sortable in live mode. */
-export const LIVE_SORTS:Record<Collection,Record<string,string>> = {contacts:{title:'name'},companies:{title:'name'},tasks:{date:'dueDate'}}
+export const LIVE_SORTS:Record<Collection,Record<string,string>> = {contacts:{title:'name'},companies:{title:'name'},tasks:{date:'dueDate'},catalog:{title:'name',amount:'pricePaise'},bookings:{title:'name'},payments:{date:'paidOn',amount:'amountPaise'}}
 /** Status filter choices in live mode (the demo derives them from the rows it holds). */
-export const LIVE_STATUSES:Record<Collection,string[]> = {contacts:[],companies:['Active','Prospect','Archived'],tasks:['Open','Done','Cancelled']}
+export const LIVE_STATUSES:Record<Collection,string[]> = {contacts:[],companies:['Active','Prospect','Archived'],tasks:['Open','Done','Cancelled'],catalog:['Available','Limited','Unavailable'],bookings:['Pending','Confirmed','Cancelled'],payments:['Paid','Pending']}
 const text = (v?:string|null) => v??''
 const orNull = (v?:string) => v?.trim()?v.trim():null
 
@@ -57,11 +74,17 @@ export function useLiveOps(){
  const toRow = {
   contacts:(c:Contact):LocalRecord=>({id:c.id,title:c.name,email:text(c.email),phone:text(c.phone),company:c.accountId?text(accountName.get(c.accountId)):'',owner:members.nameOf(c.ownerUserId),relation:text(c.relation),notes:text(c.notes)}),
   companies:(a:Account):LocalRecord=>({id:a.id,title:a.name,sector:text(a.sector),city:text(a.city),owner:members.nameOf(a.ownerUserId),status:accountStatus.label(a.status),website:text(a.website),notes:text(a.notes)}),
+  catalog:(i:CatalogItem):LocalRecord=>({id:i.id,title:i.name,category:catalogCategory.label(i.category),amount:rupees(i.pricePaise),status:availability.label(i.availability),attributes:text(i.attributes)}),
+  bookings:(b:Booking):LocalRecord=>({id:b.id,title:b.name,customer:text(b.leadId),status:bookingStatus.label(b.status),date:text(b.balanceDueOn),amount:rupees(b.totalPaise),balance:rupees(b.balancePaise),notes:text(b.notes),schedule:JSON.stringify(b.schedule.map(i=>({title:i.title,date:i.dueOn,amount:i.amountPaise/100})))}),
+  payments:(p:Payment):LocalRecord=>({id:p.id,title:p.name,booking:p.bookingId,date:p.paidOn,amount:rupees(p.amountPaise),method:paymentMethod.label(p.method),status:paymentStatus.label(p.status),reference:text(p.reference)}),
   tasks:(t:Task):LocalRecord=>({id:t.id,title:t.title,kind:taskType.label(t.type),date:t.dueDate,owner:members.nameOf(t.ownerUserId),priority:priority.label(t.priority),status:taskStatus.label(t.status),reminder:reminder.label(t.reminder),recurrence:recurrence.label(t.recurrence),notes:text(t.notes),customer:text(t.leadId)}),
  }
  const bodies = {
   contacts:(r:LocalRecord,prev?:Contact) => ({name:r.title,email:orNull(r.email),phone:orNull(r.phone),accountId:accountId(r.company),ownerUserId:ownerId(r.owner,prev?.ownerUserId),relation:orNull(r.relation),notes:orNull(r.notes),tags:prev?.tags??[]}),
   companies:(r:LocalRecord,prev?:Account) => ({name:r.title,sector:orNull(r.sector),city:orNull(r.city),website:orNull(r.website),status:accountStatus.value(r.status)??'active',ownerUserId:ownerId(r.owner,prev?.ownerUserId),notes:orNull(r.notes)}),
+  catalog:(r:LocalRecord) => ({name:r.title,category:catalogCategory.value(r.category)??'service',pricePaise:toPaise(r.amount),availability:availability.value(r.status)??'available',attributes:orNull(r.attributes)}),
+  bookings:(r:LocalRecord) => ({name:r.title,leadId:r.customer||null,status:bookingStatus.value(r.status)??'pending',balanceDueOn:r.date||null,totalPaise:toPaise(r.amount),notes:orNull(r.notes),schedule:readSchedule(r.schedule).map(i=>({title:i.title,dueOn:i.date,amountPaise:toPaise(i.amount)}))}),
+  payments:(r:LocalRecord,prev?:Payment) => ({name:r.title,...(prev?{}:{bookingId:r.booking}),paidOn:r.date,amountPaise:toPaise(r.amount),method:paymentMethod.value(r.method)??'bank_transfer',status:paymentStatus.value(r.status)??'paid',reference:orNull(r.reference)}),
   // Tasks always have an owner: an unknown choice keeps the current one (or the caller for a new task).
   tasks:(r:LocalRecord,prev?:Task) => ({title:r.title,dueDate:r.date,type:taskType.value(r.kind)??'task',priority:priority.value(r.priority)??'normal',reminder:reminder.value(r.reminder)??'on_due_date',recurrence:recurrence.value(r.recurrence)??'once',notes:orNull(r.notes),leadId:r.customer||null,ownerUserId:ownerId(r.owner,prev?.ownerUserId)??prev?.ownerUserId??me.id}),
  }
@@ -80,7 +103,7 @@ export function useLiveOps(){
    const field = LIVE_SORTS[c][s.sort.field]
    return {
     q:s.query.trim()||undefined,
-    status:s.status?(c==='tasks'?taskStatus.value(s.status):accountStatus.value(s.status)):undefined,
+    [statusFilter[c].param]:s.status?statusFilter[c].value(s.status):undefined,
     scope:c==='tasks'?scopes[s.scope]:undefined,
     // The agenda: open tasks due today in the unit's time zone.
     due:c==='tasks'&&s.scope==='Due today'?'today':undefined,
@@ -89,7 +112,7 @@ export function useLiveOps(){
   },
   /** The API download for a screen's Export button, with the filters on screen; null for screens without a server export (companies). */
   exportRequest:(c:Collection,s:ListState,overdue?:string):{path:string;query:Record<string,string|undefined>}|null=>{
-   if(c==='companies') return null
+   if(c!=='contacts'&&c!=='tasks') return null
    const p = (c==='contacts'?{q:s.query.trim()||undefined}:{status:s.status?taskStatus.value(s.status):undefined,scope:scopes[s.scope],overdue})
    return {path:`${base}/${c}/export`,query:Object.fromEntries(Object.entries(p).map(([k,v])=>[k,v===undefined?undefined:String(v)]))}
   },
@@ -97,7 +120,7 @@ export function useLiveOps(){
   save:(c:Collection,row:LocalRecord,isNew:boolean) => run(async()=>{
    const prev = isNew?undefined:await fetchOne<Row>(c,row.id)
    if(c==='tasks'&&(prev as Task|undefined)?.status==='done'&&row.status!=='Done') throw new Error('A completed task cannot be reopened.')
-   const body = c==='contacts'?bodies.contacts(row,prev as Contact|undefined):c==='companies'?bodies.companies(row,prev as Account|undefined):bodies.tasks(row,prev as Task|undefined)
+   const body = (bodies[c] as (r:LocalRecord,p?:Row)=>object)(row,prev)
    const saved = prev
     ? await api<{id:string;rowVersion:number}>('PATCH',`${path(c)}/${row.id}`,{ifMatch:prev.rowVersion,body:c==='tasks'&&row.status==='Cancelled'?{...body,status:'cancelled'}:body})
     : await api<{id:string;rowVersion:number}>('POST',path(c),{body})
@@ -154,4 +177,14 @@ export function useTaskWorkload(ops:LiveOps|null){
   queryFn:()=>api<Res<'taskWorkload'>>('GET',`${ops?.path('tasks')??''}/workload`),
  })
  return ops?(q.data?.items??[]).map(i=>({...i,name:i.name??'Unassigned'})):[]
+}
+
+/** The bookings a payment can be recorded against (first 200 by name), as picker rows. Empty unless `enabled`. */
+export function useBookingChoices(ops:LiveOps|null, enabled:boolean):LocalRecord[]{
+ const q = useQuery({
+  queryKey:[...(ops?.unitKey??['demo']),'bookings','choices'],
+  enabled:Boolean(ops&&enabled),
+  queryFn:()=>allPages<Booking>(ops?.path('bookings')??'',{sort:'name:asc'},200),
+ })
+ return ops?(q.data??[]).map(ops.toRow.bookings):[]
 }

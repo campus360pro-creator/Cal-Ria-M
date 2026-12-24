@@ -53,7 +53,7 @@ const navigation=[
 ] as const
 const parentModule:Record<string,string>={qualification:'leads',telecalling:'voice',projects:'tasks','owner-assistant':'inbox',memory:'knowledge','legacy-quotes':'quotes'}
 /** Pages whose records come from and are saved to the API when signed in. */
-const CONNECTED_PAGES=['dashboard','leads','deals','contacts','companies','tasks','calendar','qualification','quotes','telecalling','voice','settings','admin']
+const CONNECTED_PAGES=['dashboard','leads','deals','contacts','companies','tasks','calendar','qualification','quotes','telecalling','voice','settings','admin','catalog','bookings','payments','projects','analytics','memory']
 const studios=['intelligence','research','agents','voice','automation','knowledge']
 const settings=['settings','admin','platform']
 const administrativePages=[{id:'settings',label:'Business settings',icon:Settings},{id:'admin',label:'Administration',icon:Building2},{id:'commercial',label:'Subscription and usage',icon:CircleDollarSign},{id:'security-controls',label:'Security and data',icon:ShieldCheck}]
@@ -133,7 +133,7 @@ export function Shell(){
   {name:'Settings',icon:Settings,items:adminLinks.map(({id,label,icon})=>[id,label,icon] as const)}].filter(group=>group.items.length)
 
  const links=activeNavigation.flatMap(group=>group.items.map(([id,label,icon])=>({id,label:config?.navAliases?.[id]||labels[id]||label,icon})))
- const hiddenRoutes=(['deals','qualification','companies'] as const).filter(id=>id==='companies'?d.modules.includes('contacts'):true).map(id=>({id,label:labels[id]||id,icon:Users}))
+ const hiddenRoutes=(['deals','qualification','companies'] as const).filter(id=>id==='companies'?d.modules.includes('contacts'):true).map(id=>({id,label:labels[id]||id[0].toUpperCase()+id.slice(1),icon:Users}))
  const visiblePage=page==='estate'&&w.industry==='real'||[...links,...hiddenRoutes].some(l=>l.id===page)?page:'dashboard'
  const location=visiblePage==='estate'?(record?'estate/'+record.split('~')[0]:'dashboard'):visiblePage
  const title=[...links,...hiddenRoutes].find(l=>l.id===location)?.label??'Overview'
