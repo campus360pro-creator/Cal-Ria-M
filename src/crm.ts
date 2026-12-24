@@ -1,4 +1,5 @@
 import {create} from 'zustand'
+import {contactErrors,EMAIL_ERROR,isValidEmail,isValidPhone,PHONE_ERROR} from './validation/contact'
 import {persist} from 'zustand/middleware'
 import {z} from 'zod'
 
@@ -125,7 +126,7 @@ export const useCRM=create<State>()(persist((set)=>({
  return {...state,db}
 }}))
 
-export const leadInput = z.object({name:z.string().trim().min(1,'Enter a name.'),company:z.string(),email:z.union([z.email('Enter a valid email address.'),z.literal('')]),phone:z.string(),stage:z.string(),owner:z.string(),source:z.string(),value:z.number().finite().nonnegative()})
+export const leadInput = z.object({name:z.string().trim().min(1,'Enter a name.'),company:z.string(),email:z.string().refine(v=>!v||isValidEmail(v),EMAIL_ERROR),phone:z.string().refine(v=>!v.trim()||isValidPhone(v),PHONE_ERROR),stage:z.string(),owner:z.string(),source:z.string(),value:z.number().finite().nonnegative()})
 export type LeadInput = z.infer<typeof leadInput>
 export interface TenantScope { organisationId:string; workspaceId:string }
 export interface CRMService { list(scope:TenantScope):Promise<Lead[]>; save(scope:TenantScope,lead:Lead):Promise<Lead>; remove(scope:TenantScope,ids:string[]):Promise<void> }
@@ -143,7 +144,12 @@ function updateLeads(scope:TenantScope,change:(leads:Lead[])=>Lead[]) {
 }
 export const mockCRM:CRMService={
  async list(scope){return structuredClone(scoped(scope).leads)},
- async save(scope,lead){updateLeads(scope,ls=>ls.some(l=>l.id===lead.id)?ls.map(l=>l.id===lead.id?lead:l):[lead,...ls]);return lead},
+ async save(scope,lead){
+  const stored=scoped(scope).leads.find(l=>l.id===lead.id)
+  const wrong=contactErrors({email:lead.email===stored?.email?'':lead.email,phone:lead.phone===stored?.phone?'':lead.phone})
+  if(wrong.email||wrong.phone)throw new Error(wrong.email??wrong.phone)
+  updateLeads(scope,ls=>ls.some(l=>l.id===lead.id)?ls.map(l=>l.id===lead.id?lead:l):[lead,...ls]);return lead
+ },
  async remove(scope,ids){updateLeads(scope,ls=>ls.filter(l=>!ids.includes(l.id)))}
 }
 export function downloadCsv(filename:string,rows:(string|number)[][]) {

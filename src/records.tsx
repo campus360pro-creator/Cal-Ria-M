@@ -29,6 +29,8 @@ import {ApiError} from './api/client'
 import {useLiveViews} from './api/saved-views'
 import {downloadFromApi} from './api/shell'
 import {SavedViewsManager} from './saved-views-manager'
+import {contactErrors,type ContactErrors} from './validation/contact'
+import {FieldError,invalidProps} from './validation/field-error'
 
 const errorText=(e:unknown)=>e instanceof ApiError?e.display:'Something went wrong. Try again.'
 /** Shown on lead actions that have no API yet, so live mode never fakes a save. */
@@ -102,9 +104,14 @@ export function LeadEditor({record,onClose,onSave}:{record?:Lead;onClose:()=>voi
  const ownerOptions=liveLeads?liveLeads.ownerNames:owners
  const {register,handleSubmit}=useForm<LeadInput>({defaultValues:record??{stage:d.stages[0],owner:liveLeads?liveLeads.live.session.user.name:owners[0],source:sourceOptions[0]??'',value:0}})
  const contactLocked=Boolean(liveLeads&&record)
- const [custom,setCustom]=useState(record?.custom??{}),[tags,setTags]=useState(record?.tags.join(', ')??''),[error,setError]=useState(''),[duplicateConfirmed,setDuplicateConfirmed]=useState(false)
+ const [custom,setCustom]=useState(record?.custom??{}),[tags,setTags]=useState(record?.tags.join(', ')??''),[error,setError]=useState(''),[duplicateConfirmed,setDuplicateConfirmed]=useState(false),[invalid,setInvalid]=useState<ContactErrors>({})
  const submit=handleSubmit(async input=>{
-   const parsed=leadInput.safeParse(input)
+   // Locked contact details belong to the customer record: they are not saved from here, so not checked here.
+   const contact=contactLocked?{email:'',phone:''}:{email:input.email?.trim()??'',phone:input.phone?.trim()??''}
+   const wrong=contactErrors(contact)
+   setInvalid(wrong)
+   if(wrong.email||wrong.phone){setError('');return}
+   const parsed=leadInput.safeParse({...input,...contact})
    if(!parsed.success){setError(parsed.error.issues[0].message);return}
    const v=parsed.data
    const duplicate=!liveLeads&&d.leads.find(l=>l.id!==record?.id&&((v.email&&l.email.toLowerCase()===v.email.toLowerCase())||(v.phone&&l.phone.replace(/\D/g,'')===v.phone.replace(/\D/g,''))))
@@ -130,7 +137,8 @@ export function LeadEditor({record,onClose,onSave}:{record?:Lead;onClose:()=>voi
  })
  return <Dialog title={`${record?'Edit':'New'} ${t.lead.toLowerCase()}`} onClose={onClose}><form onSubmit={submit} onChange={()=>setDuplicateConfirmed(false)} className="dialog-form"><div className="form-grid">
    <label>Name<InputBase required disabled={contactLocked} {...register('name')}/></label><label>Company<input {...register('company')}/></label>
-   <label>Email<input type="email" disabled={contactLocked} {...register('email')}/></label><label>Phone<input type="tel" disabled={contactLocked} {...register('phone')}/></label>
+   <div><label>Email<input type="text" inputMode="email" autoCapitalize="none" disabled={contactLocked} {...invalidProps('lead-email-error',invalid.email)} {...register('email')}/></label><FieldError id="lead-email-error" message={invalid.email}/></div>
+   <div><label>Phone<input type="tel" disabled={contactLocked} {...invalidProps('lead-phone-error',invalid.phone)} {...register('phone')}/></label><FieldError id="lead-phone-error" message={invalid.phone}/></div>
    {contactLocked&&<p className="muted">Name, email and phone belong to the customer record: change them under Customers.</p>}
    {contactLocked?<label>Stage<input value={record?.stage??''} readOnly/><input type="hidden" {...register('stage')}/><span className="muted">Change the stage on the enquiry page: it asks what happened.</span></label>:<label>Stage<select {...register('stage')}>{d.stages.map(s=><option key={s}>{s}</option>)}</select></label>}<label>Owner<select {...register('owner')}>{(record&&!ownerOptions.includes(record.owner)?[record.owner,...ownerOptions]:ownerOptions).map(x=><option key={x}>{x}</option>)}</select></label>
    <label>Source<select {...register('source')}>{sourceOptions.map(x=><option key={x}>{x}</option>)}</select></label><label>Value (INR)<input type="number" min="0" required {...register('value',{valueAsNumber:true})}/></label>
@@ -213,12 +221,15 @@ export function Records({deals,openLead,create}:{deals:boolean;openLead:(id:stri
    const now=new Date().toISOString()
    const seen=new Set(d.leads.map(l=>l.email.toLowerCase()).filter(Boolean))
    const rows:Lead[]=[]
+   let invalidRows=0
    for(const [name,company,email,phone] of importRows){
+     const wrong=contactErrors({email,phone})
+     if(wrong.email||wrong.phone){invalidRows++;continue}
      if(email&&seen.has(email.toLowerCase()))continue
      if(email)seen.add(email.toLowerCase())
      rows.push({id:uid(),name,company,email,phone,owner:owners[0],source:'CSV import',stage:d.stages[0],intent:50,risk:0,value:0,verified:false,custom:{},tags:[],created:now,activity:[{id:uid(),text:'Imported via CSV',date:now}]})
    }
-   patch(prev=>({...prev,leads:[...rows,...prev.leads]}));setDialog('');notify(`Imported ${rows.length} records · ${importRows.length-rows.length} duplicate emails skipped`)
+   patch(prev=>({...prev,leads:[...rows,...prev.leads]}));setDialog('');notify(`Imported ${rows.length} records · ${importRows.length-rows.length-invalidRows} duplicate emails skipped${invalidRows?` · ${invalidRows} with an invalid email or phone skipped`:''}`)
  }
  const renderValue=(l:Lead,c:Column)=>{
    if(c==='Stage')return <span className="badge"><InboxDot index={d.stages.indexOf(l.stage)}/>{l.stage}</span>

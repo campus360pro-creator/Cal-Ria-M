@@ -25,6 +25,8 @@ import { useUnitMembers } from "./api/members";
 import { useLive } from "./api/session";
 import { LIVE_PERIODS, LiveAnalyticsView, analyticsRows } from "./analytics-live";
 import { ApiError } from "./api/client";
+import { contactErrors, type ContactErrors } from "./validation/contact";
+import { FieldError, invalidProps } from "./validation/field-error";
 
 const LIVE_PAGES = ["contacts", "companies", "tasks", "calendar", "catalog", "bookings", "payments"];
 const errorText = (e: unknown) => e instanceof ApiError ? e.display : e instanceof Error ? e.message : "Something went wrong. Try again.";
@@ -109,6 +111,7 @@ function Editor({ collection, row, title, owners, data, people, customFields, sa
   const [lines, setLines] = useState<Line[]>(readList(row.lines));
   const [schedule, setSchedule] = useState<Instalment[]>(readList(row.schedule));
   const [validation, setValidation] = useState("");
+  const [invalid, setInvalid] = useState<ContactErrors>({});
   const fields = [...fieldSetup(collection, owners, data), ...(collection === "contacts" ? customFields : [])];
   const editLine = (index: number, part: Partial<Line>) => setLines(current => current.map((line, position) => position === index ? { ...line, ...part } : line));
   const editInstalment = (index: number, part: Partial<Instalment>) => setSchedule(current => current.map((item, position) => position === index ? { ...item, ...part } : item));
@@ -116,6 +119,13 @@ function Editor({ collection, row, title, owners, data, people, customFields, sa
     event.preventDefault();
     const values = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>;
     if (!values.title.trim()) { setValidation("Enter a record name."); return; }
+    if (collection === "contacts") {
+      values.email = values.email.trim();
+      values.phone = values.phone.trim();
+      const wrong = contactErrors(values);
+      setInvalid(wrong);
+      if (wrong.email || wrong.phone) { setValidation(""); return; }
+    }
     if (collection === "quotes" && (!lines.length || lines.some(line => !line.title.trim() || line.quantity <= 0))) {
       setValidation("Add at least one complete line item."); return;
     }
@@ -143,11 +153,11 @@ function Editor({ collection, row, title, owners, data, people, customFields, sa
         <label className="op-wide">Name<input name="title" required defaultValue={row.title} autoFocus/></label>
         {["tasks", "quotes", "bookings", "contacts"].includes(collection) && <label>Related CRM record<select aria-label="Related CRM record" name={collection === "contacts" ? "leadId" : "customer"} defaultValue={row.customer || row.leadId || ""}><option value="">No related record</option>{people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>}
         {collection === "payments" && <label>Booking<select aria-label="Booking" name="booking" defaultValue={row.booking || ""} required><option value="">Select booking</option>{data.bookings.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>}
-        {fields.map(field => <label key={field.key} className={field.kind === "textarea" ? "op-wide" : undefined}>{field.label}
+        {fields.map(field => { const contactKey = collection === "contacts" && (field.key === "email" || field.key === "phone") ? field.key : undefined; const message = contactKey ? invalid[contactKey] : undefined; const errorId = `contact-${field.key}-error`; return <div key={field.key} className={field.kind === "textarea" ? "op-wide" : undefined}><label>{field.label}
           {field.choices?.length || field.key === "company" ? <select aria-label={field.label} name={field.key} required={field.required} defaultValue={row[field.key] || (field.key === "company" ? "" : field.choices?.[0])}>{field.key === "company" && <option value="">{field.choices?.length ? "No company" : "No company yet (add one on the Companies tab)"}</option>}{row[field.key] && !field.choices?.includes(row[field.key]) && <option>{row[field.key]}</option>}{field.choices?.map(choice => <option key={choice}>{choice}</option>)}</select>
             : field.kind === "textarea" ? <textarea name={field.key} defaultValue={row[field.key]} required={field.required}/>
-              : <input name={field.key} type={field.kind || "text"} defaultValue={row[field.key] || (field.kind === "date" ? day() : undefined)} required={field.required} min={field.kind === "number" ? 0 : undefined} max={["tax", "discount"].includes(field.key) ? 100 : undefined} step={["amount", "tax", "discount"].includes(field.key) ? ".01" : undefined}/>}
-        </label>)}
+              : <input name={field.key} type={contactKey === "phone" ? "tel" : contactKey ? "text" : field.kind || "text"} inputMode={contactKey === "email" ? "email" : undefined} {...invalidProps(errorId, message)} defaultValue={row[field.key] || (field.kind === "date" ? day() : undefined)} required={field.required} min={field.kind === "number" ? 0 : undefined} max={["tax", "discount"].includes(field.key) ? 100 : undefined} step={["amount", "tax", "discount"].includes(field.key) ? ".01" : undefined}/>}
+        </label><FieldError id={errorId} message={message}/></div>; })}
       </div>
       {collection === "quotes" && <section className="op-quote-editor"><h3>Line items</h3>
         {lines.map((line, index) => <div className="op-line-edit" key={index}>

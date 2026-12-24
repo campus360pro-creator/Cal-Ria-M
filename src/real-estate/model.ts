@@ -2,6 +2,7 @@ import {owners,uid,useCRM,type Lead,type TenantScope,type WorkspaceData} from '.
 import {day,record,type OpsData} from '../operations-data'
 import {business,calculate,createDraft,current,read,taskSeed} from '../business/model'
 import type {QuoteDraft} from '../business/contracts'
+import {contactErrors} from '../validation/contact'
 
 export const stages=['New Lead','Contacted','Qualified','Interested','Properties Shared','Site Visit Scheduled','Site Visit Completed','Negotiation','Booking','Deal Closed','Lost','On Hold']
 export const propertyTypes=['Apartment','Villa','Residential plot','Commercial','Agricultural land','Farmhouse','Open venture']
@@ -116,6 +117,8 @@ export function runRule(e:Estate,leadId:string,ruleId:string,options:{respectHou
 }
 export const intake:IncomingLeadService={async ingest(scope,input){
  return transact<{leadId:string;duplicate:boolean}>(scope,(e,d)=>{
+  const wrong=contactErrors(input)
+  if(wrong.phone||wrong.email)throw Error(wrong.phone??wrong.email)
   const existing=duplicate(d,input.phone,input.email)
   if(existing)return {e,value:{leadId:existing.id,duplicate:true}}
   if(!input.name.trim()||normalizedPhone(input.phone).length!==10)throw Error('Enter a name and a valid 10-digit phone.')
