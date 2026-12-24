@@ -107,7 +107,7 @@ for(const industry of industries){
  })
 }
 
-test('approved prices feed the quotation editor',async({page},info)=>{
+test('approved prices feed the quotation editor',async({page})=>{
  await page.goto('/#quotes/price-books')
  await page.getByRole('button',{name:'Add price item'}).click()
  await page.getByLabel('Item name').fill('On-site consultation')

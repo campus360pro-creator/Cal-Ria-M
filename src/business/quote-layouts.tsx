@@ -14,7 +14,7 @@ import {PaperNumber,PaperText} from './paper-fields'
 import {inr,type PaperEdit} from './quote-document'
 import {Word,wordOf} from './quote-wording'
 import {HiddenSections,isHidden,RemoveSection,SECTION_OF} from './quote-sections'
-import {footerLines,headerLines,itemsTotal,WATERMARK_AT,wordingBlocks} from './quote-identity'
+import {itemsTotal,WATERMARK_AT,wordingBlocks} from './quote-identity'
 import {TotalLines} from './quote-totals'
 import {amountInWords,calculate,lineAmounts} from './quote-pricing'
 import {layoutProps,type DesignKey} from './quote-themes'
@@ -47,8 +47,6 @@ export function DesignDocument({brand,number,draft,pkg,edit,design,thumbnail}:Pr
  const set=(patch:Partial<QuoteDraft>)=>edit?.change(d=>({...d,...patch}),true)
  const setPackage=(update:(pkg:QuotePackage)=>QuotePackage,typing=false)=>edit?.change(d=>({...d,packages:d.packages.map(p=>p.id===pkg.id?update(p):p)}),typing)
  const name=t.businessName||t.logoName||brand
- const [firstWord,...otherWords]=name.split(' ')
- const header=headerLines(t),footer=footerLines(t)
  const logoImage=logo?<Image unoptimized width={1601} height={561} className="tpl-logo" style={{width:'auto',height:'auto'}} src={logo} alt={t.businessName?'':name}/>:null
  const customer=edit?<PaperText label="Customer name" value={draft.customer} onChange={value=>set({customer:value})} placeholder="Customer name" maxLength={200}/>:draft.customer
  const details=edit?<PaperText label="Customer details" value={draft.customerDetails??''} onChange={customerDetails=>set({customerDetails})} placeholder="Company, address, phone" maxLength={500} className={cx(!draft.customerDetails&&'paper-empty')}/>:draft.customerDetails
@@ -84,7 +82,6 @@ export function DesignDocument({brand,number,draft,pkg,edit,design,thumbnail}:Pr
   return (value||save)&&<section key={label} className={cx('tpl-block',!value&&'paper-empty')}><h3>{label}{edit&&save&&<RemoveSection title={label} change={edit.change}/>}</h3>{save?<PaperText label={label} value={value} onChange={save[0]} placeholder={'Add '+label.toLowerCase()} maxLength={save[1]} className="paper-copy"/>:<p className="paper-copy">{value}</p>}</section>
  })
  const restore=edit&&<HiddenSections draft={draft} change={edit.change}/>
- const bank=t.bankDetails&&<><h3>Send payment to</h3><p className="paper-copy">{t.bankDetails}</p></>
  const words=<p className="paper-copy tpl-words"><Word draft={draft} edit={edit} k="amountWords" standard={'Amount in words · '+amountInWords(totals.total)} label="Amount in words"/></p>
 
  const grandTotals=<dl className="tpl-totals">

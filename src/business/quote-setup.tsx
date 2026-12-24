@@ -17,7 +17,7 @@ import {QuoteCatalogues} from './quote-catalogues'
 import {PriceBooks} from './quote-settings'
 import {QuoteRules} from './quote-rules'
 import {BrandSetup} from './quote-brand-setup'
-import {Empty,Feedback,Heading,navigate,Section,Tabs,useFeedback} from './ui'
+import {Feedback,Heading,navigate,Section,Tabs,useFeedback} from './ui'
 
 const MAX_SAMPLES=10,SAMPLE_BYTES=10*1024*1024
 /** The API's limit (packages/contracts). */
