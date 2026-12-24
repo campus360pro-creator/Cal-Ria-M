@@ -34,7 +34,7 @@ import {QuoteExport} from './quote-export'
 import {priceFor} from './quote-pricing'
 import {brandedTemplate,templateChoices,type Brand} from './quote-templates'
 import {applyOffer,parseOffer} from './bsk-offer'
-import {applyList,parseList} from './quote-list'
+import {applyList,parseList,priceLine} from './quote-list'
 import {withoutEmptySections} from './quote-sections'
 import {DragBar} from './split-pane'
 import {profileDraft,THEMES,withDemoRules,withTheme} from './quote-themes'
@@ -151,12 +151,13 @@ export function QuoteComposer({initialLead,lead,initialDraft,quote,close,entry}:
   const list=parseList(input)
   if(list){
    let missing=0,looked=0
-   if(live&&!list.rateList)for(const line of list.lines.filter(l=>l.rate===null)){
-    const [top]=await live.findPrices(line.name.slice(0,200))
-    if(top){line.rate=top.ratePaise/100;line.unit=line.unit||top.unit;looked++}else missing++
+   if(live&&!list.rateList)for(const line of list.lines.filter(l=>l.rate===null&&!l.unread)){
+    if(priceLine(line,await live.findPrices(line.name.slice(0,200))))looked++
+    else missing++
    }
+   const unread=list.lines.filter(l=>l.unread).length
    setDraft(d=>applyList(d,list,/\b(gst|tax)\b/i.test(input),day(15)))
-   if(looked||missing)notify([looked&&`${looked} rates came from your price list, check them.`,missing&&`${missing} items need a rate.`].filter(Boolean).join(' '))
+   if(looked||missing||unread)notify([looked&&`${looked} rates came from your price list, check them.`,missing&&`${missing} items need a rate.`,unread&&`${unread} lines need checking against the original.`].filter(Boolean).join(' '))
    setInput('');setWorkspaceOpen(true);setMobile('Preview')
    return
   }
