@@ -8,7 +8,7 @@ import {OrdersChartCard} from '@/components/application/dashboard/orders-chart-c
 import {RevenueChartCard} from '@/components/application/dashboard/revenue-chart-card'
 import {Button} from '@/components/base/buttons/button'
 import {Table,TableHeader,TableColumn,TableBody,TableRow,TableCell} from '@/components/base/table/table'
-import {dateLabel,money,owners,templates,useCRM} from './crm'
+import {dateLabel,money,owners,templates,useCRM,isSeedWorkspace} from './crm'
 import {business,calculate,current,taskSeed} from './business/model'
 import {day,seedOperations,type OpsData} from './operations-data'
 const plural2=(w:string,n:number)=>n===1?w:w+'s'
@@ -45,7 +45,7 @@ export function Dashboard({go,openLead,create,onAI}:{go:(page:string,id?:string)
  const ops=d.extra.ops as OpsData|undefined
  const seeded=seedOperations(d.leads,owners,workspace.industry)
  const upcoming=(ops?.tasks??seeded.tasks).filter(task=>task.status==='Open'&&task.date>=day()&&(!owner||task.owner===owner)).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,4)
- const marketing=(ops?.marketing??seeded.marketing).filter(c=>+new Date(c.date)>=cutoff)
+ const marketing=(ops?.marketing??(isSeedWorkspace(workspace.id)?seeded.marketing:[])).filter(c=>+new Date(c.date)>=cutoff)
  const spend=marketing.reduce((total,c)=>total+Number(c.amount||0),0)
  const campaignLeads=marketing.reduce((total,c)=>total+Number(c.leads||0),0)
  const live=business(d,workspace),tasks=taskSeed(d,workspace).filter(task=>!owner||task.owner===owner)
@@ -104,7 +104,7 @@ export function Dashboard({go,openLead,create,onAI}:{go:(page:string,id?:string)
    {show('Recommendations')&&<section className="panel"><div className="section-heading"><div><h2>Follow-up priorities</h2><p>Open records ranked by buying intent</p></div><span className="metric-icon"><Clock3 size={16}/></span></div><div className="priority-list">{priority.map((l,i)=><button key={l.id} onClick={()=>openLead(l.id)}><Avatar name={l.name} index={i+1}/><span><strong>{l.name}</strong><small>{l.stage} · {l.owner}</small></span><span className="badge high">{l.intent} intent</span></button>)}{!priority.length&&<p className="empty-state">No open records in this date range.</p>}</div><button className="text-link panel-link" onClick={()=>go('intelligence')}>Open lead intelligence <ArrowRight size={15}/></button></section>}
    {show('Activities')&&d.modules.includes('tasks')&&<section className="panel"><div className="section-heading"><div><h2>Upcoming activities</h2><p>Scheduled follow-ups and appointments</p></div><button className="button" onClick={()=>go('tasks')}>Open tasks <ArrowRight size={14}/></button></div><div className="table-wrap"><table className="dashboard-table"><thead><tr><th>Activity</th><th>Owner</th><th>Due date</th></tr></thead><tbody>{upcoming.map(task=><tr key={task.id}><td>{task.title}</td><td>{task.owner}</td><td>{dateLabel(task.date+'T12:00:00')}</td></tr>)}</tbody></table>{!upcoming.length&&<p className="empty-state">No upcoming activities.</p>}</div></section>}
    <section className="panel"><div className="section-heading"><div><h2>Team performance</h2><p>Record volume and closed value by owner</p></div></div><div className="table-wrap"><Table aria-label="Team performance"><TableHeader><TableColumn isRowHeader>Owner</TableColumn><TableColumn>Records</TableColumn><TableColumn>Closed value</TableColumn></TableHeader><TableBody>{owners.filter(o=>!owner||owner===o).map(o=><TableRow id={o} key={o}><TableCell>{o}</TableCell><TableCell>{records.filter(l=>l.owner===o).length}</TableCell><TableCell>{money(sum(won.filter(l=>l.owner===o)))}</TableCell></TableRow>)}</TableBody></Table></div></section>
-   {d.modules.includes('marketing')&&<section className="panel"><div className="section-heading"><div><h2>Marketing performance</h2><p>{marketing.length} campaigns in this period</p></div><button className="button" onClick={()=>go('marketing')}>View campaigns <ArrowRight size={14}/></button></div><div className="marketing-overview"><span><strong>{campaignLeads}</strong>Attributed leads</span><span><strong>{money(spend)}</strong>Spend</span><span><strong>{campaignLeads?money(spend/campaignLeads):'—'}</strong>Cost per lead</span></div></section>}
+   {d.modules.includes('marketing')&&<section className="panel"><div className="section-heading"><div><h2>Marketing performance</h2><p>{marketing.length} campaigns in this period{marketing.some(c=>c.id.startsWith('campaign-'))?' · sample data':''}</p></div><button className="button" onClick={()=>go('marketing')}>View campaigns <ArrowRight size={14}/></button></div><div className="marketing-overview"><span><strong>{campaignLeads}</strong>Attributed leads</span><span><strong>{money(spend)}</strong>Spend</span><span><strong>{campaignLeads?money(spend/campaignLeads):'—'}</strong>Cost per lead</span></div></section>}
   </div>
  </div>
 }

@@ -24,12 +24,15 @@ const offerings: Record<string, [string, string, string]> = {
   custom: ["Discovery consultation", "Standard offering", "Extended service"]
 };
 
+/** A company takes the owner of its earliest lead, so converting a lead never hands its company to someone else. */
+const companyOwner = (people: Person[], company: string) => people.filter(person => person.company === company).sort((a, b) => (a.created || "").localeCompare(b.created || ""))[0]?.owner;
+
 export function seedOperations(people: Person[], owners: string[], industry: string): OpsData {
   const [first, second, third] = people;
   const [intro, core, support] = offerings[industry] || offerings.general;
   return {
     contacts: people.slice(0, 12).map(person => record("contact-" + person.id, person.name, { leadId: person.id, email: person.email || "", phone: person.phone || "", company: person.company || "", owner: person.owner || owners[0], relation: "Primary contact" })),
-    companies: [...new Set(people.map(person => person.company).filter((item): item is string => !!item))].slice(0, 10).map((name, index) => record("company-" + index, name, { sector: ["Services", "Retail", "Technology"][index % 3], owner: owners[index % owners.length], city: ["Hyderabad", "Bengaluru", "Pune"][index % 3], status: "Active" })),
+    companies: [...new Set(people.map(person => person.company).filter((item): item is string => !!item))].slice(0, 10).map((name, index) => record("company-" + index, name, { sector: ["Services", "Retail", "Technology"][index % 3], owner: companyOwner(people, name) || owners[0], city: ["Hyderabad", "Bengaluru", "Pune"][index % 3], status: "Active" })),
     tasks: [
       record("task-a", "Confirm next appointment", { owner: owners[0], status: "Open", date: day(), kind: "Appointment", priority: "High", customer: first?.id || "", reminder: "30 minutes before", recurrence: "Once" }),
       record("task-b", "Share revised estimate", { owner: owners[1] || owners[0], status: "Open", date: day(2), kind: "Follow-up", priority: "Normal", customer: second?.id || "", reminder: "On due date", recurrence: "Once" }),

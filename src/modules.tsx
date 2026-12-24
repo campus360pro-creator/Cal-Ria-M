@@ -13,7 +13,9 @@ import {
   CircleCheck, Inbox, Mail, MessageCircle, Paperclip, Phone, Plus,
   Printer, Search, Send, Settings2, X
 } from "lucide-react";
-import { downloadCsv, money as rupees, owners as sharedOwners, templates, uid, useCRM } from "./crm";
+import { downloadCsv, money as rupees, owners as sharedOwners, templates, uid, useCRM, isSeedWorkspace } from "./crm";
+import {leadFigures} from "./report-figures";
+import {useBusiness} from "./business/model";
 import {channels,day,dateKey,timeLabel,record,seedOperations,type LocalRecord,type OpsData,type Person} from "./operations-data";
 import "./modules.css";
 import { navigate } from "./business/ui";
@@ -358,15 +360,18 @@ function ConversationInbox({ data, update, people, owners, notify, openLead, rea
   </>;
 }
 
-function Analytics({ campaigns, people, conversations }: { campaigns: LocalRecord[]; people: Person[]; conversations: LocalRecord[] }) {
+function Analytics({ campaigns, people, conversations, figures }: { campaigns: LocalRecord[]; people: Person[]; conversations: LocalRecord[]; figures?: ReturnType<typeof leadFigures> }) {
   const [mode, setMode] = useState("Attribution");
-  const totals = campaigns.reduce((sum, row) => ({
+  // Analytics passes the counts of the workspace's lead records; Marketing shows what each campaign reports.
+  const reported = campaigns.reduce((sum, row) => ({
     amount: sum.amount + Number(row.amount), leads: sum.leads + Number(row.leads),
     qualified: sum.qualified + Number(row.qualified), conversions: sum.conversions + Number(row.conversions)
   }), { amount: 0, leads: 0, qualified: 0, conversions: 0 });
-  const sources = [...new Set(campaigns.map(row => row.source))].map(source => ({ name: source, value: campaigns.filter(row => row.source === source).reduce((sum, row) => sum + Number(row.leads), 0) }));
-  const grouped = (key: "stage" | "owner") => [...new Set(people.map(person => person[key] || "Unassigned"))].map(value => ({ name: value, value: people.filter(person => (person[key] || "Unassigned") === value).length }));
-  const metrics = [["Spend", rupees(totals.amount)], ["Cost per lead", totals.leads ? rupees(totals.amount / totals.leads) : "—"], ["Cost per qualified lead", totals.qualified ? rupees(totals.amount / totals.qualified) : "—"], ["Cost per conversion", totals.conversions ? rupees(totals.amount / totals.conversions) : "—"]];
+  const totals = figures ? { ...figures, amount: reported.amount } : reported;
+  const grouped = (key: "stage" | "owner" | "source") => [...new Set(people.map(person => person[key] || "Unassigned"))].map(value => ({ name: value, value: people.filter(person => (person[key] || "Unassigned") === value).length }));
+  const sources = figures ? grouped("source") : [...new Set(campaigns.map(row => row.source))].map(source => ({ name: source, value: campaigns.filter(row => row.source === source).reduce((sum, row) => sum + Number(row.leads), 0) }));
+  const cost = (count: number) => totals.amount && count ? rupees(totals.amount / count) : "—";
+  const metrics = [["Spend", rupees(totals.amount)], ["Cost per lead", cost(totals.leads)], ["Cost per qualified lead", cost(totals.qualified)], ["Cost per conversion", cost(totals.conversions)]];
   const funnel = [{ name: "Leads", value: totals.leads }, { name: "Qualified", value: totals.qualified }, { name: "Conversions", value: totals.conversions }];
   const series = mode === "Sales" ? grouped("stage") : mode === "Team" ? grouped("owner") : mode === "Communication" ? channels.map(channel => ({ name: channel, value: conversations.filter(item => item.channel === channel).length })) : sources;
   const peak = Math.max(1, ...series.map(item => item.value));
@@ -378,12 +383,12 @@ function Analytics({ campaigns, people, conversations }: { campaigns: LocalRecor
         {series.length ? series.map(item => <div className="op-bar-row" key={item.name}><span>{item.name}</span><div className="op-bar-track"><i style={{ width: 100 * item.value / peak + "%" }}/></div><strong>{item.value}</strong></div>) : <Empty>No activity for this selection.</Empty>}
         {mode === "Sales" && <p className="op-muted">Pipeline value {rupees(people.reduce((sum, person) => sum + (person.value || 0), 0))} · Lost {people.filter(person => /lost/i.test(person.stage || "")).length}</p>}
       </section>
-      <section className="op-panel op-report"><header><h2>Campaign funnel</h2></header>
+      <section className="op-panel op-report"><header><h2>{figures ? "Lead funnel" : "Campaign funnel"}</h2></header>
         {funnel.map(item => <div className="op-bar-row" key={item.name}><span>{item.name}</span><div className="op-bar-track"><i style={{ width: totals.leads ? 100 * item.value / totals.leads + "%" : 0 }}/></div><strong>{item.value}</strong></div>)}
-        <p className="op-muted">{totals.leads ? (100 * totals.conversions / totals.leads).toFixed(1) + "% of attributed leads converted." : "No attributed leads in this period."}</p>
+        <p className="op-muted">{totals.leads ? (100 * totals.conversions / totals.leads).toFixed(1) + "% of " + (figures ? "leads" : "attributed leads") + " converted." : figures ? "No leads in this period." : "No attributed leads in this period."}</p>
       </section>
     </div>
-    {insight && <div className="op-insight op-panel"><strong>Simulated insight</strong><p>{insight.name} generated the most leads in this campaign period ({insight.value}). Review its cost per conversion before adjusting spend.</p></div>}
+    {insight && <div className="op-insight op-panel"><strong>{figures ? "From your records" : "Simulated insight"}</strong><p>{figures ? `${insight.name} is the source of the most leads in this period (${insight.value}).` : `${insight.name} generated the most leads in this campaign period (${insight.value}). Review its cost per conversion before adjusting spend.`}</p></div>}
   </div>;
 }
 
@@ -445,6 +450,9 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
   const signedIn = Boolean(useLive());
   const liveReport = signedIn && page === "analytics";
   const report = useLiveAnalytics(liveReport, Number(period) || 30);
+  const { workspace, data: records, b } = useBusiness();
+  const sample = isSeedWorkspace(workspace.id);
+  const qualifiedIds = new Set(b.qualifications.filter(item => item.status === "Qualified").map(item => item.leadId));
   const unitMembers = useUnitMembers();
   const isList = page !== "calendar" && page !== "analytics";
   const fields = fieldSetup(collection, owners, data);
@@ -476,6 +484,9 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
     : live && collection === "payments" ? { ...data, bookings: bookingChoices } : data;
   const editorData = live && collection === "payments" ? { ...data, bookings: bookingChoices } : data;
   const inPeriod = (date?: string) => !period || (!!date && date.slice(0, 10) >= day(-Number(period)) && date.slice(0, 10) <= day());
+  const periodLeads = people.filter(person => inPeriod(person.created));
+  const figures = page === "analytics" ? leadFigures(periodLeads, records.stages, qualifiedIds) : undefined;
+  const previousLeads = period ? people.filter(person => { const date = (person.created || "").slice(0, 10); return date >= day(-2 * Number(period)) && date < day(-Number(period)); }) : [];
   const render = (row: LocalRecord, key: string) => {
     const value = raw(row, key);
     if (key === "status") return <Status value={String(value)}/>;
@@ -503,14 +514,15 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
     {(page === "contacts" || page === "companies") && <div className="segmented" role="group" aria-label="Customer type"><button aria-pressed={page === "contacts"} onClick={() => navigate("contacts")}>People</button><button aria-pressed={page === "companies"} onClick={() => navigate("companies")}>Companies</button></div>}
     <header className="op-title"><div><h1>{title}</h1><p>{descriptions[page]}</p></div><div className="op-actions">
       {isReport && <select aria-label="Report period" value={period} onChange={event => { setPeriod(event.target.value); setPart(0); }}>{liveReport ? LIVE_PERIODS.map(([value, label]) => <option key={value} value={value}>{label}</option>) : <><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="">All time</option></>}</select>}
-      {(isList || page === "analytics") && <button className="op-button" onClick={() => { const request = live && page !== "analytics" ? live.exportRequest(liveCollection, { query, status: filter, scope, sort }, route === "overdue" ? "true" : undefined) : null; if (request) downloadFromApi(request.path, request.query); else if (liveReport) { if (report.data) downloadCsv("analytics.csv", analyticsRows(report.data, id => unitMembers?.nameOf(id) ?? "Unassigned")); } else csv(page, page === "analytics" ? campaigns : sorted); }} disabled={liveReport && !report.data}><ArrowDownToLine size={15}/> Export</button>}
+      {(isList || page === "analytics") && <button className="op-button" onClick={() => { const request = live && page !== "analytics" ? live.exportRequest(liveCollection, { query, status: filter, scope, sort }, route === "overdue" ? "true" : undefined) : null; if (request) downloadFromApi(request.path, request.query); else if (liveReport) { if (report.data) downloadCsv("analytics.csv", analyticsRows(report.data, id => unitMembers?.nameOf(id) ?? "Unassigned")); } else if (figures) downloadCsv("analytics.csv", [["Measure", "Value"], ["Leads", String(figures.leads)], ["Qualified", String(figures.qualified)], ["Conversions", String(figures.conversions)]]); else csv(page, sorted); }} disabled={liveReport && !report.data}><ArrowDownToLine size={15}/> Export</button>}
       {page !== "analytics" && !readOnly && <button className="op-button op-primary" onClick={() => create()}><Plus size={16}/> New {itemName.toLowerCase()}</button>}
     </div></header>
     {page === "marketing" && <nav className="op-tabs" aria-label="Marketing views">{["Campaigns", "Integrations"].map(tab => <button key={tab} aria-pressed={marketingTab === tab} onClick={() => setMarketingTab(tab)} className={"op-tab " + (marketingTab === tab ? "active" : "")}>{tab}</button>)}</nav>}
     {isReport && marketingTab !== "Integrations" && <>
+      {!liveReport && (sample || campaigns.some(row => row.id.startsWith("campaign-"))) && <p className="business-warning" role="note">Sample data: this demo includes example {page === "analytics" ? "records and campaign spend" : "campaigns"}, not real results.</p>}
       {period && <label className="op-comparison"><input type="checkbox" checked={compare} onChange={event => setCompare(event.target.checked)}/> Compare with prior period</label>}
-      {liveReport ? (report.data ? <LiveAnalyticsView data={report.data} compare={compare}/> : report.isError ? <Empty>Analytics could not be loaded. Try again in a moment.</Empty> : <Empty>Loading analytics…</Empty>) : <Analytics campaigns={campaigns} people={people.filter(person => inPeriod(person.created))} conversations={data.inbox.filter(conversation => inPeriod(conversation.date))}/>}
-      {compare && period && !liveReport && <div className="op-panel op-insight"><strong>Previous {period} days</strong><p>{previousCampaigns.reduce((sum, row) => sum + Number(row.leads), 0)} leads · {rupees(previousCampaigns.reduce((sum, row) => sum + Number(row.amount), 0))} spend</p></div>}
+      {liveReport ? (report.data ? <LiveAnalyticsView data={report.data} compare={compare}/> : report.isError ? <Empty>Analytics could not be loaded. Try again in a moment.</Empty> : <Empty>Loading analytics…</Empty>) : <Analytics figures={figures} campaigns={campaigns} people={periodLeads} conversations={data.inbox.filter(conversation => inPeriod(conversation.date))}/>}
+      {compare && period && !liveReport && <div className="op-panel op-insight"><strong>Previous {period} days</strong><p>{figures ? previousLeads.length : previousCampaigns.reduce((sum, row) => sum + Number(row.leads), 0)} leads · {rupees(previousCampaigns.reduce((sum, row) => sum + Number(row.amount), 0))} spend</p></div>}
     </>}
     {page === "marketing" && marketingTab === "Integrations" && <IntegrationSetup readOnly={readOnly} rows={data.integrations} update={change => update("integrations", change)} notify={notify}/>}
     {page === "calendar" && <Calendar rows={rows} onRange={live ? setRange : undefined} view={row => setViewId(row.id)} create={date => { if (!readOnly) create(date); }} move={readOnly ? undefined : (id, date) => { const row = rows.find(r => r.id === id); if (!row || row.date === date) return; if (live) { void live.move(row, date).then(() => notify(`${row.title || itemName} moved to ${formatDay(date)}`), e => notify(errorText(e))); return; } update(collection, list => list.map(r => r.id === id ? { ...r, date } : r)); notify(`${row.title || itemName} moved to ${formatDay(date)}`); }}/>}
@@ -559,7 +571,9 @@ export function Modules({ page, route="", openLead }: { page: string; route?: st
   const live = liveOps && liveLeads && LIVE_PAGES.includes(page) ? liveOps : undefined;
   const people = live && liveLeads ? liveLeads.leads : source.leads;
   const owners = live ? live.owners : [...new Set([...sharedOwners, ...people.map(person => person.owner).filter(Boolean), "Unassigned"])];
-  const standard = seedOperations(live ? [] : people, owners, industry);
+  const seeded = seedOperations(live ? [] : people, owners, industry);
+  // Example campaigns belong to the built-in demo only, never to a signed-in or newly created workspace.
+  const standard = isSeedWorkspace(workspaceId) ? seeded : { ...seeded, marketing: [] };
   // Live: list rows are fetched by the page itself; here only the company choices for the People editor.
   const data: OpsData = live ? { ...standard, contacts: [], companies: live.companyNames.map(name => record(name, name)), tasks: [] } : { ...standard, ...(source.extra.ops as OpsData | undefined) };
   // Template custom fields have no API yet, so they are not offered for live records.
