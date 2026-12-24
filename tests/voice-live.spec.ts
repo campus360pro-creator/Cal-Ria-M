@@ -101,6 +101,12 @@ test('teach the agent, talk to it, see the reply time and fill the gap',async({p
  await shot(page,'knowledge')
  await tab(page,'Test call')
  await page.getByRole('button',{name:'Telugu',exact:true}).click()
+ await expect(page.getByText('This call will not be recorded.')).toBeVisible()
+ await page.getByText('Privacy: what happens to your voice and words').click()
+ await expect(page.getByText('It is made only if you agree')).toBeVisible()
+ await shot(page,'consent')
+ expect((await new AxeBuilder({page}).analyze()).violations.map(v=>v.id+' '+v.nodes[0].target)).toEqual([])
+ await page.getByText('I agree to this call being recorded').click()
  await page.getByRole('button',{name:/^Talk to/}).click()
  await expect(page.getByText('Do you deliver to Warangal?').first()).toBeVisible()
  expect(engine.start).toMatchObject({initial_language_name:'Telugu',agent_variables:{business_name:'Sri Test Ply',business_about:'We sell plywood.'}})
@@ -116,6 +122,28 @@ test('teach the agent, talk to it, see the reply time and fill the gap',async({p
  console.log('measured reply times',saved.metrics.replyMs)
  expect(saved.metrics.replyMs.length).toBeGreaterThanOrEqual(2)
  for(const ms of saved.metrics.replyMs){expect(ms).toBeGreaterThan(450);expect(ms).toBeLessThan(1000)}
+ // Both voices are in the recording: the agent's steady tone and the caller's syllables from the fake microphone.
+ const player=page.getByLabel('Recording of this call')
+ await expect(player).toBeVisible()
+ const audio=await player.evaluate(async(el:HTMLAudioElement)=>{
+  const context=new AudioContext(),decoded=await context.decodeAudioData(await (await fetch(el.src)).arrayBuffer()),data=decoded.getChannelData(0),step=Math.floor(decoded.sampleRate/10)
+  let loud=0
+  for(let i=0;i+step<=data.length;i+=step)if(Math.sqrt(data.slice(i,i+step).reduce((n,x)=>n+x*x,0)/step)>0.05)loud++
+  await context.close()
+  return {seconds:decoded.duration,loudSeconds:loud/10}
+ })
+ console.log('recording',audio)
+ expect(audio.seconds).toBeGreaterThan(8)
+ expect(audio.loudSeconds).toBeGreaterThan(3)
+ await expect.poll(()=>player.evaluate((el:HTMLAudioElement)=>Number.isFinite(el.duration))).toBe(true)
+ // Deleting asks first, removes the sound and keeps the conversation.
+ await page.getByRole('button',{name:'Delete recording'}).click()
+ await page.getByRole('button',{name:'Keep it'}).click()
+ await expect(page.getByLabel('Recording of this call')).toBeVisible()
+ await page.getByRole('button',{name:'Delete recording'}).click()
+ await page.getByRole('alert').getByRole('button',{name:'Delete recording'}).click()
+ await expect(page.getByText('No recording is kept for this call.')).toBeVisible()
+ await expect(page.getByText('What was said')).toBeVisible()
  // The real review model finds that delivery is not in the knowledge.
  await expect(page.getByRole('heading',{name:'Not in your knowledge'})).toBeVisible({timeout:40_000})
  await shot(page,'review')
@@ -130,11 +158,29 @@ test('speaking over the agent silences it at once, and a dropped line still keep
  await signIn(page)
  await page.goto('/#telecalling/call-someone')
  await expect(page.getByText('Calls to customers start once a phone number is connected.')).toBeVisible()
+ // Nobody agreed to a recording here.
+ let uploads=0
+ page.on('request',r=>{if(r.method()==='PUT'&&r.url().endsWith('/recording'))uploads++})
  await page.getByRole('button',{name:/^Talk to/}).click()
  await expect.poll(()=>engine.cut,{timeout:30_000}).toBeGreaterThanOrEqual(1)
  await expect(page.getByRole('status').filter({hasText:'Listening'})).toBeVisible({timeout:1_000})
  await engine.socket?.close({code:1011,reason:'gone'})
  await expect(page.getByText('The connection was lost')).toBeVisible()
  await expect(page.getByText('Interruptions')).toBeVisible()
+ await expect(page.getByText('No recording is kept for this call.')).toBeVisible()
+ expect(uploads).toBe(0)
  await expect(page.getByText('Do you deliver to Warangal?').first()).toBeVisible()
+})
+
+test('a call the service ends itself is not reported as a lost connection',async({page})=>{
+ test.setTimeout(120_000)
+ const engine=await standIn(page,900)
+ await signIn(page)
+ await page.getByText('I agree to this call being recorded').click()
+ await page.getByRole('button',{name:/^Talk to/}).click()
+ await expect(page.getByRole('status').filter({hasText:'Listening'})).toBeVisible()
+ engine.socket?.send(JSON.stringify({origin:'server',timestamp:Date.now()/1000,event_id:'1',type:'server.action.interaction_end'}))
+ await engine.socket?.close({code:1000,reason:''})
+ await expect(page.getByText('The agent ended it')).toBeVisible()
+ await expect(page.getByLabel('Recording of this call')).toBeVisible()
 })

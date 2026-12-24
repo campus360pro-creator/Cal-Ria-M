@@ -4,7 +4,6 @@ import {Modal,ModalHeader,ModalBody,type ModalSize} from '@/components/base/moda
 import {Avatar as BoardAvatar} from '@/components/base/avatar/avatar'
 import {Tabs,TabList,Tab,TabPanel} from '@/components/base/tabs/tabs'
 import {Chip} from '@/components/base/badges/chip'
-import {Select,SelectItem} from '@/components/base/select/select'
 import {Meter} from '@/components/base/meter/meter'
 import {Accordion,AccordionItem} from '@/components/base/accordion/accordion'
 import {Dropdown,DropdownTrigger,DropdownPopover,DropdownItem} from '@/components/base/dropdown/dropdown'
@@ -23,7 +22,7 @@ import {navigate} from './business/ui'
 import {Requirements} from './business/lead-requirements'
 import {Avatar,InboxDot} from './dashboard'
 import {useFlip} from './flip'
-import {seedOperations,type OpsData} from './operations-data'
+import {day,seedOperations,type OpsData} from './operations-data'
 import {LEAD_SORTS,leadExportRequest,leadTasks,useLead,useLeadActions,useLeadPage,useLeadTimeline,useLiveLeads,type LeadPool} from './api/leads'
 import {ApiError} from './api/client'
 import {useLiveViews} from './api/saved-views'
@@ -274,7 +273,6 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
  if(!record&&liveLeads&&one===undefined)return <div className="empty-state" role="status">Loading record…</div>
  if(!record)return <div className="empty-state">This record is unavailable.<button className="button" onClick={onClose}>Back to records</button></div>
  const related=business(demo,workspace)
- const qualification=related.qualifications.find(q=>q.leadId===id)
  const liveLog=(text:string)=>{
   const report=(e:unknown)=>notify(errorText(e)),apiLead=one?.raw
   if(text.startsWith('Note: '))return void actions.note(id,text.slice(6)).catch(report)
@@ -309,7 +307,8 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
  const stageProgress=stagePosition[record.stage]
  const journeyPosition=stageProgress===undefined?undefined:Math.max(stageProgress,reservation?.status==='Closed'?8:reservation?.status==='Booked'?7:reservation?6:quotes.length?5:0)
 
- const tabs=['Timeline','Documents','Related']
+ // Files and scores of real leads have no API yet; showing the sample ones would mislead.
+ const tabs=liveLeads?['Timeline','Related']:['Timeline','Documents','Related']
  type Entry={id:string;kind:'note'|'call'|'followup'|'quote'|'visit'|'doc'|'update';text:string;sub?:string;date:string;open?:()=>void}
  const kindOf=(text:string):Entry['kind']=>text.startsWith('Note:')?'note':text.startsWith('Scheduled follow-up')?'followup':/^(Call|Email|WhatsApp):/.test(text)?'call':text.startsWith('Document:')?'doc':'update'
  const entries:Entry[]=[
@@ -321,9 +320,15 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
  const filters:[string,string,(e:Entry)=>boolean][]=[['all','All',()=>true],['note','Notes',e=>e.kind==='note'],['call','Calls',e=>e.kind==='call'],['followup','Follow-ups',e=>e.kind==='followup'],['deal','Quotes and visits',e=>e.kind==='quote'||e.kind==='visit'],['doc','Documents',e=>e.kind==='doc']]
  const shown=entries.filter(filters.find(f=>f[0]===filter)![2])
  const kindLabel:Record<Entry['kind'],string>={note:'Note',call:'Call',followup:'Follow-up',quote:'Quote',visit:'Visit',doc:'Document',update:'Update'}
+ /** Live records have no calling yet: dial on this device and keep what was said as a note. */
+ const call=()=>{
+  if(!liveLeads){navigate('telecalling','call-'+id);return}
+  if(!record.phone){notify('Add a phone number to this record first');return}
+  window.location.href='tel:'+record.phone.replace(/[^+0-9]/g,'');setTab('Timeline');setNote(text=>text||'Call: ')
+ }
  const nextText=record.custom['next-action']
  const next:{title:string;why:string;label:string;run:()=>void}=nextText?{title:nextText,why:'Agreed when this lead last moved stage.',label:'Mark done',run:()=>log('Done: '+nextText,{custom:{...record.custom,'next-action':''}})}
-  :!calls.length&&record.activity.length<=1?{title:'Make first contact',why:`${record.name} has not been contacted yet. A call in the first day gets the most replies.`,label:'Call now',run:()=>navigate('telecalling','call-'+id)}
+  :!calls.length&&record.activity.length<=1?{title:'Make first contact',why:`${record.name} has not been contacted yet. A call in the first day gets the most replies.`,label:'Call now',run:call}
   :upcoming[0]?{title:upcoming[0].title,why:'Due '+dateLabel(upcoming[0].date+'T12:00:00'),label:'Open task',run:()=>navigate('tasks',upcoming[0].id)}
   :!quotes.length&&['Qualified','Interested','Negotiation','Proposal'].includes(record.stage)?{title:'Send a quotation',why:'The lead is ready for a price.',label:'Create quotation',run:()=>navigate('quotes','new-'+id)}
   :{title:'Plan the next follow-up',why:'No follow-up is scheduled.',label:'Schedule',run:()=>setTab('Timeline')}
@@ -334,10 +339,10 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
    <BoardAvatar initials={initials} size="lg" color="blue"/>
    <div className="customer-identity"><h1>{record.name}</h1><p>{[record.company||t.lead,record.stage].join(' · ')}</p><div className="customer-contact">{record.email&&<a href={'mailto:'+record.email}>{record.email}</a>}{record.phone&&<a href={'tel:'+record.phone}>{record.phone}</a>}</div></div>
    <div className="page-actions">
-    <Button variant="secondary" leadingIcon={RiPhoneLine} disabled={role==='Viewer'} onClick={()=>navigate('telecalling','call-'+id)}>Call</Button>
+    <Button variant="secondary" leadingIcon={RiPhoneLine} disabled={role==='Viewer'} onClick={call}>Call</Button>
     <Button variant="secondary" iconOnly leadingIcon={RiStarLine} aria-label={favourite?'Remove favourite':'Add favourite'} aria-pressed={favourite} onClick={onFavourite}/>
     <Dropdown><DropdownTrigger className="customer-overflow" aria-label="More lead actions"><RiMoreLine size={20}/></DropdownTrigger><DropdownPopover variant="compact" aria-label="Lead actions">
-     <DropdownItem onSelect={onAI}>Ask Copilot</DropdownItem>
+     {!liveLeads&&<DropdownItem onSelect={onAI}>Ask Copilot</DropdownItem>}
      <DropdownItem onSelect={()=>navigate('inbox')}>Customer inbox</DropdownItem>
      <DropdownItem onSelect={()=>navigate('calendar','new-'+id)}>Schedule appointment</DropdownItem>
      <DropdownItem onSelect={()=>navigate('quotes','new-'+id)}>Create quotation</DropdownItem>
@@ -356,7 +361,7 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
      <TabPanel key={tab} id={tab} className="customer-tab-panel">
       {tab==='Timeline'&&<>
        {role!=='Viewer'&&<form className="composer" onSubmit={e=>{e.preventDefault();if(note.trim()){log('Note: '+note.trim());setNote('');notify('Note added')}}}><label className="sr-only" htmlFor="composer-note">Write a note</label><textarea id="composer-note" rows={2} value={note} onChange={e=>setNote(e.target.value)} placeholder={`Write a note about ${record.name}…`}/><div className="composer-actions"><Button type="submit" disabled={!note.trim()}>Save note</Button><Button variant="secondary" leadingIcon={RiPhoneLine} onClick={()=>navigate('telecalling','call-'+id)}>Log a call</Button></div></form>}
-       {role!=='Viewer'&&<form className="customer-follow-up" onSubmit={e=>{e.preventDefault();followUp()}}><label>Follow-up date<input type="date" min={new Date().toISOString().slice(0,10)} value={taskDate} onChange={e=>setTaskDate(e.target.value)} required/></label><Button type="submit" variant="secondary">Schedule follow-up</Button></form>}
+       {role!=='Viewer'&&<form className="customer-follow-up" onSubmit={e=>{e.preventDefault();followUp()}}><label>Follow-up date<input type="date" min={day()} value={taskDate} onChange={e=>setTaskDate(e.target.value)} required/></label><Button type="submit" variant="secondary">Schedule follow-up</Button></form>}
        {upcoming.length>0&&<ul className="customer-related" aria-label="Upcoming">{upcoming.slice(0,3).map(task=><li key={task.id}><button onClick={()=>navigate('tasks',task.id)}>{task.title}<small>{dateLabel(task.date+'T12:00:00')} · {task.owner}</small></button></li>)}</ul>}
        <div className="timeline-filters" role="group" aria-label="Filter timeline">{filters.map(([key,label,test])=><button key={key} aria-pressed={filter===key} onClick={()=>setFilter(key)}>{label} <span className="quick-count">{entries.filter(test).length}</span></button>)}</div>
        <ul className="timeline">{shown.map(entry=><li key={entry.kind+entry.id}><InboxDot/><div><strong>{entry.open?<button className="text-link" onClick={entry.open}>{entry.text}</button>:entry.text}</strong><small><span className="kind-tag">{kindLabel[entry.kind]}</span> {dateLabel(entry.date)}{entry.sub?` · ${entry.sub}`:''}</small></div></li>)}</ul>
@@ -394,13 +399,13 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
      <ol className="customer-journey" aria-label="Property sales milestones">{journey.map((step,index)=><li key={step} aria-current={index===journeyPosition?'step':undefined}>{step}</li>)}</ol>
      <Button variant="secondary" trailingIcon={RiArrowRightLine} onClick={()=>navigate('estate',reservation?'reservations~'+reservation.id:'match~'+id)}>{reservation?'View reservation or booking':'Review property matches'}</Button>
     </section>}
-    <section className="customer-panel customer-evidence">
+    {!liveLeads&&<section className="customer-panel customer-evidence">
      <div className="customer-section-heading"><h2>Lead signals</h2><Chip variant="subtle" color="neutral">Simulated</Chip></div>
      <Meter value={record.intent} label="Buying intent" tone="accent"/>
      <Meter value={record.risk} label="Fraud risk" tone={record.risk>=70?'error':record.risk>=40?'warning':'success'}/>
      <Chip variant="subtle" color={record.verified?'lime':'neutral'}>{record.verified?'Verified contact':'Unverified contact'}</Chip>
      <Accordion><AccordionItem title="Score evidence"><p>These demo scores track buying intent, fraud risk and contact verification independently.</p><Button variant="secondary" onClick={onAI}>Ask Copilot</Button></AccordionItem></Accordion>
-    </section>
+    </section>}
 
    </aside>
   </div>

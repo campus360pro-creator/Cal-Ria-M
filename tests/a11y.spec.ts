@@ -31,8 +31,11 @@ test('axe: board, stage-move dialog (manual and auto), quotation options, call p
  await scan(page,'Quotation branding')
  await page.getByRole('button',{name:'Done',exact:true}).click()
  await page.getByLabel('Item 1 description').fill('Site visit')
- await scan(page,'Quotation editor')
+ await page.waitForTimeout(400);await scan(page,'Quotation editor')
  for(const theme of ['Modern','Ledger','Elegant','Bold','Minimal']){
+  // A menu closes on any scroll, so settle the page before opening it.
+  await page.getByRole('button',{name:'Change theme'}).scrollIntoViewIfNeeded()
+  await page.waitForTimeout(300)
   await page.getByRole('button',{name:'Change theme'}).click()
   await page.getByRole('button',{name:new RegExp('^'+theme)}).click()
   await scan(page,'Quotation theme '+theme)

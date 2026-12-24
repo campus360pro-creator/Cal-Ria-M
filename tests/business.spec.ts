@@ -51,7 +51,8 @@ for(const industry of industries){
   await expect(page.getByRole('heading',{name:'Let’s create your quotation.'})).toBeVisible()
   await page.getByLabel('Quote instructions').fill('Reviewed delivery scope')
   await page.getByRole('button',{name:'Generate quotation'}).click()
-  await page.getByRole('button',{name:'Apply changes'}).click()
+  // Details the request left out are asked for first; this journey types them on the document.
+  await page.getByRole('button',{name:'Fill the rest in the editor'}).click()
   await page.getByRole('button',{name:'Review quotation'}).click()
   await expect(page.getByRole('button',{name:'Request approval'})).toBeDisabled()
   await page.getByRole('dialog',{name:'Review quotation'}).getByRole('button',{name:'Keep editing'}).click()
@@ -72,6 +73,9 @@ for(const industry of industries){
    await page.getByRole('button',{name:'Review quotation'}).click()
    await page.getByLabel('Change summary').fill('Confirmed revised material rate')
    await page.getByRole('button',{name:'Request approval'}).click()
+   // A menu closes on any scroll, so settle the page before opening it.
+   await page.locator('main').evaluate(main=>main.scrollTo(0,0))
+   await page.waitForTimeout(300)
    await page.getByRole('button',{name:'More quotation actions'}).click()
    await page.getByRole('button',{name:'Activity and versions',exact:true}).click()
    await page.getByRole('button',{name:'Compare versions'}).click()

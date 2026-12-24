@@ -57,6 +57,7 @@ function NoUnit({session}:{session:Session}){
   <button type="button" className="button" disabled={signOut.isPending} onClick={()=>signOut.mutate()}>Sign out</button></main>
 }
 
+const unreachable=(e:unknown)=>e instanceof ApiError&&e.status===429?'Too many requests from your account. Wait a minute, then try again.':'Your workspace can’t be reached right now.'
 const UNIT_PREF='cal-ria-live-unit'
 type Live = {session:Session&{org:NonNullable<Session['org']>};units:Unit[];unit:Unit;setUnit:(id:string)=>void}
 const LiveContext = createContext<Live|null>(null)
@@ -73,10 +74,10 @@ export function LiveProvider({children}:{children:ReactNode}){
  const items = units.data?.items??[]
  const unit = items.find(u=>u.id===unitId)??items[0]
  const value = session?.org&&unit ? {session:session as Live['session'],units:items,unit,setUnit:(id:string)=>{localStorage.setItem(`${UNIT_PREF}:${org}`,id);setUnitId(id)}} : null
- if(me.isError&&session===undefined) return <main className="business-warning" role="alert"><p>Your workspace can’t be reached right now.</p><button type="button" disabled={me.isFetching} onClick={()=>me.refetch()}>Try again</button></main>
+ if(me.isError&&session===undefined) return <main className="business-warning" role="alert"><p>{unreachable(me.error)}</p><button type="button" disabled={me.isFetching} onClick={()=>me.refetch()}>Try again</button></main>
  if(org&&units.isPending) return <p role="status" className="muted">Loading your workspace…</p>
  if(session&&org&&units.data&&!items.length) return <NoUnit session={session}/>
- if(org&&units.isError&&!units.data) return <main className="business-warning" role="alert"><p>Your workspace can’t be reached right now.</p><button type="button" disabled={units.isFetching} onClick={()=>units.refetch()}>Try again</button></main>
+ if(org&&units.isError&&!units.data) return <main className="business-warning" role="alert"><p>{unreachable(units.error)}</p><button type="button" disabled={units.isFetching} onClick={()=>units.refetch()}>Try again</button></main>
  return <LiveContext.Provider value={value}>{children}</LiveContext.Provider>
 }
 

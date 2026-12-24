@@ -15,8 +15,9 @@ import { openWorkspaceWithUnit, useSession, type Session } from "./api/session";
 import {getPack} from "./business/industry";
 import {extractionService, saveBusinessSettings, saveTemplate} from "./business/model";
 import { Btn, CheckField, Section, Table } from "./settings-ui";
-import { LiveMembers, LiveNotificationPreferences, LivePermissions, LivePipelines, LiveTeams } from "./settings-live";
+import { ChangePassword, LiveAuditLog, LiveMembers, LiveNotificationPreferences, LivePermissions, LivePipelines, LiveTeams, LiveWorkspace } from "./settings-live";
 import { useLive } from "./api/session";
+import { DEMO } from "./api/mode";
 import { saveUnitSetting } from "./api/config";
 import "./settings.css";
 
@@ -84,10 +85,13 @@ const settingTabs = [
   { label: "Pipelines", icon: Columns3 }, { label: "Navigation", icon: Settings2 }, { label: "Dashboards", icon: LayoutDashboard },
   { label: "Communications", icon: Mail }, { label: "Notifications", icon: Bell }
 ];
+/** Signed in: only the sections that are saved on the server (appearance is per device, and says so). */
+const liveSettingTabs = [...settingTabs.filter(tab => !["Industry", "Data model", "Communications"].includes(tab.label)), { label: "Password", icon: ShieldCheck }];
 const adminTabs = [
   { label: "Members", icon: Users }, { label: "Teams", icon: Building2 }, { label: "Permissions", icon: ShieldCheck },
   { label: "Integrations", icon: Plug2 }, { label: "Subscription", icon: Wallet }, { label: "Audit log", icon: History }
 ];
+const liveAdminTabs = adminTabs.filter(tab => !["Integrations", "Subscription"].includes(tab.label));
 const platformTabs = [
   { label: "Organisations", icon: Building2 }, { label: "Plans", icon: Wallet }, { label: "Entitlements", icon: ShieldCheck },
   { label: "Templates", icon: FileText }, { label: "Support", icon: Mail }, { label: "System activity", icon: History }, { label: "Preferences", icon: Settings2 }
@@ -134,7 +138,7 @@ function SettingsContent({ page }: { page: string }) {
   const live = useLive();
   const workspace = workspaces.find(item => item.id === workspaceId);
   const data = db[workspaceId];
-  const tabs = page === "platform" ? platformTabs : page === "admin" ? adminTabs : settingTabs;
+  const tabs = page === "platform" ? platformTabs : page === "admin" ? (live ? liveAdminTabs : adminTabs) : live ? liveSettingTabs : settingTabs;
   const [active, setActive] = useState(tabs[0].label);
   const [editField, setEditField] = useState("");
   const [editTemplate, setEditTemplate] = useState("");
@@ -184,8 +188,11 @@ function SettingsContent({ page }: { page: string }) {
     case "Appearance":
       content = <AppearancePanel />;
       break;
+    case "Password":
+      content = <ChangePassword />;
+      break;
     case "Workspace":
-      content = <>
+      content = live ? <LiveWorkspace /> : <>
         <Section title="Branding and regional format" description={workspace.org}>
           <form className="settings-form" onSubmit={event => {
             const form = submitData(event);
@@ -342,7 +349,7 @@ function SettingsContent({ page }: { page: string }) {
       </Section>;
       break;
     case "Navigation":
-      content = <Section title="Modules and navigation" description="Enable the sections your team needs. Module names can be customised for this workspace.">
+      content = <Section title="Modules and navigation" description={live ? "Give the sections of this business unit your own names." : "Enable the sections your team needs. Module names can be customised for this workspace."}>
         <form className="settings-form" onSubmit={event => {
           const form = submitData(event);
           const modules = allModules.filter(name => coreModules.includes(name) || form.has(`module:${name}`));
@@ -350,11 +357,11 @@ function SettingsContent({ page }: { page: string }) {
             const alias = valueOf(form, `alias:${name}`);
             return alias ? [[name, alias]] : [];
           }));
-          patch(current => ({ ...current, modules }));
+          if (!live) patch(current => ({ ...current, modules }));
           save({ navAliases }, "Navigation configuration saved");
         }}>
           <div className="settings-list">{allModules.map(name => <div className="settings-line" key={name}>
-            <label className="settings-check"><input type="checkbox" name={`module:${name}`} defaultChecked={data.modules.includes(name) || coreModules.includes(name)} disabled={coreModules.includes(name)} />{moduleLabel(name)}</label>
+            {live ? <span>{moduleLabel(name)}</span> : <label className="settings-check"><input type="checkbox" name={`module:${name}`} defaultChecked={data.modules.includes(name) || coreModules.includes(name)} disabled={coreModules.includes(name)} />{moduleLabel(name)}</label>}
             <div><input name={`alias:${name}`} aria-label={`Navigation name for ${moduleLabel(name)}`} defaultValue={config.navAliases[name]} placeholder="Use default name" /></div>
           </div>)}</div>
           <div><Btn primary submit>Save navigation</Btn></div>
@@ -494,6 +501,7 @@ function SettingsContent({ page }: { page: string }) {
       break;
     }
     case "Audit log": {
+      if (live) { content = <LiveAuditLog />; break; }
       const orgAudit = orgWorkspaces.flatMap(item => {
         const entries = (db[item.id]?.extra.settings as Partial<Config> | undefined)?.audit ?? [];
         return entries.map(entry => ({ ...entry, workspace: item.name }));
@@ -585,6 +593,13 @@ const authCopy: Record<AuthMode, { title: string; description: string }> = {
   complete: { title: "Your workspace is ready", description: "Start with your selected configuration and adapt it as your team grows." }
 };
 
+/** The same steps when they are real: nothing is a preview. */
+const liveCopy: Partial<Record<AuthMode, string>> = {
+  forgot: "Enter the email address you sign in with.",
+  workspace: "Name your business and choose what it does. You can change the name later."
+};
+const NO_SERVER = "The server can’t be reached right now. Try again in a minute.";
+
 function guessIndustry(description: string, current: string) {
   const text = description.toLowerCase();
   const hints: [RegExp, RegExp][] = [
@@ -615,10 +630,10 @@ function proposal(industry: string): Review {
   };
 }
 
-export function Auth({ onClose }: { onClose: () => void }) {
+export function Auth({ onClose, initial = "signin" }: { onClose: () => void; initial?: "signin" | "workspace" }) {
   const { addWorkspace, notify, setRole } = useCRM();
   const initialIndustry = Object.keys(templates).find(id => /general/i.test(templates[id].name)) ?? Object.keys(templates)[0];
-  const [mode, setMode] = useState<AuthMode>("signin");
+  const [mode, setMode] = useState<AuthMode>(initial);
   const [account, setAccount] = useState({ name: "", email: "" });
   const [workspace, setWorkspace] = useState({ org: "", name: "", industry: initialIndustry, businessType: "Private limited company", invite: "", brandName: "" });
   const [method, setMethod] = useState("template");
@@ -721,17 +736,17 @@ export function Auth({ onClose }: { onClose: () => void }) {
           const name = valueOf(form, "name");
           if (!name) return setStatus("Enter your full name.");
           if (password !== form.get("confirm")) return setStatus("The two passwords must match.");
-          if (offline) { setAccount({ name, email }); return nav("workspace"); }
+          if (offline) { if (!DEMO) return setStatus(NO_SERVER); setAccount({ name, email }); return nav("workspace"); }
           void live(() => api("POST", "/v1/auth/signup", { body: { name, email, password } }), () => { setAccount({ name, email }); nav("workspace"); });
         } else if (forgot) {
           // shortcut: no email provider yet (tracker "Choose transactional email provider"), so no reset link can be sent.
           setAccount(item => ({ ...item, email }));
-          setStatus("Password reset by email is not available yet. Ask your workspace owner, or sign in with Google.");
+          setStatus("Password reset by email is not available yet. Ask the person who runs Cal-Ria-M for you to set a new password.");
         } else if (reset) {
           if (password !== form.get("confirm")) return setStatus("The two passwords must match.");
           nav("signin");
         } else {
-          if (offline) { notify("Signed in to the offline demo"); return onClose(); }
+          if (offline) { if (!DEMO) return setStatus(NO_SERVER); notify("Signed in to the offline demo"); return onClose(); }
           void live(async () => openWorkspaceWithUnit(await api<Session>("POST", "/v1/auth/login", { body: { email, password } })), () => { notify("Signed in"); onClose(); });
         }
       }}>
@@ -770,12 +785,12 @@ export function Auth({ onClose }: { onClose: () => void }) {
         <label>Business name<input name="org" defaultValue={workspace.org} required /></label>
         <input type="hidden" name="workspace" value={templates[workspace.industry]?.name ?? "My business"} />
         <label>Type of business<select aria-label="Industry" name="industry" value={workspace.industry} onChange={e=>{setWorkspace({...workspace,industry:e.target.value});setSegment("");setQuestions("")}}>{Object.entries(templates).map(([id, item]) => <option key={id} value={id}>{item.name}</option>)}</select></label>
-        <label>Company type<select aria-label="Company type" name="businessType" defaultValue={workspace.businessType}><option>Private limited company</option><option>Partnership</option><option>Sole proprietor</option><option>Non-profit</option><option>Other</option></select></label>
+        {!session && <label>Company type<select aria-label="Company type" name="businessType" defaultValue={workspace.businessType}><option>Private limited company</option><option>Partnership</option><option>Sole proprietor</option><option>Non-profit</option><option>Other</option></select></label>}
       </div>
       <label>Sub-industry<select aria-label="Sub-industry" value={segment||getPack(workspace.industry).segments[0]} onChange={e=>setSegment(e.target.value)}>{getPack(workspace.industry).segments.map(name=><option key={name}>{name}</option>)}</select></label>
-      <label>Brand display name<input name="brandName" defaultValue={workspace.brandName} placeholder="Optional" /></label>
-      <label>Invite team members<input name="invite" type="email" multiple defaultValue={workspace.invite} placeholder="Separate sample email addresses with commas" /></label>
-      <div className="settings-auth-actions"><Btn onClick={() => nav("signup")}><ArrowLeft size={14} />Back</Btn><Btn submit primary disabled={busy}>{session ? "Create workspace" : "Continue"}<ArrowRight size={14} /></Btn></div>
+      {!session && <><label>Brand display name<input name="brandName" defaultValue={workspace.brandName} placeholder="Optional" /></label>
+      <label>Invite team members<input name="invite" type="email" multiple defaultValue={workspace.invite} placeholder="Separate sample email addresses with commas" /></label></>}
+      <div className="settings-auth-actions">{!session && <Btn onClick={() => nav("signup")}><ArrowLeft size={14} />Back</Btn>}<Btn submit primary disabled={busy}>{session ? "Create workspace" : "Continue"}<ArrowRight size={14} /></Btn></div>
     </form>;
   } else if (mode === "configuration") {
     body = <form className="settings-form" onSubmit={event => {
@@ -822,13 +837,13 @@ export function Auth({ onClose }: { onClose: () => void }) {
     <div className="settings-auth-panel">
       <div className="settings-line">
         <div className="settings-auth-brand"><span><Building2 size={16} /></span>Cal-Ria-M</div>
-        <button type="button" className="settings-text-btn" onClick={onClose}>Return to demo</button>
+        {DEMO && <button type="button" className="settings-text-btn" onClick={onClose}>{session?.org ? "Close" : "Return to demo"}</button>}
       </div>
-      {["workspace","configuration","review","complete"].includes(mode)&&<div className="onboarding-progress"><progress aria-label="Onboarding progress" max={4} value={["workspace","configuration","review","complete"].indexOf(mode)+1}/><small>Step {["workspace","configuration","review","complete"].indexOf(mode)+1} of 4</small></div>}
+      {!session&&["workspace","configuration","review","complete"].includes(mode)&&<div className="onboarding-progress"><progress aria-label="Onboarding progress" max={4} value={["workspace","configuration","review","complete"].indexOf(mode)+1}/><small>Step {["workspace","configuration","review","complete"].indexOf(mode)+1} of 4</small></div>}
       <section className="settings-section">
-        <header><h1 ref={heading} tabIndex={-1} id="settings-auth-title">{authCopy[mode].title}</h1><p className="settings-muted">{authCopy[mode].description}</p></header>
+        <header><h1 ref={heading} tabIndex={-1} id="settings-auth-title">{authCopy[mode].title}</h1><p className="settings-muted">{(offline ? undefined : liveCopy[mode]) ?? authCopy[mode].description}</p></header>
         <div className="settings-section-body">
-          {offline && <div className="settings-message" role="note">The server is not reachable, so this runs as the offline demo: nothing is saved to an account.</div>}
+          {offline && DEMO && <div className="settings-message" role="note">The server is not reachable, so this runs as the offline demo: nothing is saved to an account.</div>}
           {status && <div className="settings-message" role="status">{status}</div>}
           {body}
         </div>

@@ -1,4 +1,5 @@
 'use client'
+import {day} from '../operations-data'
 import {Fragment,useLayoutEffect,useRef,type ReactNode} from 'react'
 import Image from 'next/image'
 import {RiAddLine,RiMoreLine} from '@remixicon/react'
@@ -48,7 +49,7 @@ export function DesignDocument({brand,number,draft,pkg,edit,design,thumbnail}:Pr
  const validUntil=edit?<><input type="date" className="paper-input paper-date" aria-label="Valid through" value={draft.validUntil} onChange={e=>set({validUntil:e.target.value})}/><span className="paper-print">{date(draft.validUntil)}</span></>:date(draft.validUntil)
  const title=edit?<PaperText label="Quotation title" value={draft.title} onChange={value=>set({title:value})} placeholder="Quotation title" maxLength={200}/>:draft.title||'Untitled quotation'
  const requirements=edit?<PaperText label="Customer requirements" value={draft.requirements} onChange={value=>set({requirements:value})} placeholder="Describe the project in a short phrase" maxLength={4000} className={cx('paper-copy',!draft.requirements&&'paper-empty')}/>:draft.requirements&&<p className="paper-copy">{draft.requirements}</p>
- const today=date(new Date().toISOString().slice(0,10))
+ const today=date(day())
  const option=draft.packages.length>1?' · '+pkg.name:''
 
  const totals=calculate(draft,pkg),rows=totalRows(draft,pkg)

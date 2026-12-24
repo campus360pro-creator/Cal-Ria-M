@@ -164,6 +164,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change your own password
+         * @description Checks the current password, saves the new one and ends every other session of the user; returns a fresh session for this one and sets the cookie. 400 when the current password is wrong or the new one is the same, 409 for an account that only signs in with Google, 429 after 5 attempts in 15 minutes. Audits auth.password_change.
+         */
+        post: operations["changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/switch-org": {
         parameters: {
             query?: never;
@@ -1752,6 +1772,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/business-units/{unitId}/voice/test-calls/{callId}/recording": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audio of a test call
+         * @description For anyone who may see the call. 404 when no recording was saved, 503.
+         */
+        get: operations["voiceTestCallRecording"];
+        /**
+         * Save the audio of a test call
+         * @description Both voices as recorded in the browser (WebM, MP4 or Ogg, up to 8 MB). Only for the member who made the call, after it was saved (409 before). Needs `consent: true`: the caller agreed before the call; the audit log keeps that. Kept once: saving again changes nothing. 400 without consent or when it is not audio, 429, 503.
+         */
+        put: operations["voiceTestCallRecordingSave"];
+        post?: never;
+        /**
+         * Delete the audio of a test call
+         * @description Permanent. The transcript, times and review stay. Audits voice_test_call.recording_delete. 404 when no recording was saved, 503.
+         */
+        delete: operations["voiceTestCallRecordingRemove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/business-units/{unitId}/voice/test-calls/{callId}/review": {
         parameters: {
             query?: never;
@@ -2380,6 +2428,79 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    currentPassword: string;
+                    newPassword: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        user: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            email: string;
+                            emailVerified: boolean;
+                        };
+                        org: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            slug: string;
+                            timezone: string;
+                        } | null;
+                        role: {
+                            key: string;
+                            name: string;
+                        } | null;
+                        permissions: {
+                            [key: string]: "none" | "view" | "edit" | "manage";
+                        };
+                        /** @enum {string} */
+                        dataScope: "own" | "team" | "all";
+                        orgs: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            slug: string;
+                            role: string;
+                        }[];
+                        /** Format: date-time */
+                        expiresAt: string;
+                        token: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             /** @description Any other error */
@@ -10049,6 +10170,133 @@ export interface operations {
                             text: string;
                             atMs: number;
                         }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceTestCallRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                callId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        mediaType: "audio/webm" | "audio/mp4" | "audio/ogg";
+                        /** Format: base64 */
+                        data: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceTestCallRecordingSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                callId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @constant */
+                    consent: true;
+                    /** Format: base64 */
+                    data: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        bytes: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceTestCallRecordingRemove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                callId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
                     };
                 };
             };

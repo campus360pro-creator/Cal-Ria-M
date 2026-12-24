@@ -3,7 +3,7 @@ import {useState} from 'react'
 import {RiAddLine,RiArrowLeftLine} from '@remixicon/react'
 import {Chip,type ChipColor} from '@/components/base/badges/chip'
 import {Button} from '@/components/base/buttons/button'
-import type {TestCall,Voice} from '../api/voice'
+import {useRecording,type TestCall,type Voice} from '../api/voice'
 import {Empty,Feedback,Section,useFeedback} from './ui'
 import {replySummary,seconds} from './voice-timing'
 
@@ -12,6 +12,24 @@ const ENDS:Record<NonNullable<TestCall['endReason']>,string>={caller:'You ended 
 const clock=(ms:number)=>`${Math.floor(ms/60_000)}:${String(Math.floor(ms/1000)%60).padStart(2,'0')}`
 const when=(iso:string)=>new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}).format(new Date(iso))
 
+/** The browser writes no length into its recordings; jumping past the end makes it work one out, so seeking works. */
+function findLength(audio:HTMLAudioElement){
+ if(Number.isFinite(audio.duration))return
+ audio.addEventListener('durationchange',()=>{audio.currentTime=0},{once:true})
+ audio.currentTime=Number.MAX_SAFE_INTEGER
+}
+
+function Recording({voice,call}:{voice:Voice;call:TestCall}){
+ const {data,isPending,error}=useRecording(call.id),[asking,setAsking]=useState(false),feedback=useFeedback()
+ const remove=()=>feedback.run(async()=>{await voice.removeRecording(call.id);setAsking(false)})
+ return <section className="cp-card" aria-labelledby="va-audio"><h2 id="va-audio">Recording</h2>
+  {data?<><audio controls preload="metadata" src={data} className="w-full" aria-label="Recording of this call" onLoadedMetadata={e=>findLength(e.currentTarget)}/><a className="cd-link" href={data} download={`test-call-${call.createdAt.slice(0,19).replace(/:/g,'-')}.${data.startsWith('data:audio/mp4')?'mp4':data.startsWith('data:audio/ogg')?'ogg':'webm'}`}>Download</a></>
+  :<p className="muted" role="status">{error?error.message:isPending?'Loading the recording…':'No recording is kept for this call.'}</p>}
+  {data&&voice.canManage&&(asking?<div className="flex flex-wrap items-center gap-2" role="alert"><span>Delete this recording for good? The transcript stays.</span><Button size="small" variant="danger" disabled={feedback.busy} onClick={()=>void remove()}>Delete recording</Button><Button size="small" variant="secondary" disabled={feedback.busy} onClick={()=>setAsking(false)}>Keep it</Button></div>:<div><Button size="small" variant="ghost" onClick={()=>setAsking(true)}>Delete recording</Button></div>)}
+  <Feedback {...feedback}/>
+ </section>
+}
+
 /** One test call: how fast it answered, what was said, and what to add to the knowledge. */
 export function CallReview({voice,call,back,answer}:{voice:Voice;call:TestCall;back:()=>void;answer:(question:string)=>void}){
  const feedback=useFeedback(),r=call.review,times=replySummary(call.metrics?.replyMs??[]),spoke=call.transcript.some(l=>l.speaker==='caller')
@@ -19,6 +37,7 @@ export function CallReview({voice,call,back,answer}:{voice:Voice;call:TestCall;b
   <div className="flex flex-wrap items-center gap-2"><Button size="small" variant="ghost" leadingIcon={RiArrowLeftLine} onClick={back}>Test calls</Button><h2 className="text-headline-medium text-text-primary">{call.language} test · {when(call.createdAt)}</h2>{r&&<Chip color={MOODS[r.mood].color}>{MOODS[r.mood].label}</Chip>}</div>
   <Feedback {...feedback}/>
   <div className="call-tiles">{([['Length',clock(call.durationMs??0),call.endReason?ENDS[call.endReason]:''],['Usual reply time',times?seconds(times.typical):'—','after you stop speaking'],['Slowest reply',times?seconds(times.slowest):'—',`${call.metrics?.replyMs.length??0} replies measured`],['Interruptions',String(call.metrics?.interruptions??0),'times you cut in']] as const).map(([label,value,sub])=><div className="panel call-tile" key={label}><span>{label}</span><strong>{value}</strong><small>{sub}</small></div>)}</div>
+  <Recording voice={voice} call={call}/>
   <div className="cp-grid">
    <section className="cp-card" aria-labelledby="va-said"><h2 id="va-said">What was said</h2>
     {call.transcript.length?<ol className="cp-chat">{call.transcript.map((l,i)=><li key={i} className={l.speaker==='agent'?'is-agent':'is-customer'}><span className="cp-who-line">{l.speaker==='agent'?'Agent':'You'} · {clock(l.atMs)}</span><p>{l.text}</p></li>)}</ol>:<Empty text="Nothing was said in this call."/>}

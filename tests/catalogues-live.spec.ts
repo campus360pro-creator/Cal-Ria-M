@@ -1,7 +1,14 @@
+import {extractText,getDocumentProxy} from 'unpdf'
 import {readFileSync} from 'node:fs'
 // Comes with jspdf, which the app uses to write PDFs.
 import {strFromU8,unzipSync} from 'fflate'
-import {expect as base,test,type APIRequestContext,type Page} from '@playwright/test'
+import {expect as base,test,type APIRequestContext,type Page,type Locator} from '@playwright/test'
+
+/** A menu closes on any scroll, including the one that brings its button into view, so retry until the pick lands. */
+const fromMenu=async(trigger:Locator,item:Locator)=>expect(async()=>{
+ if(!await item.isVisible())await trigger.click({timeout:2000})
+ await item.click({timeout:1000})
+}).toPass({timeout:20_000})
 
 // Supplier catalogues and branding against a running backend. Never point this at a shared database.
 /** The database is hosted, so answers take longer than the default wait. */
@@ -34,10 +41,12 @@ async function files(page:Page,save:(name:string)=>string){
   await page.getByRole('button',{name,exact:true}).click()
   const path=save(file);await (await download).saveAs(path);return path
  }
- const pdf=readFileSync(await get('PDF','quote.pdf')).toString('latin1')
+ const path=await get('PDF','quote.pdf'),pdf=readFileSync(path).toString('latin1')
+ // Designs embed fonts and space out headings, so words are read from the extracted text.
+ const text=(await extractText(await getDocumentProxy(new Uint8Array(readFileSync(path))),{mergePages:true})).text.replace(/\s+/g,'').toLowerCase()
  const zip=unzipSync(readFileSync(await get('Word (.docx)','quote.docx')))
  const part=(re:RegExp)=>Object.keys(zip).filter(n=>re.test(n)).map(n=>strFromU8(zip[n])).join('')
- return {pdf,body:part(/^word\/document\.xml$/),header:part(/^word\/header\d*\.xml$/),footer:part(/^word\/footer\d*\.xml$/)}
+ return {pdf,text,body:part(/^word\/document\.xml$/),header:part(/^word\/header\d*\.xml$/),footer:part(/^word\/footer\d*\.xml$/)}
 }
 
 test('supplier lists to a branded quotation',async({page},info)=>{
@@ -89,14 +98,12 @@ test('supplier lists to a branded quotation',async({page},info)=>{
  await page.goto('/#quotes/new')
  await page.getByLabel('Quote instructions').fill('10 sheets of Alderwood 18mm BWP ply 8x4 and 5 sheets of 18mm bwp plywood 8x4')
  await page.getByRole('button',{name:'Generate quotation'}).click()
- const proposal=page.getByRole('region',{name:'Proposed quotation changes'})
- await expect(proposal).toContainText('from Alderwood Price list, page 1',{timeout:30_000})
- await expect(proposal).toContainText('Which one for')
- await page.getByRole('button',{name:'Apply changes'}).click()
+ // The draft asks for what the request left out before it opens the editor.
+ await expect(page.getByRole('heading',{name:'A few details are missing.'})).toBeVisible({timeout:30_000})
+ await page.getByRole('button',{name:'Fill the rest in the editor'}).click()
  await page.getByLabel('Customer name').fill('Test Customer')
  // The open line gets a brand from the picker; its empty row goes.
- await page.getByRole('button',{name:'Actions for item 2',exact:true}).click()
- await page.getByRole('button',{name:'Remove item'}).click()
+ await fromMenu(page.getByRole('button',{name:'Actions for item 2',exact:true}),page.getByRole('button',{name:'Remove item'}))
  await page.getByRole('button',{name:'Add from price list'}).click()
  await page.getByRole('dialog').getByLabel('Search').fill('birchline 18mm')
  await page.getByRole('button',{name:/^Birchline BWP Plywood 18 mm 8x4/}).click()
@@ -110,8 +117,8 @@ test('supplier lists to a branded quotation',async({page},info)=>{
  await expect(page.getByText('instead of the list price')).toContainText('4,100')
  await expect(page.getByText('Birchline Price list, version 1, page 1, row 1')).toBeVisible()
  // Enough rows for a second page. Long terms fill the rest.
- for(let i=0;i<12;i++)await page.getByRole('button',{name:'Actions for item 2',exact:true}).click().then(()=>page.getByRole('button',{name:'Duplicate item'}).click())
- await page.getByLabel('Terms and conditions').fill(Array.from({length:30},(_,i)=>`${i+1}. Sample term for the second page.`).join('\n'))
+ for(let i=0;i<12;i++)await fromMenu(page.getByRole('button',{name:'Actions for item 2',exact:true}),page.getByRole('button',{name:'Duplicate item'}))
+ await page.getByRole('textbox',{name:'Terms and conditions'}).fill(Array.from({length:30},(_,i)=>`${i+1}. Sample term for the second page.`).join('\n'))
  const tax=page.getByLabel(/^Item \d+ tax$/)
  for(let i=0;i<await tax.count();i++)await tax.nth(i).fill('18')
  await shot('4-editor')
@@ -145,8 +152,8 @@ test('no logo, footer or watermark prints none',async({page},info)=>{
  await page.getByLabel('Item 1 description').fill('Hinge')
  await page.getByRole('button',{name:'Save draft'}).click()
  const plain=await files(page,name=>info.outputPath(name))
- expect(plain.pdf).toContain('Plain Traders')
- expect(plain.pdf).not.toContain('040 0000 0000')
+ expect(plain.text).toContain('plaintraders')
+ expect(plain.text).not.toContain('04000000000')
  expect(times(plain.pdf,'/Subtype /Image')).toBe(0)
  expect(plain.header+plain.footer).not.toMatch(/behindDoc|040 0000/)
 })

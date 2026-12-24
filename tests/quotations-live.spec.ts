@@ -1,4 +1,10 @@
-import {expect as base,test} from '@playwright/test'
+import {expect as base,test,type Locator} from '@playwright/test'
+
+/** A menu closes on any scroll, including the one that brings its button into view, so retry until the pick lands. */
+const fromMenu=async(trigger:Locator,item:Locator)=>expect(async()=>{
+ if(!await item.isVisible())await trigger.click({timeout:2000})
+ await item.click({timeout:1000})
+}).toPass({timeout:20_000})
 
 // Signed-in quotations against a running backend with the assistant on. Never point this at a shared database.
 // CRM_LIVE_EMAIL and CRM_LIVE_PASSWORD are a test workspace's owner; the test adds a business unit of its own.
@@ -44,22 +50,22 @@ test('setup, prices, AI draft, typing on the document, theme, approval and sent'
  await page.goto('/#quotes/new')
  await page.getByLabel('Quote instructions').fill('Interior designer customer. Master bedroom: wardrobe with loft 80 sqft. Kitchen: tall unit 7 x 2 feet at 1900 per sqft.')
  await page.getByRole('button',{name:'Generate quotation'}).click()
- await expect(page.getByRole('region',{name:'Proposed quotation changes'})).toContainText('Wardrobe with loft',{timeout:30_000})
+ // The draft asks for what the request left out (the customer's name) before it opens the editor.
+ await expect(page.getByRole('textbox',{name:'Item for Wardrobe with loft'})).toBeVisible({timeout:30_000})
  await shot('2-proposal')
- await page.getByRole('button',{name:'Apply changes'}).click()
+ await page.getByRole('button',{name:'Fill the rest in the editor'}).click()
  const paper=page.locator('.quote-paper')
- await expect(paper).toHaveAttribute('data-theme','modern')
- await expect(paper.locator('.paper-brand')).toContainText('Sample Interiors')
+ await expect(paper).toHaveAttribute('data-theme','starlight')
+ await expect(paper).toContainText(/Sample\s*Interiors/)
  await page.getByLabel('Customer name').fill('Test Customer')
  await page.getByLabel('Quotation title').fill('Home interiors')
  await page.getByLabel('Item 1 rate').fill('1700')
  await page.getByLabel('Item 1 discount').fill('10')
- await expect(paper).toContainText('−₹13,600.00')
+ await expect(paper).toContainText('₹1,22,400.00')
  const tax=page.getByLabel(/^Item \d tax$/)
  for(let i=0;i<await tax.count();i++)await tax.nth(i).fill('18')
  await shot('3-editor')
- await page.getByRole('button',{name:'Change theme'}).click()
- await page.getByRole('button',{name:/^Bold/}).click()
+ await fromMenu(page.getByRole('button',{name:'Change theme'}),page.getByRole('button',{name:/^Bold/}))
  await expect(paper).toHaveAttribute('data-theme','bold')
  const total=await paper.locator('.paper-total dd').textContent()
  await page.getByRole('button',{name:'Review quotation'}).click()

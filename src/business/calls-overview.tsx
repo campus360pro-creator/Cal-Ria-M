@@ -1,4 +1,5 @@
 'use client'
+import {day} from '../operations-data'
 import {ArrowRight,Phone,PhoneCall,PhoneMissed,Timer,CalendarClock} from 'lucide-react'
 import {useBusiness} from './model'
 import {navigate} from './ui'
@@ -11,7 +12,7 @@ export function CallsOverview({onOpenDesk}:{onOpenDesk:()=>void}){
  const {b,data}=useBusiness()
  const calls=[...b.calls].sort((x,y)=>y.date.localeCompare(x.date))
  const connected=calls.filter(c=>c.outcome==='Connected'),missed=calls.filter(c=>c.outcome==='Missed')
- const today=new Date().toISOString().slice(0,10)
+ const today=day()
  const callbacks=calls.filter(c=>c.callback&&c.callback>=today).sort((x,y)=>x.callback!.localeCompare(y.callback!))
  const avg=connected.length?connected.reduce((n,c)=>n+c.duration,0)/connected.length:0
  const rate=calls.length?Math.round(connected.length/calls.length*100):0

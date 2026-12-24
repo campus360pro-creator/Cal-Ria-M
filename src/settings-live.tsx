@@ -1,7 +1,9 @@
 "use client";
 import { useState, type FormEvent } from "react";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { TeamRole } from "./api/team";
-import { ApiError } from "./api/client";
+import { api, ApiError, keys, type Req, type Res } from "./api/client";
+import { useLive, type Session } from "./api/session";
 import { useWorkspaceTeam } from "./api/team";
 import { usePreferences } from "./api/preferences";
 import { useLivePipeline } from "./api/config";
@@ -166,5 +168,86 @@ export function LivePipelines() {
           <div><Btn submit primary disabled={pipe.busy}>Add stage</Btn></div>
         </form>
       </div>}
+  </Section>;
+}
+
+const ZONES = [["Asia/Kolkata", "India Standard Time"], ["Asia/Dubai", "Gulf Standard Time"], ["Asia/Singapore", "Singapore Time"]] as const;
+const LOCALES = [["en-IN", "English (India)"], ["hi-IN", "Hindi (India)"], ["te-IN", "Telugu (India)"]] as const;
+/** The offered choices, plus whatever the server already holds. */
+const withCurrent = (options: readonly (readonly [string, string])[], current: string) => options.some(([value]) => value === current) ? options : [...options, [current, current] as const];
+
+/** Settings → Workspace for a signed-in business unit: its display name and regional format. */
+export function LiveWorkspace() {
+  const live = useLive(), client = useQueryClient(), { notify } = useCRM();
+  const [error, setError] = useState("");
+  const save = useMutation({
+    mutationFn: (a: { id: string; version: number; body: Req<"businessUnitUpdate"> }) => api<Res<"businessUnitUpdate">>("PATCH", `/v1/business-units/${a.id}`, { body: a.body, ifMatch: a.version }),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.units(live?.session.org.id ?? "") }),
+  });
+  if (!live) return null;
+  const { unit } = live, readOnly = live.session.permissions.settings !== "manage";
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget), text = (key: string) => String(form.get(key) ?? "").trim();
+    setError("");
+    save.mutate({ id: unit.id, version: unit.rowVersion, body: { displayName: text("brand") || null, timezone: text("timezone"), locale: text("locale") } }, { onSuccess: () => notify("Business details saved"), onError: e => setError(message(e)) });
+  };
+  return <Section title="Business details" description={`${live.session.org.name} · ${unit.industry.name}`}>
+    <form className="settings-form" key={unit.id + unit.rowVersion} onSubmit={submit}>
+      <div className="settings-fields">
+        <label>Display name<input name="brand" defaultValue={unit.displayName ?? ""} placeholder={unit.name} maxLength={80} disabled={readOnly} /></label>
+        <label>Time zone<select name="timezone" defaultValue={unit.timezone} disabled={readOnly}>{withCurrent(ZONES, unit.timezone).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></label>
+        <label>Language and number format<select name="locale" defaultValue={unit.locale} disabled={readOnly}>{withCurrent(LOCALES, unit.locale).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></label>
+      </div>
+      {error && <p role="alert" className="form-error">{error}</p>}
+      {readOnly ? <p className="settings-muted">Only an owner or administrator can change these.</p> : <div><Btn submit primary disabled={save.isPending}>Save details</Btn></div>}
+    </form>
+  </Section>;
+}
+
+/** Administration → Audit log for a signed-in workspace: who did what, newest first. */
+export function LiveAuditLog() {
+  const live = useLive(), team = useWorkspaceTeam();
+  const log = useInfiniteQuery({
+    queryKey: ["org", live?.session.org.id ?? "", "audit"], enabled: Boolean(live), staleTime: 0, initialPageParam: "",
+    queryFn: ({ pageParam }) => api<Res<"auditList">>("GET", "/v1/audit", { query: { limit: 50, cursor: pageParam } }),
+    getNextPageParam: last => last.nextCursor ?? undefined,
+  });
+  if (!live) return null;
+  const items = log.data?.pages.flatMap(p => p.items) ?? [];
+  const nameOf = (id: string | null) => id ? team?.members.find(m => m.userId === id)?.name ?? "Former member" : "System";
+  const words = (text: string) => label(text.replaceAll(".", " ").replaceAll("_", " "));
+  const when = (iso: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: live.unit.timezone }).format(new Date(iso));
+  return <Section title="Audit log" description="Changes and sign-ins in this workspace, newest first. Entries cannot be edited or deleted.">
+    {log.error ? <p role="alert" className="form-error">{(log.error as { status?: number }).status === 403 ? "Only an owner or administrator can see the audit log." : message(log.error)}</p> : log.isPending ? <p className="settings-muted" role="status">Loading…</p> : <div className="settings-stack">
+      <Table headers={["When", "Who", "What"]}>{items.map(i => <tr key={i.id}><td>{when(i.at)}</td><td>{nameOf(i.actorId)}</td><td>{words(i.action)}</td></tr>)}</Table>
+      {log.hasNextPage && <div><Btn disabled={log.isFetchingNextPage} onClick={() => void log.fetchNextPage()}>Show older entries</Btn></div>}
+    </div>}
+  </Section>;
+}
+
+/** Settings → Password: the signed-in person's own. Every other device is signed out. */
+export function ChangePassword() {
+  const client = useQueryClient(), { notify } = useCRM();
+  const [error, setError] = useState("");
+  const change = useMutation({ mutationFn: (body: Req<"changePassword">) => api<Session>("POST", "/v1/auth/password", { body }) });
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget, data = new FormData(form), text = (key: string) => String(data.get(key) ?? "");
+    setError("");
+    if (text("next") !== text("confirm")) return setError("The two new passwords must match.");
+    change.mutate({ currentPassword: text("current"), newPassword: text("next") }, {
+      onSuccess: () => { form.reset(); void client.invalidateQueries({ queryKey: keys.me }); notify("Password changed. Other devices are signed out."); },
+      onError: e => setError(message(e)),
+    });
+  };
+  return <Section title="Change your password" description="You stay signed in here; every other device is signed out.">
+    <form className="settings-form" onSubmit={submit}>
+      <label>Current password<input name="current" type="password" autoComplete="current-password" required /></label>
+      <label>New password<input name="next" type="password" autoComplete="new-password" minLength={8} maxLength={200} required /></label>
+      <label>Confirm new password<input name="confirm" type="password" autoComplete="new-password" minLength={8} maxLength={200} required /></label>
+      {error && <p role="alert" className="form-error">{error}</p>}
+      <div><Btn submit primary disabled={change.isPending}>Change password</Btn></div>
+    </form>
   </Section>;
 }

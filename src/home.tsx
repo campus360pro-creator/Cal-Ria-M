@@ -31,7 +31,7 @@ export function Home({go,openLead,create,onAI}:{go:(page:string,id?:string)=>voi
  // shortcut: figures cover the newest 100 leads and 100 open tasks; use a server summary when units outgrow that.
  const live=useLive(),liveLeads=useLiveLeads(),ops=useLiveOps()
  const liveTasks=useQuery({queryKey:[...(ops?.unitKey??[]),'tasks','home'],enabled:Boolean(ops),queryFn:()=>api<Res<'taskList'>>('GET',ops!.path('tasks'),{query:{status:'open',limit:100}})})
- const d=liveLeads?{...local,leads:liveLeads.leads,stages:liveLeads.stages.length?liveLeads.stages:local.stages}:local
+ const d=useMemo(()=>liveLeads?{...local,leads:liveLeads.leads,stages:liveLeads.stages.length?liveLeads.stages:local.stages}:local,[liveLeads,local])
  const people=liveLeads?liveLeads.ownerNames:owners
  const taskRows=ops?(liveTasks.data?.items??[]).map(ops.toRow.tasks):null
  const [range,setRange]=useState<7|30|90>(30),[owner,setOwner]=useState('')
@@ -95,6 +95,7 @@ export function Home({go,openLead,create,onAI}:{go:(page:string,id?:string)=>voi
   <div className="hm-grid">
    <section className="hm-card" aria-labelledby="hm-call">
     <div className="hm-card-head"><h3 id="hm-call">Call next</h3><button type="button" className="hm-link" onClick={()=>go('telecalling')}>Call desk <RiArrowRightLine size={14}/></button></div>
+    {!m.callNext.length&&<p className="hm-empty">Nobody is waiting for a call.</p>}
     <ol className="hm-people">{m.callNext.map((l,i)=><li key={l.id}>
      <button type="button" className="hm-person" onClick={()=>openLead(l.id)}><Avatar name={l.name} index={i}/><span><strong>{l.name}</strong><small>{l.stage} · {l.source}{m.called.has(l.id)?'':' · not called yet'}</small></span></button>
      <span className={`hm-heat ${l.intent>=75?'is-hot':''}`}>{l.intent}</span>
@@ -117,7 +118,7 @@ export function Home({go,openLead,create,onAI}:{go:(page:string,id?:string)=>voi
    </section>
 
    <section className="hm-card" aria-labelledby="hm-team">
-    <div className="hm-card-head"><h3 id="hm-team">Team</h3><button type="button" className="hm-link" onClick={onAI}><RiSparkling2Line size={14}/> Ask AI for a summary</button></div>
+    <div className="hm-card-head"><h3 id="hm-team">Team</h3>{!live&&<button type="button" className="hm-link" onClick={onAI}><RiSparkling2Line size={14}/> Ask AI for a summary</button>}</div>
     <ol className="hm-team">{m.team.map((p,i)=><li key={p.name}><Avatar name={p.name} index={i+2}/><span><strong>{p.name}</strong><small>{p.count} {p.count===1?t.lead.toLowerCase():plural(t.lead.toLowerCase())}</small></span><strong className="hm-team-won">{money(p.won)}</strong></li>)}</ol>
    </section>
   </div>
