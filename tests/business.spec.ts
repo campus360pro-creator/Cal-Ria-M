@@ -73,6 +73,9 @@ for(const industry of industries){
    await page.getByRole('button',{name:'Review quotation'}).click()
    await page.getByLabel('Change summary').fill('Confirmed revised material rate')
    await page.getByRole('button',{name:'Request approval'}).click()
+   // A menu closes on any scroll, so settle the page before opening it.
+   await page.locator('main').evaluate(main=>main.scrollTo(0,0))
+   await page.waitForTimeout(300)
    await page.getByRole('button',{name:'More quotation actions'}).click()
    await page.getByRole('button',{name:'Activity and versions',exact:true}).click()
    await page.getByRole('button',{name:'Compare versions'}).click()

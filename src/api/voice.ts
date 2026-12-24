@@ -1,6 +1,6 @@
 'use client'
 import {useQuery,useQueryClient} from '@tanstack/react-query'
-import {api,keys,type Req,type Res} from './client'
+import {api,ApiError,keys,type Req,type Res} from './client'
 import {allPages} from './paging'
 import {smallPhoto,PHOTO} from './quotations'
 import {useLive} from './session'
@@ -31,7 +31,7 @@ export function useVoice(){
  const run = async<T,>(work:Promise<T>) => {try{return await work}finally{await client.invalidateQueries({queryKey:key})}}
  return {
   unitName:live.unit.name,userId:live.session.user.id,
-  canView:can('voice','view'),canEdit:can('voice','edit'),canSetUp:can('settings','manage'),
+  canView:can('voice','view'),canEdit:can('voice','edit'),canManage:can('voice','manage'),canSetUp:can('settings','manage'),
   setup:setup.data,knowledge:knowledge.data??[],calls:calls.data?.items??[],
   loading:setup.isPending||knowledge.isPending||calls.isPending,error:setup.error??knowledge.error??calls.error,
   saveProfile:(profile:VoiceProfile) => run(api('PUT',`${base}/settings/voice_profile`,{body:{value:profile}})),
@@ -47,7 +47,34 @@ export function useVoice(){
   /** Where Sarvam's SDK asks for the address of a call. */
   connectBase:(callId:string) => `/api${voice}/test-calls/${callId}/`,
   finishCall:(callId:string,body:TestCallResult) => run(api<TestCall>('POST',`${voice}/test-calls/${callId}/finish`,{body})),
+  /** Both voices of a saved call; only ever sent for a caller who agreed to be recorded. */
+  saveRecording:async(callId:string,audio:Blob) => {
+   await api('PUT',`${voice}/test-calls/${callId}/recording`,{body:{consent:true,data:await asBase64(audio)}})
+   await client.invalidateQueries({queryKey:[...key,'recording',callId]})
+  },
+  removeRecording:async(callId:string) => {
+   await api('DELETE',`${voice}/test-calls/${callId}/recording`)
+   client.setQueryData([...key,'recording',callId],null)
+  },
   reviewCall:(callId:string) => run(api<TestCall>('POST',`${voice}/test-calls/${callId}/review`)),
  }
 }
 export type Voice = NonNullable<ReturnType<typeof useVoice>>
+
+/** A saved call's audio as a data URL; null when none was saved. */
+export function useRecording(callId:string){
+ const live = useLive()
+ const org = live?.session.org.id??'', unit = live?.unit.id??''
+ return useQuery({
+  queryKey:[...keys.unit(org,unit),'voice','recording',callId],enabled:Boolean(live),staleTime:Infinity,gcTime:5*60_000,
+  queryFn:async() => {
+   try{
+    const r = await api<Res<'voiceTestCallRecording'>>('GET',`/v1/business-units/${unit}/voice/test-calls/${callId}/recording`)
+    return `data:${r.mediaType};base64,${r.data}`
+   }catch(e){
+    if(e instanceof ApiError&&e.status===404) return null
+    throw e
+   }
+  },
+ })
+}

@@ -65,7 +65,6 @@ export function Telecalling({route='',openLead}:{route?:string;openLead:(id:stri
   return ()=>clearInterval(timer)
  },[playback,call])
  const linked=b.qualifications.find(q=>q.leadId===call?.leadId), quote=b.quotes.find(q=>current(q).draft.leadId===call?.leadId)
- const tasks=taskSeed(data,workspace),callbacks=tasks.filter(t=>t.title.toLowerCase().includes('callback')&&t.status!=='Done')
  function openCall(id='',campaign='',lang:CallLanguage='English'){setSelected(id);setCampaignId(campaign);setLanguage(lang);setConsent(false);setModal('call')}
  if(call){
   const lead=data.leads.find(l=>l.id===call.leadId),earlier=b.calls.filter(c=>c.leadId===call.leadId&&c.id!==call.id).sort((x,y)=>y.date.localeCompare(x.date))

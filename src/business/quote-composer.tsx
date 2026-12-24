@@ -175,7 +175,7 @@ export function QuoteComposer({initialLead,lead,initialDraft,quote,close,entry}:
    setWorkspaceOpen(true)
    return
   }
-  const usable=[...items.filter(p=>canApprove(role)).map(p=>({...p,status:'Approved' as const})),...b.prices]
+  const usable=[...items.filter(()=>canApprove(role)).map(p=>({...p,status:'Approved' as const})),...b.prices]
   const result=await desk.propose(input,draft,activePackage,availableTemplates,usable)
   // A price file without GST stores 0. That is "not stated", not "no GST", so it is asked unless the request speaks of tax.
   const taxSaid=/\b(gst|tax)\b/i.test(input)

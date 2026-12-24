@@ -30,7 +30,7 @@
 .op-primary:hover:not(:disabled) { background: var(--accent-hover); }
 .op-danger, .op-danger:hover { color: var(--danger); background: var(--danger-soft); border-color: var(--danger); }
 .op-small { min-height: 27px; padding-block: 2px; }
-.op-page select, .op-page input:not([type="checkbox"]):not([type="file"]) { min-height: 34px; padding: 5px 9px; }
+.op-page select, .op-page input:not([type="checkbox"]):not([type="file"]):not([data-rac]) { min-height: 34px; padding: 5px 9px; }
 .op-page textarea { width: 100%; min-height: 78px; padding: 8px 9px; resize: vertical; }
 .op-page :focus-visible { outline: 2px solid var(--op-accent); outline-offset: 2px; }
 .op-panel { background: var(--op-bg); border: 1px solid var(--op-border); border-radius: var(--radius-panel); min-width: 0; }

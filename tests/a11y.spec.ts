@@ -35,6 +35,9 @@ test('axe: board, stage-move dialog (manual and auto), quotation options, call p
  await expect(page.getByRole('button',{name:'Undo',exact:true})).toBeEnabled();await page.waitForTimeout(500)
  await scan(page,'Quotation editor')
  for(const theme of ['Modern','Ledger','Elegant','Bold','Minimal']){
+  // A menu closes on any scroll, so settle the page before opening it.
+  await page.getByRole('button',{name:'Change theme'}).scrollIntoViewIfNeeded()
+  await page.waitForTimeout(300)
   await page.getByRole('button',{name:'Change theme'}).click()
   await page.getByRole('button',{name:new RegExp('^'+theme)}).click()
   await scan(page,'Quotation theme '+theme)

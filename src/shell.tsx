@@ -2,7 +2,6 @@
 import {ScrollFade,useScrollFade} from '@/components/foundations/scroll-fade/scroll-fade'
 import {CommandPalette,CommandPaletteItem,CommandPaletteSection} from '@/components/base/command-palette/command-palette'
 import {Notification,NotificationViewport} from '@/components/base/notification/notification'
-import {Counter} from '@/components/base/badges/counter'
 import {Skeleton} from '@/components/base/skeleton/skeleton'
 import {business,current,taskSeed} from './business/model'
 import {estate} from './real-estate/model'
@@ -19,11 +18,12 @@ import {useLiveNotifications} from './api/notifications'
 import dynamic from 'next/dynamic'
 import {Activity,AudioLines,Bell,BookOpen,Box,Briefcase,Building2,CalendarDays,ChartNoAxesCombined,Check,ChevronDown,ChevronsUpDown,CircleDollarSign,CircleHelp,Command,Contact,FileText,FlaskConical,GraduationCap,Grid2X2,Inbox,Landmark,LayoutDashboard,ListTodo,MessageSquareText,Moon,Plus,Search,Settings,ShieldCheck,SlidersHorizontal,Sofa,Stethoscope,Star,Sun,Users,Workflow} from 'lucide-react'
 import {businessTypes,plural,templates,useCRM} from './crm'
-import {Avatar,Dashboard} from './dashboard'
+import {Avatar} from './dashboard'
 import {Dialog,LeadEditor,RecordDetail,Records} from './records'
 import {usePreferencesSync} from './api/preferences'
 import {useLiveFavourites,useLiveSearch} from './api/shell'
 import {useUnitSettingsSync} from './api/config'
+import {DEMO} from './api/mode'
 const DemoWalkthrough=dynamic(()=>import('./demo').then(m=>m.DemoWalkthrough))
 const loading = () => <div className="space-y-4 p-4" role="status" aria-label="Loading workspace module"><Skeleton shape="text" className="h-6 w-44"/><Skeleton className="h-36 w-full"/></div>
 const WorkspaceSettings = dynamic(()=>import('./settings').then(m=>m.Settings),{loading})
@@ -75,7 +75,8 @@ export function Shell(){
  usePreferencesSync()
  useUnitSettingsSync()
  // Live mode: the session's role drives permissions, and the demo screens not yet connected follow the unit's business type.
- useEffect(()=>{if(live?.session.role)state.setRole(live.session.role.name)},[live?.session.role?.name])
+ const roleName=live?.session.role?.name,{setRole,openLiveWorkspace,switchWorkspace:openWorkspace}=state
+ useEffect(()=>{if(roleName)setRole(roleName)},[roleName,setRole])
  useEffect(()=>{if(new URLSearchParams(window.location.search).has('auth_error'))setAuth(true)},[])
  const w=workspaces.find(x=>x.id===workspaceId)??workspaces[0]
  const t=templates[w.industry]
@@ -88,8 +89,8 @@ export function Shell(){
  const [hydrated,setHydrated]=useState(false),[page,setPage]=useState('dashboard'),[record,setRecord]=useState('')
  const [menu,setMenu]=useState<MenuId>(''),[,setMobile]=useState(false),[search,setSearch]=useState(false),[query,setQuery]=useState(''),[ai,setAi]=useState(false),[editor,setEditor]=useState<'new'|'edit'|''>(''),[auth,setAuth]=useState(false),[demo,setDemo]=useState(false),[demoStep,setDemoStep]=useState(0),[toast,setToast]=useState('')
  const bell=useLiveNotifications(menu==='notifications')
- useEffect(()=>{if(live&&hydrated&&workspaceId!=='live:'+live.unit.id)state.openLiveWorkspace(live.unit.id,live.unit.name,live.session.org.name,live.unit.industry.key)},[live?.unit.id,hydrated,workspaceId])
- useEffect(()=>{if(!live&&hydrated&&workspaceId.startsWith('live:'))state.switchWorkspace('hq')},[live,hydrated,workspaceId])
+ useEffect(()=>{if(live&&hydrated&&workspaceId!=='live:'+live.unit.id)openLiveWorkspace(live.unit.id,live.unit.name,live.session.org.name,live.unit.industry.key)},[live,hydrated,workspaceId,openLiveWorkspace])
+ useEffect(()=>{if(!live&&hydrated&&workspaceId.startsWith('live:'))openWorkspace('hq')},[live,hydrated,workspaceId,openWorkspace])
  useLayoutEffect(()=>{
    const nav=tabsRef.current;if(!nav)return
    const measure=()=>{const on=nav.querySelector<HTMLElement>('[aria-current=page]');setPill(on?{x:on.getBoundingClientRect().left-nav.getBoundingClientRect().left-nav.clientLeft,w:on.offsetWidth}:{x:0,w:0})}
@@ -123,18 +124,19 @@ export function Shell(){
  },[menu])
  const liveFavs=useLiveFavourites()
  const favs=liveFavs?liveFavs.items.filter(f=>f.type==='lead').map(f=>f.recordId):(d.extra.favourites as string[]|undefined)??[]
- const recent=(d.extra.recent as string[]|undefined)??[]
  const lead=d.leads.find(l=>l.id===record)
  const labels:Record<string,string>={leads:plural(t.lead),deals:t.deal==='Deal'?'Pipelines':`${t.deal} pipeline`,catalog:t.catalog,bookings:t.booking,calendar:t.appointment==='Meetings'?'Calendar':t.appointment}
  const canAdmin=!['Member','Sales executive','Viewer','Agent','Executive'].includes(role)
  const canPlatform=/owner|super|platform/i.test(role)
- const adminLinks=administrativePages.filter(p=>p.id==='settings'||(['admin','commercial','security-controls'].includes(p.id)&&canAdmin)||(p.id==='platform'&&canPlatform))
- const activeNavigation=[...navigation.map(group=>({...group,items:group.items.filter(([id])=>id.startsWith('estate/')?w.industry==='real'&&(!['Viewer','Agent'].includes(role)||id!=='estate/automation'):id==='dashboard'||((d.modules.includes(parentModule[id]??id)||['leads','qualification'].includes(id))&&(!['Viewer','Agent'].includes(role)||!['automation','agents','marketing'].includes(id))))})),
+ // Signed in to a production build: only screens that save to the workspace.
+ const offered=(id:string)=>DEMO||!live||CONNECTED_PAGES.includes(id)
+ const adminLinks=administrativePages.filter(p=>offered(p.id)&&(p.id==='settings'||(['admin','commercial','security-controls'].includes(p.id)&&canAdmin)||(p.id==='platform'&&canPlatform)))
+ const activeNavigation=[...navigation.map(group=>({...group,items:group.items.filter(([id])=>!offered(id)?false:id.startsWith('estate/')?w.industry==='real'&&(!['Viewer','Agent'].includes(role)||id!=='estate/automation'):id==='dashboard'||((d.modules.includes(parentModule[id]??id)||['leads','qualification'].includes(id))&&(!['Viewer','Agent'].includes(role)||!['automation','agents','marketing'].includes(id))))})),
   {name:'Settings',icon:Settings,items:adminLinks.map(({id,label,icon})=>[id,label,icon] as const)}].filter(group=>group.items.length)
 
  const links=activeNavigation.flatMap(group=>group.items.map(([id,label,icon])=>({id,label:config?.navAliases?.[id]||labels[id]||label,icon})))
  const hiddenRoutes=(['deals','qualification','companies'] as const).filter(id=>id==='companies'?d.modules.includes('contacts'):true).map(id=>({id,label:labels[id]||id[0].toUpperCase()+id.slice(1),icon:Users}))
- const visiblePage=page==='estate'&&w.industry==='real'||[...links,...hiddenRoutes].some(l=>l.id===page)?page:'dashboard'
+ const visiblePage=page==='estate'&&w.industry==='real'&&offered('estate')||[...links,...hiddenRoutes].some(l=>l.id===page)?page:'dashboard'
  const location=visiblePage==='estate'?(record?'estate/'+record.split('~')[0]:'dashboard'):visiblePage
  const title=[...links,...hiddenRoutes].find(l=>l.id===location)?.label??'Overview'
  if(typeof document!=='undefined'&&hydrated)document.title=`${title} · Cal-Ria-M`
@@ -153,7 +155,7 @@ export function Shell(){
  }
  const openSearch=()=>{setQuery('');setSearch(true);setMenu('')}
  const goLink=(id:string)=>{const [route,view]=id.split('/');go(route,view)}
- const openCreate=()=>{if(role==='Viewer'){state.notify('Your demo role has read-only record access.');return}setEditor('new');setMenu('')}
+ const openCreate=()=>{if(role==='Viewer'){state.notify('Your role has read-only access.');return}setEditor('new');setMenu('')}
  const toggleMenu=(id:MenuId)=>setMenu(menu===id?'':id)
  const switchWorkspace=(id:string)=>{state.switchWorkspace(id);setGroupState({});setAi(false);go('dashboard')}
  const searchText=query.trim().toLocaleLowerCase()
@@ -164,7 +166,8 @@ export function Shell(){
   ...(role!=='Viewer'?[{id:'create-lead',label:'New '+t.lead.toLowerCase(),run:openCreate}]:[]),
   ...(role!=='Viewer'&&d.modules.includes('quotes')?[{id:'create-quote',label:'Create quotation',run:()=>go('quotes','new')}]:[]),
   ...(role!=='Viewer'&&d.modules.includes('tasks')?[{id:'create-task',label:'Create task',run:()=>go('tasks','new')}]:[]),
-  {id:'copilot',label:'Open Copilot',run:()=>setAi(true)},
+  // The assistant only knows the sample records; for real ones it would claim to save things it does not.
+  ...(live?[]:[{id:'copilot',label:'Open Copilot',run:()=>setAi(true)}]),
  ]
  const liveHits=useLiveSearch(query,search)
  const resultGroups:{title:string;items:{id:string;label:string;description?:string;run:()=>void}[]}[]=[
@@ -197,16 +200,15 @@ export function Shell(){
     </div>
     <nav className="lq-tabs" aria-label="Main navigation" ref={tabsRef}>
      <span className="lq-pill" aria-hidden style={{inlineSize:pill.w,transform:`translateX(${pill.x}px)`,opacity:pill.w?1:0}}/>
-     {topGroups.map(group=>{const on=group.name===currentGroup?.name;const Icon=group.icon
-      return <button type="button" key={group.name} data-group={group.name} aria-label={group.name} className="lq-tab" aria-current={on?'page':undefined} onClick={()=>goLink(lastIn[group.name]&&group.items.some(([id])=>id===lastIn[group.name])?lastIn[group.name]:group.items[0][0])}>{group.name}</button>})}
+     {topGroups.map(group=>{const on=group.name===currentGroup?.name;return <button type="button" key={group.name} data-group={group.name} aria-label={group.name} className="lq-tab" aria-current={on?'page':undefined} onClick={()=>goLink(lastIn[group.name]&&group.items.some(([id])=>id===lastIn[group.name])?lastIn[group.name]:group.items[0][0])}>{group.name}</button>})}
      {moreGroup&&<div className="top-pop" data-popover><button type="button" className="lq-tab" aria-label="More" aria-current={currentGroup?.name==='More'||currentGroup?.name==='Settings'?'page':undefined} aria-expanded={menu==='more'} onClick={()=>toggleMenu('more')}>More<ChevronDown size={14}/></button>{menu==='more'&&<div className="popup lq-more">{[moreGroup,...activeNavigation.filter(g=>g.name==='Settings')].map(g=><div key={g.name}><div className="popup-label">{g.name==='More'?'Automation & AI':'Admin'}</div>{g.items.map(([id,label,Icon])=><button key={id} onClick={()=>{goLink(id);setMenu('')}}><Icon size={15}/>{config?.navAliases?.[id]||labels[id]||label}</button>)}</div>)}</div>}</div>}
     </nav>
     <div className="lq-actions">
      <button className="lq-search" onClick={openSearch} aria-label="Open search"><Search size={16}/><span>Search</span><kbd>⌘K</kbd></button>
-     <button className={cx('lq-ai',ai&&'is-on')} onClick={()=>setAi(!ai)} aria-label="Open Copilot" aria-pressed={ai}><MessageSquareText size={16}/><span>Ask AI</span></button>
+     {!live&&<button className={cx('lq-ai',ai&&'is-on')} onClick={()=>setAi(!ai)} aria-label="Open Copilot" aria-pressed={ai}><MessageSquareText size={16}/><span>Ask AI</span></button>}
      <div className="top-pop" data-popover><button className="lq-new" aria-label="Quick create" aria-expanded={menu==='create'} disabled={role==='Viewer'} onClick={()=>toggleMenu('create')}><Plus size={17}/><span>New</span></button>{menu==='create'&&<div className="popup"><div className="popup-label">Create</div><button onClick={openCreate}><Users size={16}/> New {t.lead.toLowerCase()}</button>{links.some(l=>l.id==='telecalling')&&<button onClick={()=>go('telecalling')}><AudioLines size={16}/> Start a call</button>}{links.some(l=>l.id==='calendar')&&<button onClick={()=>go('calendar','new')}><CalendarDays size={16}/> Schedule appointment</button>}{links.some(l=>l.id==='quotes')&&<button onClick={()=>go('quotes','new')}><FileText size={16}/> Create quotation</button>}{links.some(l=>l.id==='tasks')&&<button onClick={()=>go('tasks','new')}><ListTodo size={16}/> Create task</button>}</div>}</div>
      <div className="top-pop" data-popover><button className="lq-round bell" title="Notifications" aria-label="Notifications" aria-expanded={menu==='notifications'} onClick={()=>toggleMenu('notifications')}><Bell size={18}/>{(bell?bell.unread>0:notifications.some(n=>!n.read))&&<i className="lq-dot"/>}</button>{menu==='notifications'&&bell&&<div className="popup notice-popup"><div className="popup-label">Notifications <button className="text-link" disabled={!bell.unread} onClick={bell.readAll}>Mark all read</button></div>{bell.loading?<p role="status">Loading…</p>:bell.error?<p role="alert">Could not load notifications.</p>:bell.items.length?bell.items.map(n=><button key={n.id} type="button" className={'notice-item'+(n.readAt?'':' unread')} onClick={()=>{if(!n.readAt)bell.read(n.id);if(n.linkType==='task'&&n.linkId){setMenu('');go('tasks',n.linkId)}}}><strong>{n.title}</strong>{n.body&&<small>{n.body}</small>}</button>):<p>No notifications yet.</p>}</div>}{menu==='notifications'&&!bell&&<div className="popup notice-popup"><div className="popup-label">Notifications <button className="text-link" onClick={state.readNotifications}>Mark all read</button></div>{notifications.map(n=><p key={n.id} className={!n.read?'unread':''}>{n.message}</p>)}</div>}</div>
-     <div className="top-pop" data-popover><button className="profile-trigger" title="User profile" aria-label="User profile" onClick={()=>toggleMenu('profile')}><Avatar name={live?.session.user.name??'Aarav Mehta'}/></button>{menu==='profile'&&<div className="popup"><div className="popup-label">{live?.session.user.name??'Aarav Mehta'} · {role}</div><button onClick={()=>{state.toggleTheme();setMenu('')}}>{theme==='light'?<Moon size={16}/>:<Sun size={16}/>} {theme==='light'?'Dark':'Light'} theme</button><button onClick={()=>{go('settings');setMenu('')}}><Settings size={16}/> Settings and appearance</button><div className="popup-label">Favourites</div>{favs.length?d.leads.filter(l=>favs.includes(l.id)).slice(0,4).map(l=><button key={l.id} onClick={()=>openLead(l.id)}><Star size={14}/>{l.name}</button>):<p>Star a lead to pin it here.</p>}<div className="popup-label">Help</div><button onClick={()=>{setDemo(true);setMenu('')}} aria-label="Open product walkthrough"><RiPlayCircleLine size={16}/> Product walkthrough</button><button onClick={()=>setMenu('help')}><CircleHelp size={16}/> Shortcuts</button>{live?live.session.orgs.length>1&&<label className="profile-role">Workspace<select aria-label="Switch workspace" value={live.session.org.slug} onChange={e=>{setMenu('');void switchOrg(e.target.value)}}>{live.session.orgs.map(o=><option key={o.id} value={o.slug}>{o.name}</option>)}</select></label>:<label className="profile-role">Demo role<select aria-label="Switch demo role" value={role} onChange={e=>{state.setRole(e.target.value);setMenu('')}}>{[...new Set(['Owner','Admin','Manager','Executive','Viewer','Super Admin',role])].map(r=><option key={r}>{r}</option>)}</select></label>}{live?<button disabled={signOut.isPending} onClick={()=>{setMenu('');signOut.mutate()}}><Contact size={16}/> Sign out</button>:<button onClick={()=>{setMenu('');setAuth(true)}}><Contact size={16}/> Sign-in and onboarding</button>}</div>}</div>
+     <div className="top-pop" data-popover><button className="profile-trigger" title="User profile" aria-label="User profile" onClick={()=>toggleMenu('profile')}><Avatar name={live?.session.user.name??'Aarav Mehta'}/></button>{menu==='profile'&&<div className="popup"><div className="popup-label">{live?.session.user.name??'Aarav Mehta'} · {role}</div><button onClick={()=>{state.toggleTheme();setMenu('')}}>{theme==='light'?<Moon size={16}/>:<Sun size={16}/>} {theme==='light'?'Dark':'Light'} theme</button><button onClick={()=>{go('settings');setMenu('')}}><Settings size={16}/> Settings and appearance</button><div className="popup-label">Favourites</div>{favs.length?d.leads.filter(l=>favs.includes(l.id)).slice(0,4).map(l=><button key={l.id} onClick={()=>openLead(l.id)}><Star size={14}/>{l.name}</button>):<p>Star a lead to pin it here.</p>}<div className="popup-label">Help</div>{!live&&<button onClick={()=>{setDemo(true);setMenu('')}} aria-label="Open product walkthrough"><RiPlayCircleLine size={16}/> Product walkthrough</button>}<button onClick={()=>setMenu('help')}><CircleHelp size={16}/> Shortcuts</button>{live?live.session.orgs.length>1&&<label className="profile-role">Workspace<select aria-label="Switch workspace" value={live.session.org.slug} onChange={e=>{setMenu('');void switchOrg(e.target.value)}}>{live.session.orgs.map(o=><option key={o.id} value={o.slug}>{o.name}</option>)}</select></label>:<label className="profile-role">Demo role<select aria-label="Switch demo role" value={role} onChange={e=>{state.setRole(e.target.value);setMenu('')}}>{[...new Set(['Owner','Admin','Manager','Executive','Viewer','Super Admin',role])].map(r=><option key={r}>{r}</option>)}</select></label>}{live?<button disabled={signOut.isPending} onClick={()=>{setMenu('');signOut.mutate()}}><Contact size={16}/> Sign out</button>:<button onClick={()=>{setMenu('');setAuth(true)}}><Contact size={16}/> Sign-in and onboarding</button>}</div>}</div>
     </div>
    </header>
    {currentGroup&&currentGroup.items.length>1&&<nav className="lq-subnav" aria-label={currentGroup.name+' pages'}>{currentGroup.items.map(([id,label,Icon])=><button type="button" key={id} className="lq-subtab" aria-current={id===navLoc?'page':undefined} onClick={()=>goLink(id)}><Icon size={14}/>{config?.navAliases?.[id]||labels[id]||label}</button>)}</nav>}
@@ -229,7 +231,7 @@ export function Shell(){
   {demo&&<DemoWalkthrough step={demoStep} onStepChange={setDemoStep} onClose={()=>setDemo(false)} go={go}/>}
   {editor&&<LeadEditor record={editor==='edit'?lead:undefined} onClose={()=>setEditor('')} onSave={id=>{setEditor('');openLead(id)}}/>}
   {auth&&<Auth onClose={()=>{setAuth(false);go('dashboard')}}/>}
-  {ai&&<Copilot key={w.id} onClose={()=>setAi(false)} recordId={record||undefined}/>}
+  {ai&&!live&&<Copilot key={w.id} onClose={()=>setAi(false)} recordId={record||undefined}/>}
   {toast&&<NotificationViewport position="bottom-right" className="max-[760px]:bottom-24"><Notification key={noticeId} status="information" role="status" title={toast} dismissible autoDismissDuration={3600} closeLabel="Dismiss notification" onDismiss={()=>setToast('')}/></NotificationViewport>}
  </div>
 }
