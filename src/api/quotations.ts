@@ -16,6 +16,7 @@ export type LearnedStyle = Res<'quoteLearnStyle'>
 export type QuoteAction = Req<'quoteAction'>['action']
 export type ReadResult = Res<'quoteReadReference'>
 export type UsablePrice = Res<'priceSearch'>['items'][number]
+export type KnowledgePreview = Res<'knowledgeRead'>
 
 const STATES:Record<ApiQuote['state'],QuoteState> = {draft:'Draft',pending_approval:'Pending approval',approved:'Approved',sent:'Sent',accepted:'Accepted',rejected:'Rejected',revision_requested:'Revision requested'}
 const rupees = (paise:number) => paise/100
@@ -48,6 +49,9 @@ const toPriceInput = (p:PriceItem):PriceInput => ({
  length:p.length||null,width:p.width||null,tierRatesPaise:Object.fromEntries(Object.entries(p.tierRates??{}).map(([k,v])=>[k,paise(v)])),
 })
 
+/** Price items loaded into the price book screen. The server searches all of them when a quotation is priced. */
+export const PRICE_LIMIT = 5000
+
 export const PHOTO = /\.(png|jpe?g|webp)$/i
 /** Longest side sent for reading: enough for handwriting, a fraction of a phone photo's size. */
 const PHOTO_SIDE = 2000
@@ -71,7 +75,7 @@ export function useLiveQuotes(){
  const setup = useQuery({queryKey:[...unitKey,'quotes','setup'],enabled,queryFn:()=>api<QuotationSetup>('GET',`${base}/quotation/setup`)})
  // shortcut: the register searches and counts the latest 500 quotations in the browser; page on the server (as leads do) past that.
  const list = useQuery({queryKey:[...unitKey,'quotes','list'],enabled,queryFn:()=>allPages<ApiQuote>(`${base}/quotes`,{},500)})
- const prices = useQuery({queryKey:[...unitKey,'quotes','prices'],enabled,queryFn:()=>allPages<ApiPrice>(`${base}/price-items`,{},1000)})
+ const prices = useQuery({queryKey:[...unitKey,'quotes','prices'],enabled,queryFn:()=>allPages<ApiPrice>(`${base}/price-items`,{},PRICE_LIMIT)})
  if(!live) return null
  const run = async<T,>(work:Promise<T>) => {try{return await work}finally{await client.invalidateQueries({queryKey:unitKey})}}
  return {
@@ -99,6 +103,7 @@ export function useLiveQuotes(){
    }
    return fresh.length
   })()),
+  deletePrice:(item:PriceItem) => run(api('DELETE',`${base}/price-items/${item.id}`,{ifMatch:item.version})),
   approvePrices:(items:PriceItem[]) => run((async()=>{
    for(let i=0;i<items.length;i+=8)await Promise.all(items.slice(i,i+8).map(p=>api('POST',`${base}/price-items/${p.id}/approve`,{ifMatch:p.version})))
   })()),
@@ -121,6 +126,18 @@ export function useLiveQuotes(){
    const r = await api<Res<'quoteAssist'>>('POST',`${base}/quotation/assistant/propose`,{body:{instructions,draft:toApiDraft(draft),packageIndex}})
    return {changes:r.changes,questions:r.questions,draft:withImages(r.draft as QuoteDraft,draft.template.logoData,draft.property?.image)}
   },
+  agent:async(message:string,history:Req<'quoteAgent'>['history'],draft:QuoteDraft,packageIndex:number) => {
+   const r = await api<Res<'quoteAgent'>>('POST',`${base}/quotation/assistant/agent`,{body:{message,history,draft:toApiDraft(draft),packageIndex}})
+   return {...r,draft:r.draft?withImages(r.draft as QuoteDraft,draft.template.logoData,draft.property?.image):null}
+  },
+  knowledge:(q:string) => api<Res<'knowledgeList'>>('GET',`${base}/quotation/knowledge`,{query:q?{q}:{}}),
+  readKnowledge:async(file:File) => {
+   const photo = PHOTO.test(file.name)
+   const data = await asBase64(photo?await smallPhoto(file):file)
+   return api<KnowledgePreview>('POST',`${base}/quotation/knowledge/read`,{body:{fileName:photo?file.name.replace(PHOTO,'.jpg'):file.name,data}})
+  },
+  saveKnowledge:(d:KnowledgePreview) => api<Res<'knowledgeSave'>>('POST',`${base}/quotation/knowledge`,{body:{name:d.name.trim(),kind:d.kind,customerName:d.customerName.trim(),text:d.text.trim()}}),
+  deleteKnowledge:(id:string) => api('DELETE',`${base}/quotation/knowledge/${id}`),
   learn:(samples:{name:string;text:string}[]) => api<LearnedStyle>('POST',`${base}/quotation/assistant/learn`,{body:{samples}}),
   uploadImage:async(file:File) => api<Res<'brandImageUpload'>>('POST',`${base}/files`,{body:{fileName:file.name,data:await asBase64(file)}}),
   /** Approved prices that fit a text, supplier catalogues included. */

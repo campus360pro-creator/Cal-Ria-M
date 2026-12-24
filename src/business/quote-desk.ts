@@ -2,7 +2,7 @@
 import {useLiveLeads} from '../api/leads'
 import {useLiveQuotes,type QuoteAction} from '../api/quotations'
 import type {CustomerType,PriceItem,Quote,QuoteDraft} from './contracts'
-import {approvePrices,current,importPrices,manageQuotation,pricesService,quoteService,saveApprovalRules,saveQuoteRules,useBusiness} from './model'
+import {approvePrices,current,deletePrice,importPrices,manageQuotation,pricesService,quoteService,saveApprovalRules,saveQuoteRules,useBusiness} from './model'
 import {simulatedQuoteAssistant} from './quote-assistant'
 import {DEFAULT_CUSTOMER_TYPES,DEMO_PROFILE,type RulesProfile} from './quote-themes'
 import {categoryDiscountOf} from './quote-pricing'
@@ -33,7 +33,7 @@ export function useQuoteDesk(){
   manage:async(quote:Quote,action:'archive'|'restore'|'delete'|'duplicate')=>action==='duplicate'
    ?live.save(undefined,copyOf(quote,'',live.setup?.profile.customerTypes),'Copied from '+quote.number)
    :void await live.act(quote,action),
-  saveRules:live.saveRules,savePrice:live.savePrice,addPrices:live.addPrices,approvePrices:live.approvePrices,
+  saveRules:live.saveRules,savePrice:live.savePrice,addPrices:live.addPrices,approvePrices:live.approvePrices,deletePrice:live.deletePrice,
   propose:async(...[instructions,draft,packageIndex]:[string,QuoteDraft,number,QuoteDraft['template'][]?,PriceItem[]?])=>live.assist(instructions,draft,packageIndex),
  }
  return {
@@ -49,6 +49,7 @@ export function useQuoteDesk(){
   saveRules:async(rules:{ownerAbove:number;explainBelowCost:boolean})=>saveApprovalRules(scope,rules),
   savePrice:(item:PriceItem,isNew:boolean,approve:boolean)=>pricesService.save(scope,{...item,status:approve?'Approved':'Pending'},isNew?undefined:item.version),
   addPrices:async(items:PriceItem[],source:string,approve=false)=>importPrices(scope,items.map(item=>({...item,source})),approve),
+  deletePrice:async(item:PriceItem)=>deletePrice(scope,item.id),
   approvePrices:async(items:PriceItem[])=>approvePrices(scope,items.map(p=>p.id)),
   propose:async(instructions:string,draft:QuoteDraft,packageIndex:number,templates:QuoteDraft['template'][]=[],prices:PriceItem[]=b.prices)=>({...await simulatedQuoteAssistant.propose({instructions,draft,packageIndex,prices,templates}),questions:[] as string[]}),
  }

@@ -7,11 +7,9 @@ import type {QuotationProfile} from '../api/quotations'
 
 /** The document looks. Each is a set of rules in app/quote-themes.css and a branch in quote-export.tsx; add one in all three places. */
 export const THEMES:{key:QuoteTheme;name:string;description:string;serif?:boolean;design?:boolean}[]=[
- {key:'starlight',name:'Starlight studio',description:'Night-sky header, serif headings, plum table',design:true},
- {key:'greenfield',name:'Greenfield',description:'Logo and address on top, green table, signature lines',design:true},
- {key:'teal',name:'Teal services',description:'Service table, beige band, prepared-by signature',design:true},
- {key:'redcorner',name:'Red corner',description:'Red and dark corners, boxed table and totals',design:true},
- {key:'orange',name:'Orange studio',description:'Orange title pill, service table with total row',design:true},
+ {key:'simple',name:'Simple',description:'Business name, logo and the tables. GST column optional',design:true},
+ {key:'prestige',name:'Prestige',description:'Navy header, Bill To card, payment and terms boxes',design:true},
+ {key:'offer',name:'Blend',description:'Colour-striped letterhead, supply and erection table, materials list',design:true},
  {key:'classic',name:'Classic',description:'Accent line on top, light table'},
  {key:'modern',name:'Modern',description:'Coloured header block, soft rows'},
  {key:'ledger',name:'Ledger',description:'Full grid, like a tax invoice'},
@@ -20,14 +18,17 @@ export const THEMES:{key:QuoteTheme;name:string;description:string;serif?:boolea
  {key:'minimal',name:'Minimal',description:'Black on white, thin lines'},
 ]
 
-/** The five template designs, which have their own layouts (quote-layouts.tsx and quote-layout-pdf.ts). */
+/** The themes that have their own layouts (quote-layouts.tsx and quote-layout-pdf.ts). */
 export const DESIGNS=THEMES.filter(t=>t.design)
-export type DesignKey='starlight'|'greenfield'|'teal'|'redcorner'|'orange'
-export const designOf=(key?:QuoteTheme)=>DESIGNS.find(t=>t.key===key)?.key as DesignKey|undefined
+export type DesignKey='simple'|'prestige'|'offer'
+/** A look that no longer exists (an older quotation) is shown as Simple. */
+export const designOf=(key?:QuoteTheme)=>(key&&!THEMES.some(t=>t.key===key)?'simple':DESIGNS.find(t=>t.key===key)?.key) as DesignKey|undefined
 
-/** Fonts found on most computers; downloads use the nearest built-in face. */
-export const FONTS=[['arial','Arial'],['calibri','Calibri'],['georgia','Georgia'],['times','Times New Roman'],['verdana','Verdana']] as const
-export const TEXT_SIZES=[1.1,1,0.9,0.8,0.7]
+
+/** Data attributes and the table width that move parts of the page (quote-themes.css). */
+export const layoutProps=(layout:QuoteTemplate['layout'])=>({
+ 'data-al-name':layout?.name,'data-al-customer':layout?.customer,'data-al-table':layout?.table,'data-al-totals':layout?.totals,'data-al-wording':layout?.wording,
+})
 
 /** Text colour that stays readable on the chosen accent. */
 export function onAccent(color:string){
@@ -35,8 +36,9 @@ export function onAccent(color:string){
  return 0.2126*r+0.7152*g+0.0722*b>0.4?'#14161c':'#ffffff'
 }
 
-export function withTheme(template:QuoteTemplate,key:QuoteTheme):QuoteTemplate{
- const theme=THEMES.find(t=>t.key===key)??THEMES[0]
+/** `key` may be a removed look on an older record; it becomes Simple. */
+export function withTheme(template:QuoteTemplate,key:string):QuoteTemplate{
+ const theme=THEMES.find(t=>t.key===key)??THEMES.find(t=>t.key==='simple')!
  return {...template,theme:theme.key,typeface:theme.serif?'Serif':'Sans'}
 }
 
@@ -69,7 +71,7 @@ export function profileTemplate(p:QuotationProfile,org:string):QuoteTemplate{
 export function withCurrentRules(draft:QuoteDraft,p:QuotationProfile):QuoteDraft{
  const t=profileTemplate(p,draft.template.businessName??'')
  return {...draft,categoryDiscount:categoryDiscountOf(p.customerTypes,draft.customerType),
-  template:{...draft.template,logoFileId:t.logoFileId,logoData:undefined,watermark:t.watermark,taxConditions:t.taxConditions,exclusiveTerms:t.exclusiveTerms}}
+  template:{...draft.template,businessName:p.businessName||draft.template.businessName,businessContact:t.businessContact,phone:t.phone,email:t.email,taxId:t.taxId,logoFileId:t.logoFileId,logoData:undefined,watermark:t.watermark,taxConditions:t.taxConditions,exclusiveTerms:t.exclusiveTerms}}
 }
 
 /** Rules as the demo keeps them: the logo is in the browser, not a stored file. */
@@ -87,7 +89,9 @@ export const DEMO_PROFILE:RulesProfile={
 export function withDemoRules(draft:QuoteDraft,p:RulesProfile):QuoteDraft{
  const {enabled,position,scale,opacity}=p.watermark,marked=enabled&&!!p.logoData
  return {...draft,categoryDiscount:categoryDiscountOf(p.customerTypes,draft.customerType),
-  template:{...draft.template,logoData:p.logoData,logoFileId:null,watermark:marked?{fileId:'demo-logo',position,scale,opacity}:null,watermarkData:marked?p.logoData:undefined,
+  template:{...draft.template,
+   ...(p.businessName&&{businessName:p.businessName,logoName:p.businessName}),...(p.contact&&{businessContact:p.contact}),
+   ...(p.phone&&{phone:p.phone}),...(p.email&&{email:p.email}),...(p.taxId&&{taxId:p.taxId}),logoData:p.logoData,logoFileId:null,watermark:marked?{fileId:'demo-logo',position,scale,opacity}:null,watermarkData:marked?p.logoData:undefined,
    taxConditions:p.taxConditions.enabled&&p.taxConditions.text||undefined,exclusiveTerms:p.exclusiveTerms.enabled&&p.exclusiveTerms.text||undefined}}
 }
 

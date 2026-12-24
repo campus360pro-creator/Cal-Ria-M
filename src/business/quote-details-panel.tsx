@@ -12,6 +12,7 @@ import type {QuoteDraft,QuoteLine,QuotePackage} from './contracts'
 import {calculate} from './model'
 import type {QuoteDesk} from './quote-desk'
 import {inr,PackageComparison} from './quote-document'
+import {ArrangeControls} from './quote-arrange'
 import {listed,type LiveQuotes} from '../api/quotations'
 import {withCurrentRules,withDemoRules} from './quote-themes'
 import {NewerPrices,PriceSources} from './quote-price-sources'
@@ -69,7 +70,10 @@ export function QuoteDetailsPanel({desk,draft,pkg,change,selectPackage,pickCusto
    <NumberField label="Discount on the whole quotation (%)" minValue={0} maxValue={100} value={draft.discount} onChange={value=>set({discount:Number.isFinite(value)?value:0})}/>
    <Switch isSelected={draft.round} onChange={round=>change(d=>({...d,round}))}>Round to the nearest rupee</Switch>
    </div></AccordionItem></Accordion>
-   {(desk.live?.setup||desk.b.quoteRules)&&<div><Button size="small" variant="ghost" onClick={()=>change(d=>desk.live?.setup?withCurrentRules(d,desk.live.setup.profile):withDemoRules(d,desk.b.quoteRules!))}>Apply current rules</Button><p>Updates the logo, watermark, tax and exclusive wording and category discount to what Rules says now.</p></div>}
+   {(desk.live?.setup||desk.b.quoteRules)&&<div><Button size="small" variant="secondary" onClick={()=>change(d=>desk.live?.setup?withCurrentRules(d,desk.live.setup.profile):withDemoRules(d,desk.b.quoteRules!))}>Apply current rules</Button><p>Updates the logo, watermark, tax and exclusive wording and category discount to what Rules says now.</p></div>}
+  </div></section>
+  <section className="qs-row"><div className="qs-body">
+   <Accordion variant="separated" indicator="plus"><AccordionItem id="arrange" title="Move and align" description="Name, customer, table and totals"><ArrangeControls draft={draft} change={change}/></AccordionItem></Accordion>
   </div></section>
   <section className="qs-row"><div className="qs-body">
    <h3>Payment and follow-up</h3>
@@ -82,7 +86,7 @@ export function QuoteDetailsPanel({desk,draft,pkg,change,selectPackage,pickCusto
    {draft.packages.length>1&&<Input label="Option name" value={pkg.name} onChange={name=>change(d=>({...d,packages:d.packages.map(p=>p.id===pkg.id?{...p,name}:p)}),true)}/>}
    <div className="flex flex-wrap gap-2">
     <Button size="small" variant="secondary" disabled={draft.packages.length>=3} onClick={()=>{const name=['Economy','Standard','Premium'].find(x=>!draft.packages.some(p=>p.name===x))??'Alternative';change(d=>({...d,packages:[...d.packages,{...structuredClone(pkg),id:uid(),name}]}));selectPackage(draft.packages.length)}}>Add another option</Button>
-    {draft.packages.length>1&&<Button size="small" variant="ghost" onClick={()=>{change(d=>({...d,packages:d.packages.filter(p=>p.id!==pkg.id)}));selectPackage(Math.max(0,index-1))}}>Remove this option</Button>}
+    {draft.packages.length>1&&<Button size="small" variant="secondary" onClick={()=>{change(d=>({...d,packages:d.packages.filter(p=>p.id!==pkg.id)}));selectPackage(Math.max(0,index-1))}}>Remove this option</Button>}
    </div>
    {draft.packages.length>1&&<details><summary>Compare options</summary><PackageComparison draft={draft}/></details>}
   </div></section>

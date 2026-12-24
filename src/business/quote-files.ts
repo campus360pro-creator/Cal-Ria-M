@@ -1,7 +1,8 @@
 import {amountInWords,calculate,lineAmounts} from './quote-pricing'
 import {designOf,onAccent} from './quote-themes'
+import {wordOf} from './quote-wording'
 import {exportDesignPDF} from './quote-layout-pdf'
-import {footerLines,headerLines,itemsTotal,totalRows,WATERMARK_AT} from './quote-identity'
+import {footerLines,headerLines,itemsTotal,printedTerms,totalRows,WATERMARK_AT} from './quote-identity'
 import type {QuoteDraft,QuotePackage,QuoteTheme} from './contracts'
 
 export interface ExportDocument {draft:QuoteDraft;pkg:QuotePackage;brand:string;number:string}
@@ -17,9 +18,9 @@ function content({draft,pkg,brand,number}:ExportDocument){
   name,title:draft.title||template.header,subtitle:[template.header,number,pkg.name].join(' / '),
   details:[
    ...headerLines(template),
-   'Prepared for: '+draft.customer,
+   draft.customer&&wordOf(draft,'preparedFor','Prepared for')+': '+draft.customer,
    draft.customerDetails,
-   'Valid through: '+draft.validUntil,
+   draft.validUntil&&wordOf(draft,'validThrough','Valid through')+': '+draft.validUntil,
    draft.property&&[draft.property.projectName,'Unit '+draft.property.unitName,draft.property.area+' '+draft.property.measure,draft.property.configuration].filter(Boolean).join(' / '),
    draft.requirements
   ].filter((value):value is string=>!!value),
@@ -30,9 +31,9 @@ function content({draft,pkg,brand,number}:ExportDocument){
    return [...(item.section&&item.section!==pkg.lines[index-1]?.section?[item.section]:[]),[
     [item.description,item.specification,item.hsn&&'HSN '+item.hsn,item.optional?'Optional (not in the total)':''].filter(Boolean).join('\n'),
     sized?`${item.quantity} x ${item.length} x ${item.width}\n= ${Number((item.quantity*item.length!*item.width!).toFixed(3))} ${item.unit}`:item.quantity+' '+item.unit,
-    item.rate===null?'Confirm rate':currency.format(item.rate),
+    item.rate===null?'':currency.format(item.rate),
     ...(discounted?[item.discount?`${item.discount}%\n-${currency.format(amounts.discount)}`:'-']:[]),
-    ...(template.showTax?[item.tax===null?'Confirm GST':item.tax+'%']:[]),
+    ...(template.showTax?[item.tax===null?'':item.tax+'%']:[]),
     item.rate===null?'-':currency.format(amounts.amount),
    ]]
   }),
@@ -46,7 +47,7 @@ function content({draft,pkg,brand,number}:ExportDocument){
    ...(draft.advance?[['Advance',money(totals.advance)],['Balance',money(totals.due)]]:[]),
   ],
   words:amountInWords(totals.total),
-  closing:[['Payment schedule',draft.milestones],['Warranty',pkg.warranty],['Terms and conditions',draft.terms],['Tax and conditions',template.taxConditions],['Exclusive terms',template.exclusiveTerms],['Notes',draft.notes],['Bank details',template.bankDetails]].filter((row):row is [string,string]=>!!row[1]),
+  closing:[['Payment schedule',draft.milestones],['Warranty',pkg.warranty],['Terms and conditions',printedTerms(draft)],['Tax and conditions',template.taxConditions],['Exclusive terms',template.exclusiveTerms],['Notes',draft.notes],['Bank details',template.bankDetails]].filter((row):row is [string,string]=>!!row[1]),
   footer:[template.footer,template.signature].filter(Boolean),
   pageFooter:footerLines(template).join('   |   '),
  }
@@ -79,11 +80,9 @@ type Look={band:boolean;centred:boolean;grid:boolean;plain:boolean;filledTotal:b
 /** What each on-screen theme (app/quote-themes.css) becomes in a downloaded file. */
 const LOOKS:Record<QuoteTheme,Look>={
  // Word keeps each design's colour and heading style; the PDF reproduces the full layout.
- starlight:{band:true,centred:false,grid:true,plain:false,filledTotal:false},
- greenfield:{band:false,centred:true,grid:false,plain:false,filledTotal:true},
- teal:{band:false,centred:false,grid:true,plain:false,filledTotal:true},
- redcorner:{band:false,centred:true,grid:true,plain:true,filledTotal:false},
- orange:{band:true,centred:false,grid:true,plain:false,filledTotal:false},
+ offer:{band:false,centred:true,grid:true,plain:true,filledTotal:false},
+ simple:{band:true,centred:true,grid:true,plain:false,filledTotal:false},
+ prestige:{band:true,centred:false,grid:false,plain:false,filledTotal:true},
  classic:{band:false,centred:false,grid:false,plain:false,filledTotal:false},
  modern:{band:true,centred:false,grid:false,plain:false,filledTotal:false},
  ledger:{band:false,centred:false,grid:true,plain:false,filledTotal:false},
@@ -91,7 +90,7 @@ const LOOKS:Record<QuoteTheme,Look>={
  bold:{band:true,centred:false,grid:false,plain:false,filledTotal:true},
  minimal:{band:false,centred:false,grid:false,plain:true,filledTotal:false},
 }
-const DESIGN_COLOURS:Record<string,string>={starlight:'#33425a',greenfield:'#35804a',teal:'#1b4440',redcorner:'#d10000',orange:'#e0651c'}
+const DESIGN_COLOURS:Record<string,string>={prestige:'#0b2d39',offer:'#0070c0'}
 const WATERMARK_SIDE=1200
 export const watermarkImage=({watermark:w,watermarkData}:QuoteDraft['template'])=>w?documentImage(watermarkData,w.opacity/100,WATERMARK_SIDE):null
 const INK='#25283b',LINE='#cdd3e0'
@@ -101,7 +100,7 @@ export async function exportPDF(input:ExportDocument){
  if(design)return exportDesignPDF(input,design)
  const [{jsPDF},{autoTable}]=await Promise.all([import('jspdf'),import('jspdf-autotable')])
  const model=content(input),{template}=input.draft
- const look=LOOKS[template.theme??'classic'],accent=template.theme==='minimal'?INK:template.color,font=template.typeface==='Serif'?'times':'helvetica'
+ const look=LOOKS[template.theme??'classic']??LOOKS.simple,accent=template.theme==='minimal'?INK:template.color,font=template.typeface==='Serif'?'times':'helvetica'
  const pdf=new jsPDF({format:template.paper.toLowerCase(),unit:'mm'})
  const margin=template.margin||16,pageWidth=pdf.internal.pageSize.getWidth(),pageHeight=pdf.internal.pageSize.getHeight(),width=pageWidth-2*margin
  pdf.setFont(font,'normal')
@@ -198,7 +197,7 @@ export async function exportPDF(input:ExportDocument){
 export async function exportWord(input:ExportDocument){
  const {Document,Packer,Paragraph,TextRun,Table,TableCell,TableRow,WidthType,HeadingLevel,ImageRun,AlignmentType,BorderStyle,ShadingType,Header,Footer,HorizontalPositionRelativeFrom,HorizontalPositionAlign,VerticalPositionRelativeFrom}=await import('docx')
  const model=content(input),{template}=input.draft
- const look=LOOKS[template.theme??'classic'],accent=template.theme==='minimal'?INK:DESIGN_COLOURS[designOf(template.theme)??'']??template.color
+ const look=LOOKS[template.theme??'classic']??LOOKS.simple,accent=template.theme==='minimal'?INK:DESIGN_COLOURS[designOf(template.theme)??'']??template.color
  const hex=(color:string)=>color.slice(1)
  type Align=(typeof AlignmentType)[keyof typeof AlignmentType]
  const align:Align=look.centred?AlignmentType.CENTER:AlignmentType.LEFT

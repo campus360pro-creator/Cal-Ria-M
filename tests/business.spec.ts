@@ -104,7 +104,7 @@ for(const industry of industries){
  })
 }
 
-test('price approval and template versions feed the quotation editor',async({page},info)=>{
+test('approved prices feed the quotation editor',async({page},info)=>{
  await page.goto('/#quotes/price-books')
  await page.getByRole('button',{name:'Add price item'}).click()
  await page.getByLabel('Item name').fill('On-site consultation')
@@ -113,17 +113,8 @@ test('price approval and template versions feed the quotation editor',async({pag
  await page.getByLabel('Tax percentage').fill('18')
  await page.getByRole('button',{name:'Approve price'}).click()
  await expect(page.getByText('On-site consultation',{exact:true})).toBeVisible()
- await page.goto('/#quotes/templates')
- await page.getByRole('button',{name:'New template'}).click()
- await page.getByLabel('Template name').fill('Site proposal')
- await page.getByRole('button',{name:'Approve and activate'}).click()
- await expect(page.getByRole('button',{name:/Site proposal Active/})).toBeVisible()
- if(process.env.CRM_BUSINESS_SCREENSHOTS){await page.locator('main').evaluate(el=>el.scrollTo(0,0));await page.screenshot({path:info.outputPath('template-designer.png')})}
  await page.goto('/#quotes/new')
- await page.getByRole('button',{name:'Use a template',exact:true}).click()
- await page.getByRole('button',{name:/^See all .* templates$/}).click()
- await page.getByRole('button',{name:'Interiors and renovation',exact:true}).click()
- await page.getByRole('button',{name:'Use Interiors and renovation',exact:true}).click()
+ await page.getByRole('button',{name:'Blank document',exact:true}).click()
  await page.getByRole('button',{name:'Add from price list'}).click()
  await page.getByRole('menuitem',{name:/On-site consultation/}).click()
  await expect(page.locator('.quote-paper .paper-total')).toContainText('4,130.00')
