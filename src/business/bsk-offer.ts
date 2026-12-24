@@ -1,7 +1,7 @@
 import {uid} from '../crm'
 import type {QuoteDraft,QuoteLine,QuotePackage} from './contracts'
 import {blankLine} from './model'
-import {amountInWords,calculate} from './quote-pricing'
+import {amountInWords,calculate,lineAmounts} from './quote-pricing'
 import {BSK_PRODUCTS,cableProduct,type BskProduct} from './bsk-products'
 
 /** The Blend theme (stored as "offer"): its fixed wording, the reading of a short typed or handwritten request, and the figures both renderers print. */
@@ -25,12 +25,16 @@ export const words=(amount:number)=>'Rupees '+amountInWords(amount).replace(/ ru
  .replace(/(Twenty|Thirty|Forty|Fifty|Sixty|Seventy|Eighty|Ninety) (One|Two|Three|Four|Five|Six|Seven|Eight|Nine)\b/g,'$1-$2').replace(/(Thousand|Lakh|Crore) ((?:One|Two|Three|Four|Five|Six|Seven|Eight|Nine) Hundred)(?= Only)/,'$1 and $2')
 
 export const supplyRate=(l:QuoteLine)=>(l.rate??0)-(l.erectionRate??0)
+/** A line at one of its rates, sheet size included, before discount. */
+export const amountAt=(l:QuoteLine,rate:number|null)=>lineAmounts({...l,rate}).gross
+/** The rest of the quantity of a line priced by size: "x 8 x 4 = 416". */
+export const sizeText=(l:QuoteLine)=>l.length&&l.width?`x ${l.length} x ${l.width} = ${plain.format(l.quantity*l.length*l.width)}`:''
 
 /** Everything the table and its totals show. The grand total is the quotation's own. */
 export function offerFigures(draft:QuoteDraft,pkg:QuotePackage){
  const items=pkg.lines.filter(l=>l.section!==CHARGES&&!l.optional),charges=pkg.lines.filter(l=>l.section===CHARGES&&!l.optional)
  const split=items.some(l=>!!l.erectionRate),totals=calculate(draft,pkg)
- const supply=items.reduce((sum,l)=>sum+l.quantity*supplyRate(l),0),erection=items.reduce((sum,l)=>sum+l.quantity*(l.erectionRate??0),0)
+ const supply=items.reduce((sum,l)=>sum+amountAt(l,supplyRate(l)),0),erection=items.reduce((sum,l)=>sum+amountAt(l,l.erectionRate??0),0)
  const sections=[...new Set(items.map(l=>l.section??''))]
  const rows=items.map(l=>{
   const group=sections.indexOf(l.section??''),index=items.filter(x=>(x.section??'')===(l.section??'')).indexOf(l)
@@ -42,7 +46,7 @@ export function offerFigures(draft:QuoteDraft,pkg:QuotePackage){
   const rates=[...new Set(items.filter(l=>l.tax).map(l=>l.tax))]
   after.push([rates.length===1?`GST (@${rates[0]}%)`:'GST',totals.tax])
  }
- for(const c of charges)after.push([c.description,c.quantity*(c.rate??0)])
+ for(const c of charges)after.push([c.description,amountAt(c,c.rate)])
  return {items,charges,split,rows,supply,erection,after,total:totals.total,net:after.length>0}
 }
 

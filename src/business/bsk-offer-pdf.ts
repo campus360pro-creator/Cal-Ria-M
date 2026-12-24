@@ -1,7 +1,7 @@
 import type {jsPDF as PDF} from 'jspdf'
 import type {CellDef,RowInput} from 'jspdf-autotable'
 import {documentImage,watermarkImage,type ExportDocument} from './quote-files'
-import {BSK,materialRows,offerDate,offerFigures,plain,STRIPES,supplyRate,termLines,words} from './bsk-offer'
+import {amountAt,BSK,materialRows,offerDate,offerFigures,plain,sizeText,STRIPES,supplyRate,termLines,words} from './bsk-offer'
 import {headerLines,WATERMARK_AT} from './quote-identity'
 import {wordOf} from './quote-wording'
 
@@ -68,7 +68,7 @@ export async function exportBskPDF({draft,pkg,brand,number}:ExportDocument){
   y=(pdf as PDF&{lastAutoTable:{finalY:number}}).lastAutoTable.finalY
  }
  const columns=f.split?9:6
- const widths=f.split?[0.054,0.252,0.08,0.066,0.1,0.119,0.103,0.113,0.113]:[0.065,0.46,0.09,0.098,0.151,0.136]
+ const widths=f.split?[0.054,0.252,0.08,0.066,0.1,0.119,0.103,0.113,0.113]:f.items.some(sizeText)?[0.065,0.38,0.09,0.178,0.151,0.136]:[0.065,0.46,0.09,0.098,0.151,0.136]
  const width=W-margin.left-margin.right
  const columnStyles=Object.fromEntries(widths.map((w,i)=>[i,{cellWidth:width*w,halign:i>3?'right' as const:'left' as const}]))
  const head:RowInput[]=f.split?[
@@ -85,8 +85,8 @@ export async function exportBskPDF({draft,pkg,brand,number}:ExportDocument){
   font(10.5);const details=l.specification?pdf.splitTextToSize(l.specification,inner) as string[]:[]
   described.set(rows.length,{title:title.join('\n'),details:details.join('\n')})
   const supply=supplyRate(l),erection=l.erectionRate??0
-  rows.push([no,{content:[...title,...details].map(()=>' ').join('\n')},l.unit,plain.format(l.quantity),plain.format(supply),plain.format(l.quantity*supply),
-   ...(f.split?[plain.format(erection),plain.format(l.quantity*erection),plain.format(l.quantity*(l.rate??0))]:[])])
+  rows.push([no,{content:[...title,...details].map(()=>' ').join('\n')},l.unit,[plain.format(l.quantity),sizeText(l).replace(' =','\n=')].filter(Boolean).join(' '),plain.format(supply),plain.format(amountAt(l,supply)),
+   ...(f.split?[plain.format(erection),plain.format(amountAt(l,erection)),plain.format(amountAt(l,l.rate))]:[])])
  }
  const bold=(content:string,extra:object={}):CellDef=>({content,styles:{fontStyle:'bold',halign:'right',...extra}})
  const total=(label:string,value:number,strong=true,color='#000000'):RowInput=>[{content:label,colSpan:columns-1,styles:{halign:'right',fontStyle:strong?'bold':'normal'}},{content:plain.format(value),styles:{halign:'right',fontStyle:strong?'bold':'normal',textColor:color}}]

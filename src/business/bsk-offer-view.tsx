@@ -13,7 +13,7 @@ import type {QuoteDraft,QuoteLine,QuotePackage} from './contracts'
 import {blankLine} from './model'
 import {PaperNumber,PaperText} from './paper-fields'
 import type {PaperEdit} from './quote-document'
-import {BSK,materialRows,offerDate,offerFigures,plain,STRIPES,supplyRate,termLines,withMaterial,words,type MaterialRow} from './bsk-offer'
+import {amountAt,BSK,materialRows,offerDate,offerFigures,plain,sizeText,STRIPES,supplyRate,termLines,withMaterial,words,type MaterialRow} from './bsk-offer'
 
 /** The Blend theme on screen; bsk-offer-pdf.ts draws the same page for the download. */
 export function BskDocument({brand,number:quoteNumber,draft,pkg,edit,thumbnail}:{brand:string;number:string;draft:QuoteDraft;pkg:QuotePackage;edit?:PaperEdit;thumbnail?:boolean}){
@@ -29,8 +29,8 @@ export function BskDocument({brand,number:quoteNumber,draft,pkg,edit,thumbnail}:
   const supply=supplyRate(l),erection=l.erectionRate??0
   const number=(label:string,value:number,save:(value:number)=>void)=><td className="bsk-num">{edit?<PaperNumber label={label} max={1e11} value={value} onChange={v=>save(v??0)}/>:plain.format(value)}</td>
   return <>
-   {number('Supply rate of '+l.description,supply,v=>update(l.id,{rate:v+erection}))}<td className="bsk-num">{plain.format(l.quantity*supply)}</td>
-   {f.split&&<>{number('Erection rate of '+l.description,erection,v=>update(l.id,{erectionRate:v||undefined,rate:supply+v}))}<td className="bsk-num">{plain.format(l.quantity*erection)}</td><td className="bsk-num">{plain.format(l.quantity*(l.rate??0))}</td></>}
+   {number('Supply rate of '+l.description,supply,v=>update(l.id,{rate:v+erection}))}<td className="bsk-num">{plain.format(amountAt(l,supply))}</td>
+   {f.split&&<>{number('Erection rate of '+l.description,erection,v=>update(l.id,{erectionRate:v||undefined,rate:supply+v}))}<td className="bsk-num">{plain.format(amountAt(l,erection))}</td><td className="bsk-num">{plain.format(amountAt(l,l.rate))}</td></>}
   </>
  }
  const total=(label:string,value:number,strong=false)=><tr key={label} className={cx('bsk-total',strong&&'bsk-strong')}><td colSpan={columns-1}>{label}</td><td className="bsk-num">{plain.format(value)}</td></tr>
@@ -72,7 +72,7 @@ export function BskDocument({brand,number:quoteNumber,draft,pkg,edit,thumbnail}:
        <td>{no}{edit&&<button type="button" className="paper-remove" aria-label={'Remove '+l.description} onClick={()=>setLines(lines=>lines.filter(x=>x.id!==l.id),false)}><RiDeleteBinLine size={12} aria-hidden/></button>}</td>
        <td>{edit?<><PaperText label="Item description" value={l.description} onChange={description=>update(l.id,{description})} placeholder="Item" maxLength={500} className="bsk-bold"/><PaperText label="Long description" value={l.specification} onChange={specification=>update(l.id,{specification})} placeholder="Add a description" maxLength={2000}/></>:<><strong>{l.description}</strong><p className="bsk-pre">{l.specification}</p></>}</td>
        <td>{edit?<PaperText label="Unit" value={l.unit} onChange={unit=>update(l.id,{unit})} placeholder="Nos" maxLength={30}/>:l.unit}</td>
-       <td>{edit?<PaperNumber max={1e9} label={'Quantity of '+l.description} value={l.quantity} onChange={quantity=>update(l.id,{quantity:quantity??0})}/>:plain.format(l.quantity)}</td>
+       <td>{edit?<PaperNumber max={1e9} label={'Quantity of '+l.description} value={l.quantity} onChange={quantity=>update(l.id,{quantity:quantity??0})}/>:plain.format(l.quantity)}{sizeText(l)&&<small> {sizeText(l)}</small>}</td>
        {amounts(l)}
       </tr>
      </Fragment>)}

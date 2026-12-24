@@ -1,5 +1,6 @@
 import {expect,test} from '@playwright/test'
 import {calculate,lineAmounts,priceFor,repriced} from '../src/business/quote-pricing'
+import {offerFigures} from '../src/business/bsk-offer'
 import type {PriceItem,QuoteDraft,QuoteLine} from '../src/business/contracts'
 
 const line=(patch:Partial<QuoteLine>):QuoteLine=>({id:'l',description:'x',specification:'',quantity:1,unit:'nos',rate:0,discount:0,tax:0,optional:false,priceSource:'',...patch})
@@ -40,4 +41,12 @@ test('a customer type gets its fixed price or its discount, and typed rates stay
  // The category percentage is taken once, from the quotation, and not on the fixed category price.
  expect(after.categoryDiscount).toEqual({key:'wholesale',name:'Wholesale',percent:3})
  expect(calculate(after,after.packages[0])).toMatchObject({itemDiscount:0,categoryDiscount:150})
+})
+
+test('the Blend theme bills boards by the sheet, like every other theme',()=>{
+ const board=line({quantity:13,length:8,width:4,rate:66}),laminate=line({id:'m',quantity:7,rate:1580})
+ const f=offerFigures(draft({}),pkg(board,laminate))
+ expect([f.supply,f.erection,f.total]).toEqual([38516,0,38516])
+ const split=offerFigures(draft({}),pkg({...board,erectionRate:6}))
+ expect([split.supply,split.erection,split.total]).toEqual([24960,2496,27456])
 })
