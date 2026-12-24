@@ -1828,6 +1828,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/business-units/{unitId}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent activity across the unit (dashboard)
+         * @description Newest timeline entries (notes, calls, stage changes, follow-ups, quotes, payments) of leads the caller may see, with the lead id and name. Newest first, keyset cursor. 404 for a unit the caller cannot see.
+         */
+        get: operations["recentActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pipeline, source, team and task figures for a period
+         * @description Computed on request for the last `days` days (default 30, max 365) with the previous period for comparison. Counts only records inside the caller's data scope; ownerUserId narrows further. Money is whole paise. Spend and cost per lead are not included: campaigns are not connected yet.
+         */
+        get: operations["analytics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/memory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the approved sources of this business
+         * @description Keyword search (contains, case-insensitive) over voice knowledge in use, approved price items, approved catalogue versions and approved, sent or accepted quotations. Returns titles and short excerpts, never a whole document. Each kind needs view permission on its own module; kinds the caller may not read are listed in hiddenKinds. No vector search yet.
+         */
+        get: operations["memory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/business-units/{unitId}/voice/setup": {
         parameters: {
             query?: never;
@@ -10984,6 +11044,211 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    recentActivity: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            type: "note" | "call" | "email" | "whatsapp" | "sms" | "follow_up_scheduled" | "follow_up_done" | "stage_change" | "assignment" | "document" | "qualification" | "quote" | "visit" | "booking" | "payment" | "system";
+                            subject: string;
+                            body: string | null;
+                            actorUserId: string | null;
+                            /** @enum {string} */
+                            actorType: "member" | "customer" | "system" | "ai";
+                            relatedType: string | null;
+                            relatedId: string | null;
+                            /** Format: date-time */
+                            occurredAt: string;
+                            /** Format: uuid */
+                            leadId: string;
+                            leadName: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    analytics: {
+        parameters: {
+            query?: {
+                days?: number;
+                ownerUserId?: string;
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        from: string;
+                        /** Format: date-time */
+                        to: string;
+                        days: number;
+                        totals: {
+                            newLeads: number;
+                            previousNewLeads: number;
+                            openLeads: number;
+                            openValuePaise: number;
+                            wonLeads: number;
+                            wonValuePaise: number;
+                            lostLeads: number;
+                            winRatePercent: number | null;
+                        };
+                        stages: {
+                            /** Format: uuid */
+                            stageId: string;
+                            name: string;
+                            category: string;
+                            leads: number;
+                            valuePaise: number;
+                        }[];
+                        sources: {
+                            sourceId: string | null;
+                            name: string;
+                            leads: number;
+                            won: number;
+                            wonValuePaise: number;
+                        }[];
+                        owners: {
+                            ownerUserId: string | null;
+                            leads: number;
+                            won: number;
+                            wonValuePaise: number;
+                            openValuePaise: number;
+                        }[];
+                        funnel: {
+                            created: number;
+                            progressed: number;
+                            won: number;
+                        };
+                        tasks: {
+                            open: number;
+                            overdue: number;
+                            completedInPeriod: number;
+                        };
+                        quotes: {
+                            created: number;
+                            sent: number;
+                            accepted: number;
+                            acceptedValuePaise: number;
+                        };
+                        communication: {
+                            type: string;
+                            count: number;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    memory: {
+        parameters: {
+            query?: {
+                q?: string;
+                kind?: "knowledge" | "price" | "catalogue" | "quote";
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "knowledge" | "price" | "catalogue" | "quote";
+                            title: string;
+                            detail: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        hiddenKinds: ("knowledge" | "price" | "catalogue" | "quote")[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             /** @description Any other error */
             default: {
                 headers: {

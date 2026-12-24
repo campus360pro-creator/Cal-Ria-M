@@ -12,6 +12,7 @@ import {LiveQualification} from './qualification-live'
 import {CallDesk} from './call-desk'
 import {CallsOverview} from './calls-overview'
 import {LiveProjectsPage} from './projects-live'
+import {LiveBusinessMemory} from './memory-live'
 import {assistantService,callingService,change,current,memorySources,qualificationService,saveBusinessSettings,saveCampaign,taskSeed,useBusiness} from './model'
 import type {CallLanguage,OwnerExchange,QualificationStatus} from './contracts'
 import {inr} from './quote-document'
@@ -148,6 +149,10 @@ export function OwnerAssistant(){
 }
 
 export function BusinessMemory(){
+ return useLive()?<LiveBusinessMemory/>:<DemoBusinessMemory/>
+}
+
+function DemoBusinessMemory(){
  const {b,workspace}=useBusiness(),[query,setQuery]=useState('')
  const sources=memorySources(b,workspace)
  return <div className="business-page"><Heading title="Business memory" description="Tenant-local approved sources and reference documents." actions={<button className="button" onClick={()=>navigate('knowledge')}>Manage documents and test a question <ArrowRight size={15}/></button>}/><Section title="Workspace sources"><div className="business-form"><input aria-label="Search business memory" placeholder="Search approved sources…" value={query} onChange={e=>setQuery(e.target.value)}/>{sources.filter(s=>s.title.toLowerCase().includes(query.toLowerCase())).map((s,i)=><article className="business-list-row" key={i}><div><strong>{s.title}</strong><small>{s.type} · Workspace only</small></div><button className="button" onClick={()=>navigate(s.ref)}><FileText size={14}/> Open source</button></article>)}</div></Section></div>

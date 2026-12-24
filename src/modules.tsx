@@ -20,6 +20,10 @@ import { navigate } from "./business/ui";
 import { downloadFromApi } from "./api/shell";
 import { LIVE_SORTS, LIVE_STATUSES, useBookingChoices, useLiveOps, useLiveRow, useLiveRows, useLiveTaskRange, useTaskWorkload, type LiveOps } from "./api/ops";
 import { useLiveLeads } from "./api/leads";
+import { useLiveAnalytics } from "./api/insights";
+import { useUnitMembers } from "./api/members";
+import { useLive } from "./api/session";
+import { LIVE_PERIODS, LiveAnalyticsView, analyticsRows } from "./analytics-live";
 import { ApiError } from "./api/client";
 
 const LIVE_PAGES = ["contacts", "companies", "tasks", "calendar", "catalog", "bookings", "payments"];
@@ -427,6 +431,11 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
   const active = rows.find(row => row.id === viewId) ?? linked;
   const target = rows.find(row => row.id === deleteId);
   const isReport = page === "marketing" || page === "analytics";
+  // Signed in, Analytics is computed by the API from the unit's records; Marketing stays local until campaigns are connected.
+  const signedIn = Boolean(useLive());
+  const liveReport = signedIn && page === "analytics";
+  const report = useLiveAnalytics(liveReport, Number(period) || 30);
+  const unitMembers = useUnitMembers();
   const isList = page !== "calendar" && page !== "analytics";
   const fields = fieldSetup(collection, owners, data);
   const columnNames = (columns[collection] || []).map(key => ({ key, label: fields.find(field => field.key === key)?.label || ({ customer: "Customer", booking: "Booking", total: "Total", balance: "Outstanding" })[key as "customer" | "booking" | "total" | "balance"] || key }));
@@ -483,15 +492,15 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
   return <section className="op-page">
     {(page === "contacts" || page === "companies") && <div className="segmented" role="group" aria-label="Customer type"><button aria-pressed={page === "contacts"} onClick={() => navigate("contacts")}>People</button><button aria-pressed={page === "companies"} onClick={() => navigate("companies")}>Companies</button></div>}
     <header className="op-title"><div><h1>{title}</h1><p>{descriptions[page]}</p></div><div className="op-actions">
-      {isReport && <select aria-label="Report period" value={period} onChange={event => { setPeriod(event.target.value); setPart(0); }}><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="">All time</option></select>}
-      {(isList || page === "analytics") && <button className="op-button" onClick={() => { const request = live && page !== "analytics" ? live.exportRequest(liveCollection, { query, status: filter, scope, sort }, route === "overdue" ? "true" : undefined) : null; if (request) downloadFromApi(request.path, request.query); else csv(page, page === "analytics" ? campaigns : sorted); }}><ArrowDownToLine size={15}/> Export</button>}
+      {isReport && <select aria-label="Report period" value={period} onChange={event => { setPeriod(event.target.value); setPart(0); }}>{liveReport ? LIVE_PERIODS.map(([value, label]) => <option key={value} value={value}>{label}</option>) : <><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="">All time</option></>}</select>}
+      {(isList || page === "analytics") && <button className="op-button" onClick={() => { const request = live && page !== "analytics" ? live.exportRequest(liveCollection, { query, status: filter, scope, sort }, route === "overdue" ? "true" : undefined) : null; if (request) downloadFromApi(request.path, request.query); else if (liveReport) { if (report.data) downloadCsv("analytics.csv", analyticsRows(report.data, id => unitMembers?.nameOf(id) ?? "Unassigned")); } else csv(page, page === "analytics" ? campaigns : sorted); }} disabled={liveReport && !report.data}><ArrowDownToLine size={15}/> Export</button>}
       {page !== "analytics" && !readOnly && <button className="op-button op-primary" onClick={() => create()}><Plus size={16}/> New {itemName.toLowerCase()}</button>}
     </div></header>
     {page === "marketing" && <nav className="op-tabs" aria-label="Marketing views">{["Campaigns", "Integrations"].map(tab => <button key={tab} aria-pressed={marketingTab === tab} onClick={() => setMarketingTab(tab)} className={"op-tab " + (marketingTab === tab ? "active" : "")}>{tab}</button>)}</nav>}
     {isReport && marketingTab !== "Integrations" && <>
       {period && <label className="op-comparison"><input type="checkbox" checked={compare} onChange={event => setCompare(event.target.checked)}/> Compare with prior period</label>}
-      <Analytics campaigns={campaigns} people={people.filter(person => inPeriod(person.created))} conversations={data.inbox.filter(conversation => inPeriod(conversation.date))}/>
-      {compare && period && <div className="op-panel op-insight"><strong>Previous {period} days</strong><p>{previousCampaigns.reduce((sum, row) => sum + Number(row.leads), 0)} leads · {rupees(previousCampaigns.reduce((sum, row) => sum + Number(row.amount), 0))} spend</p></div>}
+      {liveReport ? (report.data ? <LiveAnalyticsView data={report.data} compare={compare}/> : report.isError ? <Empty>Analytics could not be loaded. Try again in a moment.</Empty> : <Empty>Loading analytics…</Empty>) : <Analytics campaigns={campaigns} people={people.filter(person => inPeriod(person.created))} conversations={data.inbox.filter(conversation => inPeriod(conversation.date))}/>}
+      {compare && period && !liveReport && <div className="op-panel op-insight"><strong>Previous {period} days</strong><p>{previousCampaigns.reduce((sum, row) => sum + Number(row.leads), 0)} leads · {rupees(previousCampaigns.reduce((sum, row) => sum + Number(row.amount), 0))} spend</p></div>}
     </>}
     {page === "marketing" && marketingTab === "Integrations" && <IntegrationSetup readOnly={readOnly} rows={data.integrations} update={change => update("integrations", change)} notify={notify}/>}
     {page === "calendar" && <Calendar rows={rows} onRange={live ? setRange : undefined} view={row => setViewId(row.id)} create={date => { if (!readOnly) create(date); }} move={readOnly ? undefined : (id, date) => { const row = rows.find(r => r.id === id); if (!row || row.date === date) return; if (live) { void live.move(row, date).then(() => notify(`${row.title || itemName} moved to ${formatDay(date)}`), e => notify(errorText(e))); return; } update(collection, list => list.map(r => r.id === id ? { ...r, date } : r)); notify(`${row.title || itemName} moved to ${formatDay(date)}`); }}/>}

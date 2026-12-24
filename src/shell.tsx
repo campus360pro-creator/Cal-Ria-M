@@ -53,7 +53,7 @@ const navigation=[
 ] as const
 const parentModule:Record<string,string>={qualification:'leads',telecalling:'voice',projects:'tasks','owner-assistant':'inbox',memory:'knowledge','legacy-quotes':'quotes'}
 /** Pages whose records come from and are saved to the API when signed in. */
-const CONNECTED_PAGES=['dashboard','leads','deals','contacts','companies','tasks','calendar','qualification','quotes','telecalling','voice','settings','admin','catalog','bookings','payments','projects']
+const CONNECTED_PAGES=['dashboard','leads','deals','contacts','companies','tasks','calendar','qualification','quotes','telecalling','voice','settings','admin','catalog','bookings','payments','projects','analytics','memory']
 const studios=['intelligence','research','agents','voice','automation','knowledge']
 const settings=['settings','admin','platform']
 const administrativePages=[{id:'settings',label:'Business settings',icon:Settings},{id:'admin',label:'Administration',icon:Building2},{id:'commercial',label:'Subscription and usage',icon:CircleDollarSign},{id:'security-controls',label:'Security and data',icon:ShieldCheck}]
