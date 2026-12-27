@@ -67,7 +67,8 @@ export function AppearancePanel(){
    <div className="ap-preview-bars" aria-hidden>{[38,52,44,70,58,84,64].map((h,i)=><i key={i} style={{blockSize:h+'%'}} className={i===5?'is-hot':''}/>)}</div>
    <div className="ap-preview-pills"><span>Site visit</span><span>Negotiation</span></div>
    <input className="ap-preview-input" aria-label="Preview input" defaultValue="Ananya Rao"/>
-   <Button className="w-full">New enquiry</Button>
+   <span className="ap-preview-button" aria-hidden>Button style sample</span>
+   <p className="text-caption-1-semibold text-text-tertiary">Preview only: nothing here creates or saves a record.</p>
    <p className="text-body-2-regular text-text-tertiary">Change a setting and the whole CRM follows.</p>
   </aside>
  </div>

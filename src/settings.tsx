@@ -345,7 +345,7 @@ function SettingsContent({ page }: { page: string }) {
             patch(current => ({
               ...current,
               stages: editingStage === null ? [...current.stages, name] : current.stages.map(stage => stage === editingStage ? name : stage),
-              leads: editingStage === null ? current.leads : current.leads.map(item => item.stage === editingStage ? { ...item, stage: name } : item)
+              leads: editingStage === null ? current.leads : current.leads.map(item => ({ ...item, stage: item.stage === editingStage ? name : item.stage, reached: item.reached?.map(stage => stage === editingStage ? name : stage) }))
             }));
             save({}, `${name} stage saved`);
             setEditingStage(null);
@@ -755,7 +755,7 @@ export function Auth({ onClose, initial = "signin" }: { onClose: () => void; ini
           if (password !== form.get("confirm")) return setStatus("The two passwords must match.");
           nav("signin");
         } else {
-          if (offline) { if (!DEMO) return setStatus(NO_SERVER); notify("Signed in to the offline demo"); return onClose(); }
+          if (offline) return setStatus(`You are not signed in. ${NO_SERVER}${DEMO ? " Close this window to keep using the sample data." : ""}`);
           void live(async () => openWorkspaceWithUnit(await api<Session>("POST", "/v1/auth/login", { body: { email, password } })), () => { notify("Signed in"); onClose(); });
         }
       }}>

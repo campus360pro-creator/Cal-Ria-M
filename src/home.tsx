@@ -4,6 +4,7 @@ import {RiPhoneFill,RiAddLine,RiArrowRightUpLine,RiArrowRightLine,RiCalendarLine
 import {Button} from '@/components/base/buttons/button'
 import {money,owners,plural,templates,useCRM} from './crm'
 import {business,taskSeed} from './business/model'
+import {qualifiedLeads} from './report-figures'
 import {day} from './operations-data'
 import {useQuery} from '@tanstack/react-query'
 import {api} from './api/client'
@@ -45,6 +46,8 @@ export function Home({go,openLead,create,onAI}:{go:(page:string,id?:string)=>voi
   const weeks=(f:(l:typeof d.leads[number])=>number)=>Array.from({length:8},(_,i)=>{const s=now-(8-i)*WEEK,e=s+WEEK;return all.filter(l=>{const x=+new Date(l.created);return x>=s&&x<e}).reduce((n,l)=>n+f(l),0)})
   const b=business(local,w),tasks=taskRows??taskSeed(local,w)
   const called=new Set(b.calls.map(c=>c.leadId))
+  // Same period rule as Analytics, so the two counts agree.
+  const qualified=qualifiedLeads(all.filter(l=>l.created.slice(0,10)>=day(-range)&&l.created.slice(0,10)<=day()),d.stages,b.qualifications,w.industry).length
   const callNext=[...open].sort((x,y)=>Number(called.has(x.id))-Number(called.has(y.id))||y.intent-x.intent).slice(0,5)
   const todayAll=tasks.filter(x=>x.date===day()&&x.status!=='Done')
   const soon=tasks.filter(x=>x.date>day()&&x.status!=='Done').sort((a,b)=>a.date.localeCompare(b.date))
@@ -54,7 +57,7 @@ export function Home({go,openLead,create,onAI}:{go:(page:string,id?:string)=>voi
   const activity:{id:string;text:string;date:string;lead:{id:string;name:string}}[]=feed?feed.map(a=>({id:a.id,text:a.body?`${a.subject}: ${a.body}`:a.subject,date:a.occurredAt,lead:{id:a.leadId,name:a.leadName}})):all.flatMap(l=>l.activity.slice(0,2).map(a=>({...a,lead:l}))).sort((x,y)=>y.date.localeCompare(x.date)).slice(0,6)
   const team=people.map(o=>({name:o,count:d.leads.filter(l=>l.owner===o).length,won:won.filter(l=>l.owner===o).reduce((n,l)=>n+l.value,0)})).sort((x,y)=>y.won-x.won)
   const delta=prev.length?Math.round((inRange.length-prev.length)/prev.length*100):0
-  return {agendaToday,todayCount:todayAll.length,last,inRange,open,won,weeks,callNext,today,overdue,activity,team,delta,calls:b.calls.filter(c=>+new Date(c.date)>=cut).length,called}
+  return {qualified,agendaToday,todayCount:todayAll.length,last,inRange,open,won,weeks,callNext,today,overdue,activity,team,delta,calls:b.calls.filter(c=>+new Date(c.date)>=cut).length,called}
  },[d,local,people,taskRows,feed,w,range,owner])
  const hour=new Date().getHours(),greet=hour<12?'Good morning':hour<17?'Good afternoon':'Good evening'
  const kpis=[
@@ -107,6 +110,7 @@ export function Home({go,openLead,create,onAI}:{go:(page:string,id?:string)=>voi
 
    <section className="hm-card" aria-labelledby="hm-pipe">
     <div className="hm-card-head"><h3 id="hm-pipe">Pipeline</h3><button type="button" className="hm-link" onClick={()=>go('deals')}>Board <RiArrowRightLine size={14}/></button></div>
+    {!live&&<p data-testid="home-qualified"><button type="button" className="hm-link" onClick={()=>go('qualification','qualified')}>Qualified in last {range} days: <strong>{m.qualified}</strong></button></p>}
     <ul className="hm-stages">{d.stages.map((s,i)=>{const items=d.leads.filter(l=>l.stage===s);return <li key={s}>
      <span className="hm-stage-name">{s}</span>
      <span className="hm-stage-bar"><i style={{inlineSize:`${Math.max(items.length/stageMax*100,4)}%`,animationDelay:`${i*70}ms`}}/></span>

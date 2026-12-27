@@ -14,7 +14,8 @@ import {
   Printer, Search, Send, Settings2, X
 } from "lucide-react";
 import { downloadCsv, money as rupees, owners as sharedOwners, templates, uid, useCRM, isSeedWorkspace } from "./crm";
-import {leadFigures} from "./report-figures";
+import {leadFigures, qualifiedLeads} from "./report-figures";
+import {isRuled} from "./domain-rules";
 import {useBusiness} from "./business/model";
 import {channels,day,dateKey,timeLabel,record,seedOperations,type LocalRecord,type OpsData,type Person} from "./operations-data";
 import "./modules.css";
@@ -30,6 +31,8 @@ import { ApiError } from "./api/client";
 import { contactErrors, type ContactErrors } from "./validation/contact";
 import { FieldError, invalidProps } from "./validation/field-error";
 
+/** The example campaigns that ship with the demo. Their spend and results are never the workspace's own. */
+const isSampleCampaign = (row: LocalRecord) => /^campaign-[abc]$/.test(row.id);
 const LIVE_PAGES = ["contacts", "companies", "tasks", "calendar", "catalog", "bookings", "payments"];
 const errorText = (e: unknown) => e instanceof ApiError ? e.display : e instanceof Error ? e.message : "Something went wrong. Try again.";
 
@@ -451,8 +454,8 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
   const liveReport = signedIn && page === "analytics";
   const report = useLiveAnalytics(liveReport, Number(period) || 30);
   const { workspace, data: records, b } = useBusiness();
+  const ruled = isRuled(workspace.industry);
   const sample = isSeedWorkspace(workspace.id);
-  const qualifiedIds = new Set(b.qualifications.filter(item => item.status === "Qualified").map(item => item.leadId));
   const unitMembers = useUnitMembers();
   const isList = page !== "calendar" && page !== "analytics";
   const fields = fieldSetup(collection, owners, data);
@@ -485,7 +488,10 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
   const editorData = live && collection === "payments" ? { ...data, bookings: bookingChoices } : data;
   const inPeriod = (date?: string) => !period || (!!date && date.slice(0, 10) >= day(-Number(period)) && date.slice(0, 10) <= day());
   const periodLeads = people.filter(person => inPeriod(person.created));
-  const figures = page === "analytics" ? leadFigures(periodLeads, records.stages, qualifiedIds) : undefined;
+  const figures = page === "analytics" ? { ...leadFigures(periodLeads, records.stages, new Set()), qualified: qualifiedLeads(periodLeads.map(person => ({ ...person, stage: person.stage || "" })), records.stages, b.qualifications, workspace.industry).length } : undefined;
+  // Spend on the Analytics page is the workspace's own; example campaigns are shown apart from it.
+  const sampleCampaigns = ruled ? campaigns.filter(isSampleCampaign) : [];
+  const ownCampaigns = ruled && page === "analytics" ? campaigns.filter(row => !isSampleCampaign(row)) : campaigns;
   const previousLeads = period ? people.filter(person => { const date = (person.created || "").slice(0, 10); return date >= day(-2 * Number(period)) && date < day(-Number(period)); }) : [];
   const render = (row: LocalRecord, key: string) => {
     const value = raw(row, key);
@@ -521,8 +527,9 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
     {isReport && marketingTab !== "Integrations" && <>
       {!liveReport && (sample || campaigns.some(row => row.id.startsWith("campaign-"))) && <p className="business-warning" role="note">Sample data: this demo includes example {page === "analytics" ? "records and campaign spend" : "campaigns"}, not real results.</p>}
       {period && <label className="op-comparison"><input type="checkbox" checked={compare} onChange={event => setCompare(event.target.checked)}/> Compare with prior period</label>}
-      {liveReport ? (report.data ? <LiveAnalyticsView data={report.data} compare={compare}/> : report.isError ? <Empty>Analytics could not be loaded. Try again in a moment.</Empty> : <Empty>Loading analytics…</Empty>) : <Analytics figures={figures} campaigns={campaigns} people={periodLeads} conversations={data.inbox.filter(conversation => inPeriod(conversation.date))}/>}
-      {compare && period && !liveReport && <div className="op-panel op-insight"><strong>Previous {period} days</strong><p>{figures ? previousLeads.length : previousCampaigns.reduce((sum, row) => sum + Number(row.leads), 0)} leads · {rupees(previousCampaigns.reduce((sum, row) => sum + Number(row.amount), 0))} spend</p></div>}
+      {liveReport ? (report.data ? <LiveAnalyticsView data={report.data} compare={compare}/> : report.isError ? <Empty>Analytics could not be loaded. Try again in a moment.</Empty> : <Empty>Loading analytics…</Empty>) : <Analytics figures={figures} campaigns={ownCampaigns} people={periodLeads} conversations={data.inbox.filter(conversation => inPeriod(conversation.date))}/>}
+      {!liveReport && page === "analytics" && sampleCampaigns.length > 0 && <section className="op-panel op-insight" aria-label="Sample campaign data"><strong>Sample campaign data, not your results</strong><p>{rupees(sampleCampaigns.reduce((sum, row) => sum + Number(row.amount), 0))} example spend for {sampleCampaigns.reduce((sum, row) => sum + Number(row.leads), 0)} example leads. It is not included in the figures above.</p></section>}
+      {compare && period && !liveReport && <div className="op-panel op-insight"><strong>Previous {period} days</strong><p>{figures ? previousLeads.length : previousCampaigns.reduce((sum, row) => sum + Number(row.leads), 0)} leads · {rupees(previousCampaigns.filter(row => !ruled || page !== "analytics" || !isSampleCampaign(row)).reduce((sum, row) => sum + Number(row.amount), 0))} spend{ruled && page === "marketing" && previousCampaigns.some(isSampleCampaign) ? " (includes sample data)" : ""}</p></div>}
     </>}
     {page === "marketing" && marketingTab === "Integrations" && <IntegrationSetup readOnly={readOnly} rows={data.integrations} update={change => update("integrations", change)} notify={notify}/>}
     {page === "calendar" && <Calendar rows={rows} onRange={live ? setRange : undefined} view={row => setViewId(row.id)} create={date => { if (!readOnly) create(date); }} move={readOnly ? undefined : (id, date) => { const row = rows.find(r => r.id === id); if (!row || row.date === date) return; if (live) { void live.move(row, date).then(() => notify(`${row.title || itemName} moved to ${formatDay(date)}`), e => notify(errorText(e))); return; } update(collection, list => list.map(r => r.id === id ? { ...r, date } : r)); notify(`${row.title || itemName} moved to ${formatDay(date)}`); }}/>}
@@ -535,7 +542,7 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
       {sorted.length ? <div className="op-table-wrap"><table className="op-table">
         <thead><tr>{[{ key: "title", label: "Name" }, ...columnNames].map(column => <th key={column.key} aria-sort={sort.field === column.key ? sort.ascending ? "ascending" : "descending" : "none"}><button disabled={!sortable(column.key)} onClick={() => setSort(current => ({ field: column.key, ascending: current.field === column.key ? !current.ascending : true }))}>{column.label} {sort.field === column.key && <ChevronDown size={12} className={sort.ascending ? "op-ascending" : ""}/>}</button></th>)}<th>Actions</th></tr></thead>
         <tbody>{sorted.slice(pageIndex * 10, pageIndex * 10 + 10).map(row => <tr key={row.id}>
-          <td><button className="op-record-link" onClick={() => setViewId(row.id)}>{collection === "contacts" && <Avatar size="sm" color="blue" initials={initials(row.title)} aria-hidden="true"/>}{collection === "companies" && <Building2 size={15}/>} {row.title}</button></td>
+          <td><button className="op-record-link" onClick={() => setViewId(row.id)}>{collection === "contacts" && <Avatar size="sm" color="blue" initials={initials(row.title)} aria-hidden="true"/>}{collection === "companies" && <Building2 size={15}/>} {row.title}</button>{ruled && collection === "marketing" && isSampleCampaign(row) && <Chip variant="subtle" color="neutral">Sample</Chip>}</td>
           {columnNames.map(column => <td key={column.key}>{render(row, column.key)}</td>)}
           <td><div className="op-actions">{collection === "tasks" && row.status !== "Done" && !readOnly && <button className="op-icon" title={"Complete " + row.title} onClick={() => {
             if (live) { void live.complete(row).then(() => notify("Task completed."), e => notify(errorText(e))); return; }
@@ -575,7 +582,13 @@ export function Modules({ page, route="", openLead }: { page: string; route?: st
   // Example campaigns belong to the built-in demo only, never to a signed-in or newly created workspace.
   const standard = isSeedWorkspace(workspaceId) ? seeded : { ...seeded, marketing: [] };
   // Live: list rows are fetched by the page itself; here only the company choices for the People editor.
-  const data: OpsData = live ? { ...standard, contacts: [], companies: live.companyNames.map(name => record(name, name)), tasks: [] } : { ...standard, ...(source.extra.ops as OpsData | undefined) };
+  const stored = source.extra.ops as OpsData | undefined;
+  // Once customers have been edited they are saved, so leads added afterwards are joined to the saved list here.
+  // What the user deleted or renamed stays that way.
+  const removed = new Set((source.extra.removedCustomers as string[] | undefined) ?? []);
+  const contacts = stored?.contacts && industry !== "real" ? [...stored.contacts, ...standard.contacts.filter(row => !removed.has(row.leadId) && !stored.contacts.some(item => item.leadId === row.leadId))] : stored?.contacts;
+  const companies = stored?.companies && industry !== "real" ? [...stored.companies, ...standard.companies.filter(row => !removed.has(row.title) && !stored.companies.some(item => item.title === row.title))] : stored?.companies;
+  const data: OpsData = live ? { ...standard, contacts: [], companies: live.companyNames.map(name => record(name, name)), tasks: [] } : { ...standard, ...stored, ...(contacts && { contacts }), ...(companies && { companies }) };
   // Template custom fields have no API yet, so they are not offered for live records.
   const customFields = live ? [] : source.fields.map(field => ({
     key: "custom:" + field.id, label: field.label, choices: field.options, required: field.required,
@@ -586,7 +599,12 @@ export function Modules({ page, route="", openLead }: { page: string; route?: st
     if (readOnly) return;
     patch(current => {
       const other = (current.extra.ops as OpsData | undefined) || {};
-      return { ...current, extra: { ...current.extra, ops: { ...other, [collection]: change(other[collection] || standard[collection] || []) } } };
+      const before = (collection === "contacts" || collection === "companies" ? data[collection] : other[collection] || standard[collection]) || [];
+      const after = change(before);
+      const key = (row: LocalRecord) => collection === "contacts" ? row.leadId : row.title;
+      const kept = new Set(after.map(key));
+      const gone = collection === "contacts" || collection === "companies" ? before.map(key).filter(value => value && !kept.has(value)) : [];
+      return { ...current, extra: { ...current.extra, ...(gone.length && { removedCustomers: [...((current.extra.removedCustomers as string[] | undefined) ?? []), ...gone] }), ops: { ...other, [collection]: after } } };
     });
   };
   const aliases = (source.extra.settings as { navAliases?: Record<string, string> } | undefined)?.navAliases;

@@ -43,7 +43,9 @@ const funnel=(page:Page,name:string)=>page.locator('.op-report',{hasText:'Lead f
 
 test('the report and company list follow the workspace\'s own records',async({page})=>{
  await oneLeadWorkspace(page)
+ await page.waitForLoadState('networkidle')
  await page.goto('/#analytics')
+ await expect(page.getByRole('heading',{name:'Analytics',level:1})).toBeVisible({timeout:30000})
  for(const name of ['Leads','Qualified','Conversions'])await expect(funnel(page,name)).toHaveText('1',{timeout:30000})
  await expect(page.getByText('Sample data:')).toHaveCount(0)
  await page.goto('/#companies')
@@ -53,7 +55,9 @@ test('the report and company list follow the workspace\'s own records',async({pa
  // Back to a built-in workspace: its sample figures are labelled and the QA lead does not follow.
  await page.evaluate(k=>{const saved=JSON.parse(localStorage.getItem(k)!);saved.state.workspaceId=saved.state.workspaces[0].id;localStorage.setItem(k,JSON.stringify(saved))},stored)
  await page.reload()
+ await page.waitForLoadState('networkidle')
  await page.goto('/#analytics')
+ await expect(page.getByRole('heading',{name:'Analytics',level:1})).toBeVisible()
  await expect(page.getByText('Sample data:')).toBeVisible()
  await expect(funnel(page,'Leads')).not.toHaveText('63')
 })

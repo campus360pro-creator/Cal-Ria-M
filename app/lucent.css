@@ -662,3 +662,7 @@
 .dark .app-shell.lq [role=tab] .text-accent-700,.dark .app-shell.lq [role=tab].text-accent-700{color:var(--color-accent-300)}
 .app-shell .react-flow__attribution{background:var(--color-background-primary-default)}
 .app-shell .react-flow__attribution a{color:var(--color-text-secondary)}
+
+.ap-preview-button{display:block;text-align:center;padding:9px 14px;border-radius:var(--ui-radius);background:var(--color-accent-100);color:var(--color-accent-800)}
+/* The search box must never slide under the tabs: the actions column is at least as wide as its buttons. */
+@media (min-width:1181px){.lq-top{grid-template-columns:minmax(0,1fr) auto minmax(max-content,1fr)}}

@@ -1,10 +1,11 @@
 import {create} from 'zustand'
 import {contactErrors,EMAIL_ERROR,isValidEmail,isValidPhone,PHONE_ERROR} from './validation/contact'
 import {persist} from 'zustand/middleware'
+import {isRuled} from './domain-rules'
 import {z} from 'zod'
 
 export type Field = {id:string; label:string; type:'text'|'number'|'date'|'select'; required:boolean; options?:string[]}
-export type Lead = {id:string;name:string;company:string;email:string;phone:string;stage:string;owner:string;source:string;value:number;intent:number;risk:number;verified:boolean;created:string;tags:string[];custom:Record<string,string>;activity:{id:string;text:string;date:string}[]}
+export type Lead = {id:string;name:string;company:string;email:string;phone:string;stage:string;owner:string;source:string;value:number;intent:number;risk:number;verified:boolean;created:string;tags:string[];custom:Record<string,string>;activity:{id:string;text:string;date:string}[];reached?:string[];approval?:{by:string;date:string}}
 export type Workspace = {id:string;org:string;name:string;industry:string}
 export type WorkspaceData = {leads:Lead[]; extra:Record<string,unknown>; stages:string[]; fields:Field[]; modules:string[]}
 export type Template = {name:string;lead:string;deal:string;catalog:string;booking:string;appointment:string;stages:string[];fields:Field[];modules:string[];metrics:[string,string];workflow:string}
@@ -90,7 +91,12 @@ export const useCRM=create<State>()(persist((set)=>({
    const t=templates[id]
    if(!t)return s
    const d=s.db[s.workspaceId]
-   return {workspaces:s.workspaces.map(w=>w.id===s.workspaceId?{...w,industry:id}:w),db:{...s.db,[s.workspaceId]:{...d,stages:[...t.stages],modules:[...t.modules],fields:[...t.fields,...d.fields.filter(f=>!t.fields.some(tf=>tf.id===f.id)&&!Object.values(templates).some(template=>template.fields.some(tf=>tf.id===f.id)))],leads:d.leads.map(l=>({...l,stage:t.stages[Math.min(Math.max(d.stages.indexOf(l.stage),0),t.stages.length-1)]}))}}}
+   return {workspaces:s.workspaces.map(w=>w.id===s.workspaceId?{...w,industry:id}:w),db:{...s.db,[s.workspaceId]:{...d,stages:[...t.stages],modules:[...t.modules],fields:[...t.fields,...d.fields.filter(f=>!t.fields.some(tf=>tf.id===f.id)&&!Object.values(templates).some(template=>template.fields.some(tf=>tf.id===f.id)))],leads:d.leads.map(l=>{
+     let at=Math.min(Math.max(d.stages.indexOf(l.stage),0),t.stages.length-1)
+     // Changing the business type must not close a record that was still open.
+     if(isRuled(id)&&at===t.stages.length-1&&l.stage!==d.stages.at(-1))at-=1
+     return {...l,stage:t.stages[at]}
+    })}}}
  }),
  addWorkspace:(name,org,industry)=>set(s=>{
    const w={id:uid(),name,org,industry:templates[industry]?industry:'general'}

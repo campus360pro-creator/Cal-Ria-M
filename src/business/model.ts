@@ -1,5 +1,6 @@
 import {isSeedWorkspace,owners,uid,useCRM,type Lead,type TenantScope,type Workspace,type WorkspaceData} from '../crm'
-import {day,record,seedOperations,type OpsData} from '../operations-data'
+import {day,record,samplePeople,seedOperations,type OpsData} from '../operations-data'
+import {qualifiedLeads} from '../report-figures'
 import type {AssistantService,BillingService,BusinessMemoryService,Campaign,CustomerDeliveryService,DemoCall,OperationsService,OwnerExchange,PriceBookService,PriceItem,Project,Qualification,QualificationService,QuotationAI,Quote,QuoteDraft,QuoteLine,QuoteState,QuoteTemplate,QuotationService,TelecallingService,TemplateExtractionService} from './contracts'
 import {calculate} from './quote-pricing'
 export {calculate} from './quote-pricing'
@@ -41,12 +42,14 @@ export const statusOf=(quote:Quote)=>isExpired(quote)?'Expired':quote.state
 function demoHistory(data:WorkspaceData,workspace:Workspace) {
  if(!isSeedWorkspace(workspace.id))return {quotes:[],qualifications:[],calls:[]}
  const questions=getPack(workspace.industry).questions
- const qualifications:Qualification[]=data.leads.slice(0,6).map((lead,i)=>({
+ // Calls, qualifications and quotations belong to the sample leads only, never to records added later.
+ const sampled=samplePeople(data.leads,workspace.industry).filter((lead):lead is Lead=>!!lead)
+ const qualifications:Qualification[]=sampled.slice(0,6).map((lead,i)=>({
    leadId:lead.id,status:i<4?'Qualified':i===4?'Follow-up required':'Manual review',
    answers:Object.fromEntries(questions.map((question,j)=>[question.id,Object.values(lead.custom)[j]||['Reviewed scope with customer','Confirm during the next appointment','Discuss before approval'][j%3]])),
    evidence:'Fictional intake and follow-up notes.',next:i<4?'Prepare quotation or schedule an appointment':'Confirm remaining information',updated:lead.created
  }))
- const calls:DemoCall[]=data.leads.slice(0,5).map((lead,i)=>({
+ const calls:DemoCall[]=sampled.slice(0,5).map((lead,i)=>({
    id:'call-demo-'+lead.id,leadId:lead.id,customer:lead.name,language:i%2?'English':'Telugu',
    outcome:i===2?'Missed':i===3?'Callback requested':'Connected',duration:i===2?0:48+i*15,date:lead.created,
    transcript:i===2?[]:[{offset:0,text:'Agent: Can we confirm your preferred contact time?'},{offset:15,text:'Customer: Please share the scope before we schedule.'}],
@@ -55,7 +58,7 @@ function demoHistory(data:WorkspaceData,workspace:Workspace) {
  const opsSeed=seedOperations(data.leads,owners,workspace.industry)
  const sample=opsSeed.catalog,fixtureTax=Number(opsSeed.quotes[0].tax)
  const states:QuoteState[]=['Pending approval','Approved','Sent','Accepted','Accepted']
- const quoteLeads=data.leads.slice(1,workspace.industry==='real'?6:5)
+ const quoteLeads=sampled.slice(1,workspace.industry==='real'?6:5)
  const quotes:Quote[]=quoteLeads.map((lead,i)=>{
    const id='demo-quote-'+lead.id, state=states[i],item=sample[i%sample.length]
    const draft=createDraft(lead)
@@ -312,7 +315,7 @@ export const assistantService:AssistantService={
   const overdue=ops.bookings.filter(book=>book.status!=='Cancelled'&&book.date<day()&&Number(book.amount)>ops.payments.filter(p=>p.booking===book.id&&p.status==='Paid').reduce((n,p)=>n+Number(p.amount),0))
   const answer=/overdue.*payment|payment.*overdue/i.test(prompt)?{text:`${overdue.length} overdue bookings with outstanding balances. Review payment history before following up.`,sources:['Bookings','Payment history']}
    :/quot/i.test(prompt)?{text:`${open.length} quotations need drafting or approval.`,sources:['Quotation workspace']}
-   :/lead/i.test(prompt)?{text:`${data.leads.length} leads, including ${b.qualifications.filter(q=>q.status==='Qualified').length} qualified.`,sources:['Lead list','Qualification records']}
+   :/lead/i.test(prompt)?{text:`${data.leads.length} leads, including ${qualifiedLeads(data.leads,data.stages,b.qualifications,workspace.industry).length} qualified.`,sources:['Lead list','Qualification records']}
    :/task|callback|meeting|appoint/i.test(prompt)?{text:`${task.length} open activities, including ${task.filter(x=>x.date<day()).length} overdue.`,sources:['Workspace tasks and appointments']}
    :{text:'Clarify whether you want to review leads, quotations, tasks or overdue payments.',sources:[]}
   return {id:uid(),...answer,approvalRequired:/create|schedule|assign/i.test(prompt)}

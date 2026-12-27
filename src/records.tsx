@@ -10,6 +10,7 @@ import {Dropdown,DropdownTrigger,DropdownPopover,DropdownItem} from '@/component
 import {FileUpload} from '@/components/base/file-upload/file-upload'
 import {RiMoreLine,RiEditLine,RiStarLine,RiPhoneLine,RiArrowRightLine} from '@remixicon/react'
 import {estate} from './real-estate/model'
+import {finalStage,isRuled,missingFor,needsApproval,reachedStages} from './domain-rules'
 import {Button} from '@/components/base/buttons/button'
 import {SearchField} from '@/components/base/search-field/search-field'
 import {InputBase} from '@/components/base/input/input'
@@ -17,12 +18,13 @@ import {useForm} from 'react-hook-form'
 import {getCoreRowModel,getSortedRowModel,useReactTable,type ColumnDef,type SortingState} from '@tanstack/react-table'
 import {ArrowDown,ArrowLeft,ArrowRight,ArrowUp,Check,Columns3,Download,Filter,GitBranch,LayoutList,Plus,Search,Table2,Trash2,Upload} from 'lucide-react'
 import {dateLabel,downloadCsv,leadInput,type Lead,type LeadInput,mockCRM,money,plural,owners,sources,templates,uid,useCRM,visibleFields} from './crm'
-import {business,current,taskSeed} from './business/model'
+import {business,canApprove,current,taskSeed} from './business/model'
 import {navigate} from './business/ui'
 import {Requirements} from './business/lead-requirements'
 import {Avatar,InboxDot} from './dashboard'
 import {useFlip} from './flip'
 import {day,seedOperations,type OpsData} from './operations-data'
+import type {Workspace,WorkspaceData} from './crm'
 import {LEAD_SORTS,leadExportRequest,leadTasks,useLead,useLeadActions,useLeadPage,useLeadTimeline,useLiveLeads,type LeadPool} from './api/leads'
 import {ApiError} from './api/client'
 import {useLiveViews} from './api/saved-views'
@@ -52,8 +54,22 @@ export function Dialog({title,onClose,children,size="lg"}:{title:string;onClose:
 }
 
 type Suggest={text:string;from:string}
+/** What this record still lacks before `target`, from the workspace's own qualifications, payments and quotations. */
+function blockers(data:WorkspaceData,workspace:Workspace,lead:Lead,target:string,approvedNow=false){
+ if(!isRuled(workspace.industry))return []
+ const b=business(data,workspace)
+ const ops={...seedOperations(data.leads,owners,workspace.industry),...(data.extra.ops as OpsData|undefined)}
+ const bookings=new Set(ops.bookings.filter(x=>x.customer===lead.id&&x.status!=='Cancelled').map(x=>x.id))
+ return missingFor(workspace.industry,lead,target,data.stages,{
+  qualification:b.qualifications.find(q=>q.leadId===lead.id)?.status,
+  paidFee:ops.payments.some(p=>bookings.has(p.booking)&&p.status==='Paid'),
+  acceptedQuote:b.quotes.some(q=>!q.archivedAt&&q.state==='Accepted'&&current(q).draft.leadId===lead.id),
+  approvedNow,
+ })
+}
 export function StageMoveDialog({ids,target,onClose,pool}:{ids:string[];target:string;onClose:()=>void;pool?:LeadPool}){
- const {d:data,demo,workspace,patch,notify,liveLeads}=useData(),related=business(demo,workspace),actions=useLeadActions()
+ const {d:data,demo,workspace,role,patch,notify,liveLeads}=useData(),related=business(demo,workspace),actions=useLeadActions()
+ const [approved,setApproved]=useState(false)
  // Live: the leads come from the screen that opened the dialog (a list page or the lead page) with their row versions.
  const d=pool?{...data,leads:pool.leads}:data
  const [error,setError]=useState(''),[busy,setBusy]=useState(false)
@@ -68,14 +84,22 @@ export function StageMoveDialog({ids,target,onClose,pool}:{ids:string[];target:s
  const proposed=/not interested|no longer|cancel|too expensive|lost/.test(lower)?d.stages.find(s=>/lost/i.test(s)):/quote|price|proposal|estimate/.test(lower)?d.stages.find(s=>/proposal|quot|negotiat/i.test(s)):undefined
  const auto={outcome:source?(source.length>160?source.slice(0,157)+'…':source):`No recent call or note found for ${lead.name}.`,next:call?.callback?`Call back ${call.callback}`:/quote|price/.test(lower)?'Send quotation':'Call to confirm details',stage:proposed??target}
  const chosenStage=autoStage||auto.stage
+ // Live records are checked by the server; the sample workspaces are checked here.
+ const missingFrom=(st:string)=>liveLeads?[]:leads.flatMap(l=>blockers(demo,workspace,l,st,approved).map(text=>leads.length>1?`${l.name}: ${text}`:text))
+ const stageNow=mode==='Manual'?target:chosenStage,missing=missingFrom(stageNow)
+ const asksApproval=!liveLeads&&needsApproval(workspace.industry)&&stageNow===finalStage(workspace.industry,d.stages)&&leads.some(l=>!l.approval)
+ const rules=<>{asksApproval&&<label className="check-label"><input type="checkbox" checked={approved} disabled={!canApprove(role)} onChange={e=>setApproved(e.target.checked)}/>I approve starting treatment{canApprove(role)?'':' (only an Owner or Admin can)'}</label>}
+  {missing.length>0&&<div role="alert" className="business-warning"><strong>Not ready for {stageNow}:</strong><ul>{missing.map(text=><li key={text}>{text}</li>)}</ul></div>}</>
  const confirm=(o:string,n:string,st:string)=>{
+  if(missingFrom(st).length)return
   if(liveLeads){
    setBusy(true);setError('')
    actions.move(liveLeads,pool??{leads:d.leads,byId:liveLeads.byId},ids,st,o,n,mode==='Auto').then(()=>{notify(`${leads.length===1?lead.name:leads.length+' records'} moved to ${st}`);onClose()},e=>setError(errorText(e))).finally(()=>setBusy(false))
    return
   }
   const when=new Date().toISOString()
-  patch(prev=>({...prev,leads:prev.leads.map(l=>ids.includes(l.id)?{...l,stage:st,custom:{...l.custom,'next-action':n},activity:[{id:uid(),text:`Moved from ${l.stage} to ${st}. Outcome: ${o}. Next: ${n}${mode==='Auto'?' (suggested automatically, confirmed by you)':''}`,date:when},...l.activity]}:l)}))
+  const approval=approved&&st===finalStage(workspace.industry,d.stages)&&needsApproval(workspace.industry)?{by:role,date:when}:undefined
+  patch(prev=>({...prev,leads:prev.leads.map(l=>ids.includes(l.id)?{...l,stage:st,reached:[...reachedStages(l,prev.stages).add(st)],...(approval?{approval}:{}),custom:{...l.custom,'next-action':n},activity:[{id:uid(),text:`Moved from ${l.stage} to ${st}. Outcome: ${o}. Next: ${n}${mode==='Auto'?' (suggested automatically, confirmed by you)':''}`,date:when},...l.activity]}:l)}))
   notify(`${leads.length===1?lead.name:leads.length+' records'} moved to ${st}`);onClose()
  }
  const ready=!!outcome.trim()&&!!next.trim()
@@ -88,17 +112,19 @@ export function StageMoveDialog({ids,target,onClose,pool}:{ids:string[];target:s
    {chips(outcomes,setOutcome,'Suggested outcomes')}
    <label>What is the next action? <span className="req">Required</span><input value={next} onChange={e=>setNext(e.target.value)} placeholder="e.g. Send quotation by Friday"/></label>
    {chips(nexts,setNext,'Suggested next actions')}
-   {error&&<p role="alert" className="form-error">{error}</p>}<footer className="dialog-actions"><button type="button" className="button" onClick={onClose}>Cancel</button><button type="button" className="button primary" disabled={!ready||busy} onClick={()=>confirm(outcome.trim(),next.trim(),target)}>Move to {target}</button></footer>
+   {rules}{error&&<p role="alert" className="form-error">{error}</p>}<footer className="dialog-actions"><button type="button" className="button" onClick={onClose}>Cancel</button><button type="button" className="button primary" disabled={!ready||busy||missing.length>0} onClick={()=>confirm(outcome.trim(),next.trim(),target)}>Move to {target}</button></footer>
   </>:<>
    <div className="auto-box"><span className="badge">Simulated suggestion</span>
     <dl><dt>Outcome</dt><dd>{auto.outcome}</dd><dt>Next action</dt><dd>{auto.next}</dd><dt>Suggested stage</dt><dd><select aria-label="Suggested stage" value={chosenStage} onChange={e=>setAutoStage(e.target.value)}>{d.stages.map(s=><option key={s}>{s}</option>)}</select></dd></dl>
     <p className="muted">Based on {call?'the latest call summary':note?'the latest note':'the stage you chose'}. Nothing moves until you confirm.</p></div>
-   {error&&<p role="alert" className="form-error">{error}</p>}<footer className="dialog-actions"><button type="button" className="button" onClick={onClose}>Don’t move</button><button type="button" className="button primary" disabled={busy} onClick={()=>confirm(auto.outcome,auto.next,chosenStage)}>Confirm move to {chosenStage}</button></footer>
+   {rules}{error&&<p role="alert" className="form-error">{error}</p>}<footer className="dialog-actions"><button type="button" className="button" onClick={onClose}>Don’t move</button><button type="button" className="button primary" disabled={busy||missing.length>0} onClick={()=>confirm(auto.outcome,auto.next,chosenStage)}>Confirm move to {chosenStage}</button></footer>
   </>}
  </div></Dialog>
 }
 export function LeadEditor({record,onClose,onSave}:{record?:Lead;onClose:()=>void;onSave:(id:string)=>void}) {
- const {d,t,scope,notify,liveLeads}=useData(),actions=useLeadActions(),one=useLead(liveLeads,record?.id??'')
+ const {d,demo,workspace,t,scope,notify,liveLeads}=useData(),actions=useLeadActions(),one=useLead(liveLeads,record?.id??'')
+ // A new enquiry starts at the first stage in the domains with stage rules.
+ const startsFirst=!liveLeads&&!record&&isRuled(workspace.industry)
  const sourceOptions=liveLeads?liveLeads.sourceNames:sources
  const ownerOptions=liveLeads?liveLeads.ownerNames:owners
  const {register,handleSubmit}=useForm<LeadInput>({defaultValues:record??{stage:d.stages[0],owner:liveLeads?liveLeads.live.session.user.name:owners[0],source:sourceOptions[0]??'',value:0}})
@@ -131,7 +157,13 @@ export function LeadEditor({record,onClose,onSave}:{record?:Lead;onClose:()=>voi
     return
    }
    const time=new Date().toISOString()
-   const saved={...{id:uid(),intent:50,risk:0,verified:false,created:time},...record,...v,custom,tags:tags.split(',').map(s=>s.trim()).filter(Boolean),activity:[{id:uid(),text:record?'Updated record':'Created record',date:time},...(record?.activity??[])]}
+   const stage=startsFirst?d.stages[0]:v.stage
+   if(record&&stage!==record.stage){
+    const missing=blockers(demo,workspace,record,stage)
+    if(missing.length){setError(`Not ready for ${stage}. ${missing.join(' ')}`);return}
+   }
+   const reached=record?[...reachedStages(record,d.stages).add(stage)]:[stage]
+   const saved={...{id:uid(),intent:50,risk:0,verified:false,created:time},...record,...v,stage,reached,custom,tags:tags.split(',').map(s=>s.trim()).filter(Boolean),activity:[{id:uid(),text:record?'Updated record':'Created record',date:time},...(record?.activity??[])]}
    try{await mockCRM.save(scope,saved);notify(`${t.lead} ${record?'updated':'created'}`);onSave(saved.id)}catch{setError('The record could not be saved. Try again.')}
  })
  return <Dialog title={`${record?'Edit':'New'} ${t.lead.toLowerCase()}`} onClose={onClose}><form onSubmit={submit} onChange={()=>setDuplicateConfirmed(false)} className="dialog-form"><div className="form-grid">
@@ -139,7 +171,7 @@ export function LeadEditor({record,onClose,onSave}:{record?:Lead;onClose:()=>voi
    <div><label>Email<input type="text" inputMode="email" autoCapitalize="none" disabled={contactLocked} {...invalidProps('lead-email-error',invalid.email)} {...register('email')}/></label><FieldError id="lead-email-error" message={invalid.email}/></div>
    <div><label>Phone<input type="tel" disabled={contactLocked} {...invalidProps('lead-phone-error',invalid.phone)} {...register('phone')}/></label><FieldError id="lead-phone-error" message={invalid.phone}/></div>
    {contactLocked&&<p className="muted">Name, email and phone belong to the customer record: change them under Customers.</p>}
-   {contactLocked?<label>Stage<input value={record?.stage??''} readOnly/><input type="hidden" {...register('stage')}/><span className="muted">Change the stage on the enquiry page: it asks what happened.</span></label>:<label>Stage<select {...register('stage')}>{d.stages.map(s=><option key={s}>{s}</option>)}</select></label>}<label>Owner<select {...register('owner')}>{(record&&!ownerOptions.includes(record.owner)?[record.owner,...ownerOptions]:ownerOptions).map(x=><option key={x}>{x}</option>)}</select></label>
+   {contactLocked?<label>Stage<input value={record?.stage??''} readOnly/><input type="hidden" {...register('stage')}/><span className="muted">Change the stage on the enquiry page: it asks what happened.</span></label>:startsFirst?<label>Stage<input value={d.stages[0]} readOnly/><span className="muted">New records start here. Move it from the record page.</span></label>:<label>Stage<select {...register('stage')}>{d.stages.map(s=><option key={s}>{s}</option>)}</select></label>}<label>Owner<select {...register('owner')}>{(record&&!ownerOptions.includes(record.owner)?[record.owner,...ownerOptions]:ownerOptions).map(x=><option key={x}>{x}</option>)}</select></label>
    <label>Source<select {...register('source')}>{sourceOptions.map(x=><option key={x}>{x}</option>)}</select></label><label>Value (INR)<input type="number" min="0" required {...register('value',{valueAsNumber:true})}/></label>
    {!liveLeads&&visibleFields(d).map(f=><label key={f.id}>{f.label}{f.type==='select'?<select required={f.required} value={custom[f.id]??''} onChange={e=>setCustom({...custom,[f.id]:e.target.value})}><option value="">Select an option</option>{f.options?.map(o=><option key={o}>{o}</option>)}</select>:<input required={f.required} type={f.type} value={custom[f.id]??''} onChange={e=>setCustom({...custom,[f.id]:e.target.value})}/>}</label>)}
    <label>Tags<input value={tags} onChange={e=>setTags(e.target.value)} placeholder="Separate tags with commas"/></label></div>

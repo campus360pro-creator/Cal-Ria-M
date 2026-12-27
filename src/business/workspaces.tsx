@@ -6,6 +6,7 @@ import {dateLabel,owners,uid,useCRM} from '../crm'
 import {day,record,type OpsData} from '../operations-data'
 import {Dialog,StageMoveDialog} from '../records'
 import {getPack,getQuestions} from './industry'
+import {qualifiedLeads} from '../report-figures'
 import {TodayCalls} from './telecalling-today'
 import {useLive} from '../api/session'
 import {LiveQualification} from './qualification-live'
@@ -45,9 +46,10 @@ function DemoQualification({route,openLead}:{route:string;openLead:(id:string)=>
   </form>
  </Section><aside className="business-sidebar"><Section title="Next step"><div className="business-form">{missing.length?<div className="business-warning">Missing · {missing.map(q=>q.label).join(', ')}</div>:<span className="badge high">Required information complete</span>}<strong>{next}</strong><div className="page-actions"><button className="button" onClick={()=>openLead(target.id)}>Open lead</button><button className="button" onClick={()=>navigate('telecalling','call-'+target.id)}>Simulate call</button></div></div></Section></aside></div></div>
  const queue=['Qualification queue','Unqualified','Qualified','High priority','Follow-up required','Disqualified','Manual review']
+ const qualified=new Set(qualifiedLeads(data.leads,data.stages,b.qualifications,workspace.industry).map(l=>l.id))
  const rows=data.leads.filter(l=>{
   const state=b.qualifications.find(q=>q.leadId===l.id)?.status
-  return l.name.toLowerCase().includes(search.toLowerCase())&&(filter==='Qualification queue'||(filter==='Unqualified'?!state:filter==='High priority'?l.intent>=80:state===filter))
+  return l.name.toLowerCase().includes(search.toLowerCase())&&(filter==='Qualification queue'||(filter==='Unqualified'?!state&&!qualified.has(l.id):filter==='High priority'?l.intent>=80:filter==='Qualified'?qualified.has(l.id):state===filter))
  })
  return <div className="business-page"><Heading title="Lead qualification" description="Check each new lead has what you need before quoting: their requirement, budget and timing. Open a lead to ask the questions." actions={<><button className="button" onClick={()=>navigate('intelligence')}>Verification and duplicates <ArrowRight size={15}/></button><button className="button" disabled={role==='Viewer'} onClick={()=>setConfiguration(true)}><Settings2 size={15}/> Configure questions</button></>}/><Tabs items={queue} active={filter} onSelect={setFilter}/>
  <section className="panel business-table-panel"><div className="business-toolbar"><input aria-label="Search qualification queue" placeholder="Search leads…" value={search} onChange={e=>setSearch(e.target.value)}/><span className="muted">{rows.length} leads · {b.subIndustry??pack.segments[0]}</span></div><div className="table-wrap"><table><thead><tr><th>Lead</th><th>Owner</th><th>Qualification</th><th>Buying intent</th><th>Verification</th><th>Next action</th><th/></tr></thead><tbody>{rows.map(l=>{const q=b.qualifications.find(q=>q.leadId===l.id);return <tr key={l.id}><td><button className="text-link" onClick={()=>openLead(l.id)}>{l.name}</button></td><td>{l.owner}</td><td><span className="badge">{q?.status??'Unqualified'}</span></td><td>{l.intent}/100</td><td>{l.verified?'Verified':'Unverified'}</td><td>{q?.next??'Review customer requirements'}</td><td><button className="button" onClick={()=>navigate('qualification',l.id)}>Review lead</button></td></tr>})}</tbody></table></div>{!rows.length&&<Empty text="No leads match this queue."/>}</section>
