@@ -34,6 +34,7 @@ import {QuoteExport} from './quote-export'
 import {priceFor} from './quote-pricing'
 import {brandedTemplate,templateChoices,type Brand} from './quote-templates'
 import {applyOffer,parseOffer} from './bsk-offer'
+import {ProposalChanges} from './proposal-changes'
 import {applyList,parseList,priceLine} from './quote-list'
 import {withoutEmptySections} from './quote-sections'
 import {DragBar} from './split-pane'
@@ -140,7 +141,7 @@ export function QuoteComposer({initialLead,lead,initialDraft,quote,close,entry}:
  /** From the start screen: keep the prices in the files, draft from the request, then ask for what is missing. */
  const generate=()=>feedback.run(async()=>{
   // A short priced list in the BSK theme is read here, so the page comes out the same every time and no AI is used.
-  const offer=draft.template.theme==='offer'?parseOffer(input):null
+  const offer=draft.template.theme==='offer'?parseOffer(input,live?.setup?.products):null
   if(offer){
    setDraft(d=>applyOffer(d,offer,day(15)))
    if(offer.unknown.length)notify('No saved description for: '+offer.unknown.join(', '))
@@ -288,7 +289,7 @@ export function QuoteComposer({initialLead,lead,initialDraft,quote,close,entry}:
      {THEMES.map(theme=><DropdownItem key={theme.key} selected={draft.template.theme===theme.key} onSelect={()=>setDraft(d=>({...d,template:withTheme(d.template,theme.key)}))}><span className="flex flex-col"><span>{theme.name}</span><span className="text-caption-1-medium text-text-secondary">{theme.description}</span></span></DropdownItem>)}
     </DropdownPopover></Dropdown>
     <label className="tpl-check"><input type="checkbox" checked={draft.template.showTax} disabled={readOnly||!!proposal} onChange={e=>setTemplate({showTax:e.target.checked})}/>GST column</label>
-    <label className="tpl-check"><input type="checkbox" checked={draft.wording?.spacing==='compact'} disabled={readOnly||!!proposal} onChange={e=>setDraft(d=>({...d,wording:{...d.wording,spacing:e.target.checked?'compact':''}}))}/>Compact spacing</label>
+    
     {!live&&<Button size="small" variant="secondary" disabled={readOnly||!!proposal} onClick={()=>setPanel('branding')}>Branding</Button>}
     <Button size="small" variant="secondary" disabled={feedback.busy||readOnly||!!proposal} onClick={()=>void save(false)}>Save draft</Button>
     <Button size="small" disabled={readOnly||!!proposal} onClick={()=>setPanel('review')}>Review quotation</Button>
@@ -308,9 +309,8 @@ export function QuoteComposer({initialLead,lead,initialDraft,quote,close,entry}:
       {proposal&&<section className="flex flex-col gap-2 rounded-xl border border-border-button-default p-3" aria-label="Proposed quotation changes">
        <p className="whitespace-pre-wrap text-body-regular">{input}</p>
        <h3 className="text-body-medium">{proposal.changes.length?'Proposed changes':'Nothing to change yet'}</h3>
-       <ul className="list-disc ps-4 text-body-2-regular">{proposal.changes.map((change,index)=><li key={index}>{change}</li>)}</ul>
+       <ProposalChanges before={draft} after={proposal.draft} index={activePackage} notes={proposal.changes}/>
        {proposal.questions.length>0&&<div className="text-body-2-regular"><strong className="text-body-2-medium">Please confirm</strong><ul className="list-disc ps-4">{proposal.questions.map((question,index)=><li key={index}>{question}</li>)}</ul></div>}
-       <p className="text-body-2-medium">Total {inr(calculate(draft,pkg).total)} → {inr(calculate(proposal.draft,proposal.draft.packages[activePackage]).total)}</p>
        <div className="flex flex-wrap gap-2"><Button size="small" disabled={!proposal.changes.length} onClick={applyProposal}>Apply changes</Button><Button size="small" variant="ghost" onClick={()=>setProposal(null)}>Discard proposal</Button></div>
       </section>}
       {!proposal&&issues.length>0&&<details className="text-body-2-regular text-text-secondary"><summary className="cursor-pointer text-body-2-medium">What still needs confirmation?</summary><ul className="mt-2 list-disc ps-4">{issues.map((issue,i)=><li key={i}>{issue}</li>)}</ul></details>}

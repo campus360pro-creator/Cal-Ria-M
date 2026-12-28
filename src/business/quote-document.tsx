@@ -37,7 +37,7 @@ export function DocumentPreview({thumbnail,...props}:PreviewProps&{thumbnail?:bo
  const design=designOf(props.draft.template.theme)
  const frame=useRef<HTMLDivElement>(null)
  usePages(frame)
- return <div ref={frame} className="quote-pages" data-spacing={props.draft.wording?.spacing||undefined}>{design==='offer'?<BskDocument {...props} thumbnail={thumbnail}/>:design?<DesignDocument {...props} design={design} thumbnail={thumbnail}/>:<StandardDocument {...props}/>}</div>
+ return <div ref={frame} className="quote-pages" data-spacing="compact">{design==='offer'?<BskDocument {...props} thumbnail={thumbnail}/>:design?<DesignDocument {...props} design={design} thumbnail={thumbnail}/>:<StandardDocument {...props}/>}</div>
 }
 
 function StandardDocument({brand,number,draft,pkg,edit}:PreviewProps){

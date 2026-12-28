@@ -8,6 +8,8 @@ import {RiAttachment2,RiImageAddLine,RiMicLine,RiSendPlaneLine,RiStopCircleLine}
 import {cx} from '@/utils/cx'
 
 /** The parts of the browser's speech recognition that are used (it is not in the TypeScript DOM library). */
+/** How often the words so far are asked for, and the longest one part of a recording runs. */
+const PIECE_MS=2000,PART_MS=25_000
 interface Dictation {lang:string;continuous:boolean;interimResults:boolean;start:()=>void;stop:()=>void
  onresult:((event:{results:ArrayLike<ArrayLike<{transcript:string}>>})=>void)|null;onerror:((event:{error:string})=>void)|null;onend:(()=>void)|null}
 const speechRecognition=()=>{
@@ -87,9 +89,10 @@ export function QuoteCapture({value,onChange,onSubmit,busy=false,initialAttachme
   setError('');setNotice('Listening… speak, then press stop.');setRecording(true)
   try{session.start()}catch{setRecording(false);setError('The microphone could not be started.')}
  }
-  /**
-  * Signed in, the recording so far goes to the server's Whisper model every two seconds, so the words appear while
-  * the member talks. The model tells the language itself and writes English.
+   /**
+  * Signed in, the recording so far goes to the server's speech model every few seconds, so the words appear while
+  * the member talks. The model tells the language itself and writes English. The model takes at most 30 seconds at
+  * once, so a longer recording is cut into parts and the words of each part are kept.
   */
  async function startRecording(){
   if(recording){recorder.current?.stop();return}
@@ -97,38 +100,46 @@ export function QuoteCapture({value,onChange,onSubmit,busy=false,initialAttachme
   let stream:MediaStream|undefined
   try{
    setError('')
-   stream=await navigator.mediaDevices.getUserMedia({audio:true})
-   if(!mounted.current){stream.getTracks().forEach(track=>track.stop());return}
-   const current=new MediaRecorder(stream)
-   recorder.current=current
-   const chunks:Blob[]=[],before=text.current.trim()
-   let heard='',busy:Promise<void>|null=null,failure=''
-   const hear=async()=>{
-    const type=current.mimeType,extension=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm'
-    try{
-     const said=(await read(new File(chunks,'Voice note.'+extension,{type}))).text.trim()
-     // What Whisper writes for silence.
-     if(!mounted.current||/^(thank you\.?|thanks for watching\.?|you|bye\.?|[.\s]*)$/i.test(said))return
-     heard=said;failure=''
-     onChange([before,heard].filter(Boolean).join('\n'))
-    }catch(e){failure=e instanceof Error?e.message:'Speech could not be turned into text.'}
+   const mic=stream=await navigator.mediaDevices.getUserMedia({audio:true})
+   if(!mounted.current){mic.getTracks().forEach(track=>track.stop());return}
+   const before=text.current.trim(),parts:string[]=[],reads:Promise<void>[]=[]
+   let failure=''
+   const show=()=>onChange([before,parts.filter(Boolean).join(' ')].filter(Boolean).join('\n'))
+   const record=(index:number)=>{
+    const current=new MediaRecorder(mic),chunks:Blob[]=[]
+    recorder.current=current
+    let busy:Promise<void>|null=null,cut=false
+    const hear=async()=>{
+     const type=current.mimeType,extension=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm'
+     try{
+      const said=(await read(new File(chunks,'Voice note.'+extension,{type}))).text.trim()
+      // What a speech model writes for silence.
+      if(!mounted.current||/^(thank you\.?|thanks for watching\.?|you|bye\.?|[.\s]*)$/i.test(said))return
+      parts[index]=said;failure=''
+      show()
+     }catch(e){failure=e instanceof Error?e.message:'Speech could not be turned into text.'}
+    }
+    const timer=setTimeout(()=>{if(current.state==='recording'){cut=true;current.stop()}},PART_MS)
+    current.ondataavailable=event=>{
+     if(!event.data.size)return
+     chunks.push(event.data)
+     if(current.state==='recording'&&!busy)busy=hear().finally(()=>{busy=null})
+    }
+    current.onstop=async()=>{
+     clearTimeout(timer)
+     const last=async()=>{await busy;if(chunks.length)await hear()}
+     if(cut&&mounted.current){reads.push(last());record(index+1);return}
+     mic.getTracks().forEach(track=>track.stop())
+     if(!mounted.current)return
+     setRecording(false);setNotice('');setReading('the last words')
+     await Promise.all([...reads,last()])
+     if(!mounted.current)return
+     setReading('')
+     if(!parts.some(Boolean))setError(failure||'No words could be made out. Speak a little longer.')
+    }
+    current.start(PIECE_MS)
    }
-   current.ondataavailable=event=>{
-    if(!event.data.size)return
-    chunks.push(event.data)
-    if(current.state==='recording'&&!busy)busy=hear().finally(()=>{busy=null})
-   }
-   current.onstop=async()=>{
-    current.stream.getTracks().forEach(track=>track.stop())
-    if(!mounted.current)return
-    setRecording(false);setNotice('');setReading('the last words')
-    await busy
-    if(chunks.length)await hear()
-    if(!mounted.current)return
-    setReading('')
-    if(!heard)setError(failure||'No words could be made out. Speak a little longer.')
-   }
-   current.start(1500)
+   record(0)
    setRecording(true);setNotice('Listening… speak in any language, then press stop.')
   }catch{
    stream?.getTracks().forEach(track=>track.stop())

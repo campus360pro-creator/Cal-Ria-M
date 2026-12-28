@@ -26,3 +26,13 @@ next-env.d.ts
 *.xls
 *.docx
 *.pdf
+
+# Private working data kept beside the code: never commit
+private/
+_backup*/
+model-comparison/
+bsk-products.original.ts
+bsk-products.json
+*.dump
+*.sql.gz
+.next-*/

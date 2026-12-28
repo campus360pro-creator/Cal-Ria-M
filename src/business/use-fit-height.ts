@@ -12,7 +12,7 @@ export function useFitHeight(){
   const scroller=el.closest('main')
   const fit=()=>{
    if(!window.matchMedia('(min-width:761px)').matches){el.style.removeProperty('block-size');return}
-   const top=el.getBoundingClientRect().top+(scroller?.scrollTop??0)
+   const top=el.getBoundingClientRect().top+(scroller?.scrollTop??0)+window.scrollY
    const below=scroller?parseFloat(getComputedStyle(scroller).paddingBottom)||0:0
    const size=`max(22rem, ${Math.floor(window.innerHeight-top-Math.max(below,12))}px)`
    if(el.style.blockSize!==size)el.style.blockSize=size

@@ -19,6 +19,8 @@ const config = {
   async headers(){return [{source:'/:path*',headers:securityHeaders}]},
   // Same-origin proxy to the backend: the session cookie stays first-party and no CORS is needed (CRM-0472).
   // Fixed when the app is built. In production the reverse proxy answers /api before it reaches this.
+  // Reading a photo can outlast the proxy's 30 seconds, which the browser then shows as a 500.
+  experimental:{proxyTimeout:330_000},
   async rewrites(){return [{source:'/api/:path*',destination:`${process.env.API_ORIGIN||'http://127.0.0.1:4100'}/:path*`}]}
 }
 

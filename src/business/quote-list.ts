@@ -82,7 +82,7 @@ export function parseList(input:string):ItemList|null{
  let customer='',seen=0,section='',group='',grouped=false
  const lines:ListLine[]=[]
  for(const raw of input.split('\n')){
-  const text=raw.replace(/\s*[|\t]\s*/g,'   ').replace(/^\s*(?:\d+[.)]\s+|[•*]\s*)/,'').trim()
+  const text=raw.replace(/\s*[|\t]\s*/g,'   ').replace(/^\s*(?:\d+[.)]\s+|[•*\u2460-\u24ff\u2776-\u2793]\s*)/,'').trim()
   if(!text||/^[\d\s,./-]+$/.test(text)||/^(grand\s+)?total\b/i.test(text)||/^(s\.?\s?no|qty|quantity|name|description|item|rate|pricing)\b[^\d]*$/i.test(text))continue
   const to=text.match(/^(?:to|customer|client)\s*[:\-]\s*(.+)$/i)
   if(to){customer=to[1].trim();continue}

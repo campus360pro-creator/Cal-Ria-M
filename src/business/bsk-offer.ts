@@ -2,7 +2,7 @@ import {uid} from '../crm'
 import type {QuoteDraft,QuoteLine,QuotePackage} from './contracts'
 import {blankLine} from './model'
 import {amountInWords,calculate,lineAmounts} from './quote-pricing'
-import {BSK_PRODUCTS,cableProduct,type BskProduct} from './bsk-products'
+import {cableProduct,type OfferProduct} from './bsk-products'
 
 /** The Blend theme (stored as "offer"): its fixed wording, the reading of a short typed or handwritten request, and the figures both renderers print. */
 /** The theme's own wording; each can be changed or deleted on a quotation. */
@@ -78,13 +78,14 @@ const LINE=/^(.*?)[\s\-:]*(\d+(?:\.\d+)?)\s*(nos?\.?|mts?\.?|m|ls|sets?|units?)?
 
 interface Offer {title:string;customer:string;details:string;gstExtra:boolean;delivery:string;lines:QuoteLine[];unknown:string[]}
 
-function productFor(name:string):BskProduct|undefined{
+/** A cable is described from its size; anything else from the business's own saved products. */
+function productFor(name:string,saved:OfferProduct[]):OfferProduct|undefined{
  const text=name.toLowerCase().replace(/sq\.?\s*mm/g,'sqmm')
- return cableProduct(text)??BSK_PRODUCTS.find(p=>p.match.test(text))
+ return cableProduct(text)??saved.find(p=>new RegExp(p.match).test(text))
 }
 
 /** Null when the text has no priced line in this short form, so that it goes to the assistant instead. */
-export function parseOffer(input:string):Offer|null{
+export function parseOffer(input:string,products:OfferProduct[]=[]):Offer|null{
  const offer:Offer={title:'',customer:'',details:'',gstExtra:false,delivery:'',lines:[],unknown:[]}
  const details:string[]=[]
  let inTo=false,gstRate=18,heading=''
@@ -98,11 +99,10 @@ export function parseOffer(input:string):Offer|null{
   const line=text.match(LINE)
   if(line){
    inTo=false
-   const [,name,qty,unit,rate,erection]=line,product=productFor(name)
+   const [,name,qty,unit,rate,erection]=line,product=productFor(name,products)
    const extra=erection?figure(erection):0
    if(!product)offer.unknown.push(name.trim())
-   const sized=product?.sized?.(name)
-   offer.lines.push({...blankLine(),id:uid(),description:sized?.title??product?.title??name.trim(),specification:sized?.details??product?.details??'',materials:sized?.materials??product?.materials,section:heading||undefined,
+   offer.lines.push({...blankLine(),id:uid(),description:product?.title.replace('{kvar}',name.match(/(\d+)\s*kvar/i)?.[1]??'')??name.trim(),specification:product?.details??'',materials:product?.materials,section:heading||undefined,
     quantity:Number(qty),unit:product?.unit??(unit||'Nos'),rate:figure(rate)+extra,erectionRate:extra||undefined,tax:0})
   }else if(/transport|commissioning|loading|freight/i.test(text)&&/\d[\d,]{2,}/.test(text)){
    inTo=false
