@@ -8,6 +8,9 @@ const BLOCKS=['tbody>tr','tfoot>tr','p','h2','h3','li','dl>div','.bsk-to','.bsk-
 
 /** Puts space before whatever would cross the foot of a page, so the preview reads page after page. */
 function paginate(paper:HTMLElement){
+ // Taking the page gaps out makes the page shorter for a moment, which would pull the reader back up.
+ const scrolled:[Element,number][]=[]
+ for(let el=paper.parentElement;el;el=el.parentElement)if(el.scrollTop)scrolled.push([el,el.scrollTop])
  paper.style.minHeight=paper.offsetHeight+'px'
  paper.querySelectorAll('[data-page-gap]').forEach(gap=>gap.remove())
  paper.style.minHeight=''
@@ -48,6 +51,7 @@ function paginate(paper:HTMLElement){
  const pages=Math.max(1,Math.ceil((paper.scrollHeight-2)/height))
  paper.style.minHeight=pages*height+'px'
  stamp(paper,pages,height)
+ for(const [el,top] of scrolled)el.scrollTop=top
 }
 
 /** The watermark sits at the chosen height of every page, not of the whole document. */

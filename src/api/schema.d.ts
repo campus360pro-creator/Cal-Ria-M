@@ -6991,6 +6991,14 @@ export interface operations {
                             ownerAbove: number;
                             explainBelowCost: boolean;
                         };
+                        products: {
+                            match: string;
+                            title: string;
+                            details: string;
+                            materials?: string;
+                            unit: string;
+                            section: string;
+                        }[];
                         assistantReady: boolean;
                     };
                 };
@@ -13466,7 +13474,7 @@ export interface operations {
             header?: never;
             path: {
                 unitId: string;
-                key: "navigation" | "data_model" | "communication_templates" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "voice_profile" | "notification_defaults";
+                key: "navigation" | "data_model" | "communication_templates" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "quotation_products" | "voice_profile" | "notification_defaults";
             };
             cookie?: never;
         };
@@ -13480,7 +13488,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        key: "navigation" | "data_model" | "communication_templates" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "voice_profile" | "notification_defaults";
+                        key: "navigation" | "data_model" | "communication_templates" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "quotation_products" | "voice_profile" | "notification_defaults";
                         value: {
                             [key: string]: unknown;
                         };
@@ -13510,7 +13518,7 @@ export interface operations {
             header?: never;
             path: {
                 unitId: string;
-                key: "navigation" | "data_model" | "communication_templates" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "voice_profile" | "notification_defaults";
+                key: "navigation" | "data_model" | "communication_templates" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "quotation_products" | "voice_profile" | "notification_defaults";
             };
             cookie?: never;
         };
@@ -13532,7 +13540,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        key: "navigation" | "data_model" | "communication_templates" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "voice_profile" | "notification_defaults";
+                        key: "navigation" | "data_model" | "communication_templates" | "dashboard" | "approval_rules" | "quotation_defaults" | "quotation_profile" | "quotation_products" | "voice_profile" | "notification_defaults";
                         value: {
                             [key: string]: unknown;
                         };
