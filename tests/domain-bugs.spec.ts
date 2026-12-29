@@ -333,3 +333,40 @@ test('Admissions: a part payment does not verify the fee, the full fee does',asy
   await dialog.getByRole('button',{name:'Cancel'}).click()
  }
 })
+
+for(const d of domains){
+ test(`${d.name}: the due date column is named for what it shows`,async({page})=>{
+  await open(page,d)
+  await page.goto('/#bookings')
+  const headers=page.locator('main thead th')
+  await expect(headers.filter({hasText:'Due date'})).toHaveCount(1)
+  await expect(headers.filter({hasText:'Balance due'})).toHaveCount(0)
+  await expect(headers.filter({hasText:'Outstanding'})).toHaveCount(1)
+ })
+
+ test(`${d.name}: both workflow addresses open Workflows`,async({page})=>{
+  await open(page,d)
+  for(const address of ['workflows','automation']){
+   await page.goto('/#dashboard')
+   await page.goto('/#'+address)
+   await expect(page.getByRole('heading',{name:'Automation studio',level:1})).toBeVisible()
+   await page.reload()
+   await expect(page.getByRole('heading',{name:'Automation studio',level:1})).toBeVisible()
+  }
+ })
+
+ test(`${d.name}: the settings page has the same name as its menu item`,async({page})=>{
+  await open(page,d)
+  await page.getByRole('button',{name:/^More/}).click()
+  await page.locator('.lq-more').getByText('Business settings',{exact:true}).click()
+  await expect(page.getByRole('heading',{name:'Business settings',level:1})).toBeVisible()
+ })
+
+ test(`${d.name}: the Delivery page has the same name as its tab, and #projects still opens it`,async({page})=>{
+  await open(page,d)
+  await page.goto('/#projects')
+  await expect(page.getByRole('heading',{name:'Delivery',level:1})).toBeVisible()
+  await expect(page.locator('[aria-current="page"]').filter({hasText:'Delivery'})).toBeVisible()
+  expect(new URL(page.url()).hash).toBe('#projects')
+ })
+}

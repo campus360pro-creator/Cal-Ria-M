@@ -578,7 +578,7 @@ function SettingsContent({ page }: { page: string }) {
   }
 
   return <>
-    <div className="page-heading"><div><h1>{page === "platform" ? "Platform administration" : page === "admin" ? "Administration" : "Workspace settings"}</h1></div></div>
+    <div className="page-heading"><div><h1>{page === "platform" ? "Platform administration" : page === "admin" ? "Administration" : "Business settings"}</h1></div></div>
     <div className="settings-layout">
     <nav className="settings-nav" aria-label={page === "platform" ? "Platform administration" : "Settings sections"}>
       {tabs.map(({ label, icon: Icon }) => <button key={label} type="button" aria-current={active === label ? "page" : undefined} onClick={() => setActive(label)}><Icon size={15} />{label}</button>)}

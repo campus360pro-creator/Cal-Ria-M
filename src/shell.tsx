@@ -58,7 +58,7 @@ const studios=['intelligence','research','agents','voice','automation','knowledg
 const settings=['settings','admin','platform']
 const administrativePages=[{id:'settings',label:'Business settings',icon:Settings},{id:'admin',label:'Administration',icon:Building2},{id:'commercial',label:'Subscription and usage',icon:CircleDollarSign},{id:'security-controls',label:'Security and data',icon:ShieldCheck}]
 type MenuId='workspace'|'notifications'|'profile'|'create'|'recent'|'help'|'more'|''
-function readRoute(){const [page,record]=window.location.hash.slice(1).replace(/^quotes~/,'quotes/').split('/');return {page:page==='legacy-quotes'?'quotes':page||'dashboard',record:record||''}}
+function readRoute(){const [page,record]=window.location.hash.slice(1).replace(/^quotes~/,'quotes/').split('/');return {page:page==='legacy-quotes'?'quotes':page==='workflows'?'automation':page||'dashboard',record:record||''}}
 const lastIn:Record<string,string>={}
 const typeIcons:Record<string,typeof Building2>={real:Building2,interiors:Sofa,education:GraduationCap,health:Stethoscope,general:Briefcase,loans:Landmark}
 const typeIcon=(industry:string)=>typeIcons[industry]??Box
