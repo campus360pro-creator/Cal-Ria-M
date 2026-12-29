@@ -59,10 +59,12 @@ function blockers(data:WorkspaceData,workspace:Workspace,lead:Lead,target:string
  if(!isRuled(workspace.industry))return []
  const b=business(data,workspace)
  const ops={...seedOperations(data.leads,owners,workspace.industry),...(data.extra.ops as OpsData|undefined)}
- const bookings=new Set(ops.bookings.filter(x=>x.customer===lead.id&&x.status!=='Cancelled').map(x=>x.id))
+ const bookings=ops.bookings.filter(x=>x.customer===lead.id&&x.status!=='Cancelled')
+ const paid=(id:string)=>ops.payments.filter(p=>p.booking===id&&p.status==='Paid').reduce((sum,p)=>sum+Number(p.amount),0)
  return missingFor(workspace.industry,lead,target,data.stages,{
   qualification:b.qualifications.find(q=>q.leadId===lead.id)?.status,
-  paidFee:ops.payments.some(p=>bookings.has(p.booking)&&p.status==='Paid'),
+  // The whole fee, on every admission of this record that has not been cancelled.
+  paidFee:!!bookings.length&&bookings.every(x=>Number(x.amount)>0&&paid(x.id)>=Number(x.amount)),
   acceptedQuote:b.quotes.some(q=>!q.archivedAt&&q.state==='Accepted'&&current(q).draft.leadId===lead.id),
   approvedNow,
  })

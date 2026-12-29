@@ -44,7 +44,7 @@ export function missingFor(industry: string, lead: RuledLead, target: string, st
  const reached = reachedStages(lead, stages), missing: string[] = []
  for (const stage of rule.stages ?? []) if (stages.includes(stage) && !reached.has(stage)) missing.push(`Move the record to “${stage}” first.`)
  if (rule.qualification && evidence.qualification !== 'Qualified') missing.push('Save the qualification as “Qualified” (answer the questions under “What they need” on the record).')
- if (rule.paidFee && !evidence.paidFee) missing.push('Verify the fee: record a “Paid” payment against this record’s admission (Admissions, then Payments).')
+ if (rule.paidFee && !evidence.paidFee) missing.push('Verify the fee: the full fee on this record’s admission must be recorded as “Paid” (Admissions, then Payments).')
  if (rule.acceptedQuote && !evidence.acceptedQuote) missing.push('Customer acceptance: this record needs a quotation the customer has accepted.')
  if (rule.approval && !lead.approval && !evidence.approvedNow) missing.push('Approval: an Owner or Admin must approve the start of treatment.')
  return missing

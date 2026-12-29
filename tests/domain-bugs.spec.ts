@@ -177,6 +177,8 @@ for(const d of domains){
   const all=await funnel.innerText()
   await page.goto('/#qualification/qualified')
   await expect(page.locator('.business-toolbar')).toContainText(all+' leads')
+  // Nobody in the Qualified queue is badged as unqualified.
+  await expect(page.locator('tbody .badge',{hasText:/^Unqualified$/})).toHaveCount(0)
  })
 
  test(`${d.name}: bulk and table stage changes are held to the same rule`,async({page})=>{
@@ -294,5 +296,40 @@ test('the search box is not hidden under the top menu',async({page})=>{
   const search=(await page.getByRole('button',{name:'Open search'}).boundingBox())!
   expect(search.x,`at ${width}px`).toBeGreaterThanOrEqual(menu.x+menu.width)
   expect(await page.evaluate(()=>document.documentElement.scrollWidth),`at ${width}px`).toBe(width)
+ }
+})
+
+test('a lead qualified by its stage is not badged Unqualified in the Qualified queue',async({page})=>{
+ await create(page,domains[0])
+ await move(page,'Qualified')
+ await page.goto('/#qualification/qualified')
+ const row=page.getByRole('row').filter({hasText:PERSON})
+ await expect(row.locator('.badge')).toHaveText('Qualified by stage')
+})
+
+test('Admissions: a part payment does not verify the fee, the full fee does',async({page})=>{
+ const d=domains[2]
+ const id=await create(page,d)
+ await page.goto('/#bookings')
+ await page.getByRole('button',{name:'New admission'}).click()
+ const booking=page.getByRole('dialog')
+ await booking.getByLabel('Name',{exact:true}).fill('Fee for '+PERSON)
+ await booking.getByLabel('Related CRM record').selectOption(id)
+ await booking.getByLabel('Total (₹)').fill('5000')
+ await booking.getByRole('button',{name:'Save record'}).click()
+ for(const [amount,allowed] of [['1',false],['4999',true]] as const){
+  await page.goto('/#payments')
+  await page.getByRole('button',{name:'New payment'}).click()
+  const payment=page.getByRole('dialog')
+  await payment.getByLabel('Name',{exact:true}).fill('Fee part '+amount)
+  await payment.getByLabel('Booking').selectOption({label:'Fee for '+PERSON})
+  await payment.getByLabel('Amount (₹)').fill(amount)
+  await payment.getByRole('button',{name:'Save record'}).click()
+  await expect(payment).toBeHidden()
+  await page.goto('/#leads/'+id)
+  const {dialog,confirm}=await tryFinal(page,d)
+  if(allowed)await expect(confirm).toBeEnabled()
+  else{await expect(confirm).toBeDisabled();await expect(dialog).toContainText('full fee')}
+  await dialog.getByRole('button',{name:'Cancel'}).click()
  }
 })
