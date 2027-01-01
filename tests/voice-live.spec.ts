@@ -5,15 +5,15 @@ import {join} from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import {expect as base,test,type Page,type WebSocketRoute} from '@playwright/test'
 
-// The calling agent against a running backend whose SARVAM_BASE_URL is http://127.0.0.1:4299 (the stand-in below).
+// The calling agent against a running backend whose GEMINI_LIVE_URL is http://127.0.0.1:4299 (the stand-in below).
 // Never point this at a shared database. What it proves is our side: the real service's speed and answers need a real call.
 /** The database is hosted, so answers take longer than the default wait. */
 const expect=base.configure({timeout:20_000})
 const email=process.env.CRM_LIVE_EMAIL,password=process.env.CRM_LIVE_PASSWORD
 test.skip(!email||!password,'needs a live test workspace')
 
-const RATE=16_000,REPLY_AFTER=600,SPEECH=1_200,PAUSE=4_000
-const tone=(ms:number,loud:(t:number)=>number)=>{const b=Buffer.alloc(RATE*ms/1000*2);for(let i=0;i<b.length/2;i++){const t=i/RATE;b.writeInt16LE(Math.round(32767*loud(t)*[1,2,3,4,5].reduce((n,k)=>n+Math.sin(2*Math.PI*140*k*t)/k,0)/2.3),i*2)}return b}
+const RATE=16_000,SPEAKS=24_000,REPLY_AFTER=600,SPEECH=1_200,PAUSE=4_000
+const tone=(ms:number,loud:(t:number)=>number,rate=RATE)=>{const b=Buffer.alloc(rate*ms/1000*2);for(let i=0;i<b.length/2;i++){const t=i/rate;b.writeInt16LE(Math.round(32767*loud(t)*[1,2,3,4,5].reduce((n,k)=>n+Math.sin(2*Math.PI*140*k*t)/k,0)/2.3),i*2)}return b}
 /** The fake microphone: syllable-like sound, then a pause, over and over. */
 const wav=join(tmpdir(),'crm-voice-test.wav')
 {
@@ -23,44 +23,59 @@ const wav=join(tmpdir(),'crm-voice-test.wav')
 }
 test.use({permissions:['microphone'],launchOptions:{executablePath:process.env.CRM_CHROME_PATH,args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-audio-capture='+wav]}})
 
-let server:Server
+type Asked={bidiGenerateContentSetup:{systemInstruction:{parts:{text:string}[]};generationConfig:{speechConfig:{languageCode:string}}}}
+let server:Server,asked:Asked|null=null
 test.beforeAll(async()=>{
- server=createServer((_,res)=>{res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify({url:'ws://voice.test/session?token=once',reference_id:'ref'}))})
+ server=createServer((req,res)=>{let body='';req.on('data',part=>{body+=part});req.on('end',()=>{asked=JSON.parse(body) as Asked;res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify({name:'auth_tokens/once'}))})})
  await new Promise<void>(done=>server.listen(4299,'127.0.0.1',done))
 })
 test.afterAll(()=>{server.close()})
 
-type Message={type:string;audio_base64?:string;agent_variables?:Record<string,string>;initial_bot_message?:string;initial_language_name?:string}
+type Message={setup?:{model:string};clientContent?:object;toolResponse?:object;realtimeInput?:{audio?:{data:string}}}
+const GREETING='Hello! I am the AI assistant.'
 /** Follows the service's message types: answers REPLY_AFTER ms after the caller's last sound, and stops when spoken over. */
 async function standIn(page:Page,replyMs:number){
- const seen:{start?:Message;socket?:WebSocketRoute;answers:number;cut:number}={answers:0,cut:0}
- await page.routeWebSocket(/voice\.test/,ws=>{
+ const seen:{model?:string;socket?:WebSocketRoute;answers:number;cut:number;keptOpen:number;heardAt:number;phone:string}={answers:0,cut:0,keptOpen:0,heardAt:0,phone:''}
+ await page.routeWebSocket(/BidiGenerateContentConstrained/,ws=>{
   seen.socket=ws
   let lastSound=0,speakingUntil=0,waiting=false
-  const send=(message:object)=>ws.send(JSON.stringify({origin:'server',timestamp:Date.now()/1000,event_id:'1',...message}))
+  // Google sends its JSON in binary frames.
+  const send=(message:object)=>ws.send(Buffer.from(JSON.stringify(message)))
   const say=(text:string,ms:number)=>{
-   send({type:'server.event.transcription',role:'bot',content:text})
-   send({type:'server.media.audio_chunk',status:'pending',audio_base64:tone(ms,()=>0.3).toString('base64'),sample_rate:RATE})
-   send({type:'server.media.audio_chunk',status:'completed',audio_base64:''})
+   const half=Math.ceil(text.length/2)
+   send({serverContent:{outputTranscription:{text:text.slice(0,half)}}})
+   // Faster than it is spoken, in small pieces.
+   const audio=tone(ms,()=>0.3,SPEAKS)
+   for(let i=0;i<audio.length;i+=9_600)send({serverContent:{modelTurn:{parts:[{inlineData:{mimeType:'audio/pcm;rate=24000',data:audio.subarray(i,i+9_600).toString('base64')}}]}}})
+   send({serverContent:{outputTranscription:{text:text.slice(half)}}})
    speakingUntil=Date.now()+ms
   }
   ws.onMessage(raw=>{
    const m=JSON.parse(String(raw)) as Message
-   if(m.type==='client.action.interaction_start'){seen.start=m;send({type:'server.action.interaction_connected',reference_id:'ref',interaction_id:'20261223/test'});say(m.initial_bot_message??'',400);return}
-   if(m.type!=='client.media.audio_chunk'||!m.audio_base64)return
-   const pcm=Buffer.from(m.audio_base64,'base64');let sum=0
+   if(m.setup){seen.model=m.setup.model;send({setupComplete:{}});return}
+   if(m.clientContent){say(GREETING,400);send({serverContent:{turnComplete:true}});return}
+   if(m.toolResponse){if(JSON.stringify(m.toolResponse).includes('check_phone'))seen.phone=JSON.stringify(m.toolResponse);if(JSON.stringify(m.toolResponse).includes('end_call'))seen.keptOpen++;return}
+   if(!m.realtimeInput?.audio)return
+   const pcm=Buffer.from(m.realtimeInput.audio.data,'base64');let sum=0
    for(let i=0;i<pcm.length;i+=2)sum+=(pcm.readInt16LE(i)/32768)**2
    if(Math.sqrt(sum/(pcm.length/2))<0.02)return
-   lastSound=Date.now()
-   if(Date.now()<speakingUntil){speakingUntil=0;seen.cut++;send({type:'server.event.user_interrupt'})}
+   lastSound=seen.heardAt=Date.now()
+   if(Date.now()<speakingUntil){speakingUntil=0;seen.cut++;send({serverContent:{interrupted:true}})}
    if(waiting)return
    waiting=true
    const answer=()=>{
     const quiet=Date.now()-lastSound
     if(quiet<REPLY_AFTER){setTimeout(answer,REPLY_AFTER-quiet);return}
     waiting=false
-    send({type:'server.event.transcription',role:'user',content:'Do you deliver to Warangal?'})
     say('Yes. Delivery to Warangal is free on every order.',replyMs)
+    // What the caller said comes late, after the answer has begun.
+    send({serverContent:{inputTranscription:{text:' Do you deliver'}}})
+    send({serverContent:{inputTranscription:{text:' to Warangal?'}}})
+    // The silent note of the caller's mood.
+    send({toolCall:{functionCalls:[{id:'m'+seen.answers,name:'note_mood',args:{emotion:'interested',sentiment:'positive',intensity:'medium',confidence:0.9,interest:'high',cue:'words',reason:'Asked about delivery'}}]}})
+    send({serverContent:{turnComplete:true}})
+    // The caller gave a made-up number.
+    if(!seen.answers)send({toolCall:{functionCalls:[{id:'p1',name:'check_phone',args:{number:'12345678'}}]}})
     seen.answers++
    }
    setTimeout(answer,REPLY_AFTER)
@@ -93,12 +108,20 @@ test('teach the agent, talk to it, see the reply time and fill the gap',async({p
  await shot(page,'setup')
  await page.getByRole('button',{name:'Save setup'}).click()
  await expect(page.getByText('Saved. The agent uses it from the next call.').first()).toBeVisible()
- await tab(page,'What the agent knows')
+ await tab(page,'Context')
  await page.getByLabel('Knowledge file').setInputFiles({name:'shop_timings.csv',mimeType:'text/csv',buffer:Buffer.from('Day,Open\nMonday to Saturday,9 am to 7 pm\n')})
  await expect(page.getByLabel('Title')).toHaveValue('shop timings')
  await page.getByRole('button',{name:'Save',exact:true}).click()
  await expect(page.getByText('shop timings').first()).toBeVisible()
  await shot(page,'knowledge')
+ await page.getByRole('button',{name:'Add a property site'}).click()
+ await page.getByLabel('Site name').fill('Green Acres')
+ await page.getByLabel('Location',{exact:true}).fill('Shamshabad')
+ await page.getByLabel('Price').fill('Rs 20,000 a square yard')
+ await page.getByRole('button',{name:'Check the text'}).click()
+ await expect(page.getByLabel('What the agent should know')).toHaveValue(/PROPERTY SITE: Green Acres\. Location: Shamshabad\./)
+ await page.getByRole('button',{name:'Save',exact:true}).click()
+ await expect(page.getByText('Property: Green Acres').first()).toBeVisible()
  await tab(page,'Test call')
  await page.getByRole('button',{name:'Telugu',exact:true}).click()
  await expect(page.getByText('This call will not be recorded.')).toBeVisible()
@@ -109,10 +132,15 @@ test('teach the agent, talk to it, see the reply time and fill the gap',async({p
  await page.getByText('I agree to this call being recorded').click()
  await page.getByRole('button',{name:/^Talk to/}).click()
  await expect(page.getByText('Do you deliver to Warangal?').first()).toBeVisible()
- expect(engine.start).toMatchObject({initial_language_name:'Telugu',agent_variables:{business_name:'Sri Test Ply',business_about:'We sell plywood.'}})
- expect(engine.start?.agent_variables?.knowledge).toContain('9 am to 7 pm')
- expect(engine.start?.initial_bot_message).toContain('Sri Test Ply')
+ expect(engine.model).toBe('models/gemini-live-1')
+ const setup=asked!.bidiGenerateContentSetup,told=setup.systemInstruction.parts[0].text
+ expect(setup.generationConfig.speechConfig.languageCode).toBe('en-IN')
+ for(const part of ['Sri Test Ply','We sell plywood.','9 am to 7 pm','The greeting is in Telugu'])expect(told).toContain(part)
  await expect.poll(()=>engine.answers).toBeGreaterThanOrEqual(2)
+ await expect.poll(()=>engine.phone).toContain('invalid')
+ // The mood shows while the call runs, and the note did not hang anything up.
+ await expect(page.getByRole('status',{name:"Caller's mood"})).toContainText('Interested')
+ await expect(page.getByRole('status',{name:"Caller's mood"})).toContainText('Asked about delivery')
  await page.waitForTimeout(500)
  await shot(page,'call')
  await page.getByRole('button',{name:'End call'}).click()
@@ -120,6 +148,7 @@ test('teach the agent, talk to it, see the reply time and fill the gap',async({p
  const saved=(await (await page.request.get(`/api/v1/business-units/${await page.evaluate(()=>Object.entries(localStorage).find(([k])=>k.startsWith('cal-ria-live-unit:'))?.[1])}/voice/test-calls`)).json() as {items:{metrics:{replyMs:number[]};transcript:unknown[]}[]}).items[0]
  // The stand-in answers 600 ms after the last sound; what we measure may add the browser's own delay but must not lose or invent time.
  console.log('measured reply times',saved.metrics.replyMs)
+ expect((saved.transcript as {speaker:string;text:string}[]).slice(0,3).map(l=>[l.speaker,l.text])).toEqual([['agent',GREETING],['caller','Do you deliver to Warangal?'],['agent','Yes. Delivery to Warangal is free on every order.']])
  expect(saved.metrics.replyMs.length).toBeGreaterThanOrEqual(2)
  for(const ms of saved.metrics.replyMs){expect(ms).toBeGreaterThan(450);expect(ms).toBeLessThan(1000)}
  // Both voices are in the recording: the agent's steady tone and the caller's syllables from the fake microphone.
@@ -136,6 +165,8 @@ test('teach the agent, talk to it, see the reply time and fill the gap',async({p
  expect(audio.seconds).toBeGreaterThan(8)
  expect(audio.loudSeconds).toBeGreaterThan(3)
  await expect.poll(()=>player.evaluate((el:HTMLAudioElement)=>Number.isFinite(el.duration))).toBe(true)
+ await expect(page.getByRole('heading',{name:"Caller's mood"})).toBeVisible()
+ await expect(page.getByText('Not a valid number')).toBeVisible()
  // Deleting asks first, removes the sound and keeps the conversation.
  await page.getByRole('button',{name:'Delete recording'}).click()
  await page.getByRole('button',{name:'Keep it'}).click()
@@ -172,15 +203,24 @@ test('speaking over the agent silences it at once, and a dropped line still keep
  await expect(page.getByText('Do you deliver to Warangal?').first()).toBeVisible()
 })
 
-test('a call the service ends itself is not reported as a lost connection',async({page})=>{
+test('the agent can hang up unless the caller goes on, and that is not reported as a lost connection',async({page})=>{
  test.setTimeout(120_000)
  const engine=await standIn(page,900)
  await signIn(page)
  await page.getByText('I agree to this call being recorded').click()
  await page.getByRole('button',{name:/^Talk to/}).click()
  await expect(page.getByRole('status').filter({hasText:'Listening'})).toBeVisible()
- engine.socket?.send(JSON.stringify({origin:'server',timestamp:Date.now()/1000,event_id:'1',type:'server.action.interaction_end'}))
- await engine.socket?.close({code:1000,reason:''})
+ const hangUp=()=>engine.socket?.send(Buffer.from(JSON.stringify({toolCall:{functionCalls:[{id:'1',name:'end_call',args:{}}]}})))
+ // The caller goes on talking: the call stays open and the agent is told.
+ const quietFor=()=>Date.now()-engine.heardAt
+ await expect.poll(quietFor,{intervals:[50]}).toBeGreaterThan(1_500)
+ await expect.poll(quietFor,{intervals:[20]}).toBeLessThan(200)
+ hangUp()
+ await expect.poll(()=>engine.keptOpen).toBe(1)
+ await expect(page.getByRole('button',{name:'End call'})).toBeVisible()
+ // Silence after the goodbye: now it ends.
+ await page.getByRole('button',{name:'Mute',exact:true}).click()
+ hangUp()
  await expect(page.getByText('The agent ended it')).toBeVisible()
  await expect(page.getByLabel('Recording of this call')).toBeVisible()
 })

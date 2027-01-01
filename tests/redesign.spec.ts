@@ -9,7 +9,7 @@ const routes = [
  ['voice','Voice studio'], ['automation','Automation studio'], ['knowledge','Knowledge base'],
  ['qualification','Lead qualification'], ['telecalling','Calls'], ['quotes/new','create your quotation'],
  ['quotes/templates','Quotation templates'], ['quotes/price-books','Price books'], ['quotes/approvals','Quotations'],
- ['projects','Operations'], ['owner-assistant','WhatsApp owner assistant'], ['memory','Business memory'],
+ ['projects','Delivery'], ['owner-assistant','WhatsApp owner assistant'], ['memory','Business memory'],
  ['commercial','Subscription and usage'], ['security-controls','Security and data'], ['settings','Settings'], ['admin','Administration']
 ]
 const viewports=[['desktop',1440,1000],['laptop',1100,780],['tablet',820,1000],['mobile',390,844]] as const

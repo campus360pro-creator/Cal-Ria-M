@@ -35,7 +35,7 @@ export function SetupTab({voice,saved,notify}:{voice:Voice;saved:VoiceProfile;no
    {area('When it cannot help','handover',2,500,'For example: offer a call back from the team before 7 pm')}
   </div></Section>
   <Section title="Language and greeting" sub="The agent follows the caller if they switch language. {agent} and {business} are filled in for you."><div className="business-form">
-   <div className="form-grid"><Select label="Usual starting language" isDisabled={!voice.canSetUp} value={p.startLanguage} onChange={key=>set({startLanguage:key as VoiceLanguage})}>{LANGUAGES.map(l=><SelectItem key={l} id={l}>{l}</SelectItem>)}</Select><NumberField label="End a call after (minutes)" isDisabled={!voice.canSetUp} minValue={1} maxValue={15} value={p.maxMinutes} onChange={value=>set({maxMinutes:Number.isFinite(value)?Math.round(value):5})}/></div>
+   <div className="form-grid"><Select label="Usual starting language" isDisabled={!voice.canSetUp} value={p.startLanguage} onChange={key=>set({startLanguage:key as VoiceLanguage})}>{LANGUAGES.map(l=><SelectItem key={l} id={l}>{l}</SelectItem>)}</Select><NumberField label="End a call after (minutes)" isDisabled={!voice.canSetUp} minValue={1} maxValue={9} value={Math.min(p.maxMinutes,9)} onChange={value=>set({maxMinutes:Number.isFinite(value)?Math.round(value):5})}/></div>
    {LANGUAGES.map(l=><label key={l}>{l} greeting<textarea rows={2} maxLength={400} lang={{Telugu:'te',Hindi:'hi',English:'en'}[l]} disabled={!voice.canSetUp} value={p.greetings[l]} onChange={e=>set({greetings:{...p.greetings,[l]:e.target.value}})}/></label>)}
    <p className="muted">Keep the words that say this is an AI assistant, so callers know who they are talking to.</p>
   </div></Section>

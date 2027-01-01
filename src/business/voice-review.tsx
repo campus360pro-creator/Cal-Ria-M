@@ -5,12 +5,16 @@ import {Chip,type ChipColor} from '@/components/base/badges/chip'
 import {Button} from '@/components/base/buttons/button'
 import {useRecording,type TestCall,type Voice} from '../api/voice'
 import {Empty,Feedback,Section,useFeedback} from './ui'
+import {MoodReview,word} from './voice-mood'
+import {costUsd} from './voice-usage'
 import {replySummary,seconds} from './voice-timing'
 
 const MOODS:Record<NonNullable<TestCall['review']>['mood'],{label:string;color:ChipColor}>={interested:{label:'Interested',color:'lime'},neutral:{label:'Neutral',color:'neutral'},unsure:{label:'Unsure',color:'yellow'},frustrated:{label:'Frustrated',color:'rose'}}
 const ENDS:Record<NonNullable<TestCall['endReason']>,string>={caller:'You ended it',agent:'The agent ended it',time_limit:'Time limit reached',connection:'The connection was lost'}
 const clock=(ms:number)=>`${Math.floor(ms/60_000)}:${String(Math.floor(ms/1000)%60).padStart(2,'0')}`
 const when=(iso:string)=>new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}).format(new Date(iso))
+
+const PHONE_WORDS={ok:'Looks right',invalid:'Not a valid number',already_saved:'Already saved in your CRM'} as const
 
 /** The browser writes no length into its recordings; jumping past the end makes it work one out, so seeking works. */
 function findLength(audio:HTMLAudioElement){
@@ -38,14 +42,18 @@ export function CallReview({voice,call,back,answer}:{voice:Voice;call:TestCall;b
   <Feedback {...feedback}/>
   <div className="call-tiles">{([['Length',clock(call.durationMs??0),call.endReason?ENDS[call.endReason]:''],['Usual reply time',times?seconds(times.typical):'—','after you stop speaking'],['Slowest reply',times?seconds(times.slowest):'—',`${call.metrics?.replyMs.length??0} replies measured`],['Interruptions',String(call.metrics?.interruptions??0),'times you cut in']] as const).map(([label,value,sub])=><div className="panel call-tile" key={label}><span>{label}</span><strong>{value}</strong><small>{sub}</small></div>)}</div>
   <Recording voice={voice} call={call}/>
+  {call.metrics?.usage&&<p className="muted">Google counted {(call.metrics.usage.textIn+call.metrics.usage.audioIn).toLocaleString('en-IN')} tokens in and {(call.metrics.usage.textOut+call.metrics.usage.audioOut).toLocaleString('en-IN')} out. At the paid list price that is about ${costUsd(call.metrics.usage).toFixed(3)}{call.durationMs?` ($${(costUsd(call.metrics.usage)/(call.durationMs/60_000)).toFixed(3)} a minute)`:''}. An estimate, not the bill.</p>}
   <div className="cp-grid">
    <section className="cp-card" aria-labelledby="va-said"><h2 id="va-said">What was said</h2>
     {call.transcript.length?<ol className="cp-chat">{call.transcript.map((l,i)=><li key={i} className={l.speaker==='agent'?'is-agent':'is-customer'}><span className="cp-who-line">{l.speaker==='agent'?'Agent':'You'} · {clock(l.atMs)}</span><p>{l.text}</p></li>)}</ol>:<Empty text="Nothing was said in this call."/>}
    </section>
    <aside className="cp-side">
+    <MoodReview points={call.metrics?.emotions??[]}/>
+    {call.metrics?.phones&&call.metrics.phones.length>0&&<section className="cp-card" aria-labelledby="va-phones"><h2 id="va-phones">Phone numbers given</h2><ul className="list-disc ps-5">{call.metrics.phones.map((p,i)=><li key={i}><strong>{p.number}</strong>: {PHONE_WORDS[p.result]}{p.doNotDisturb?' · marked do not disturb':''}</li>)}</ul></section>}
     {!r&&spoke&&voice.canEdit&&<section className="cp-card"><h2>Check the answers</h2><p className="muted">See which questions the agent could not answer, and anything it said that your knowledge does not support.</p><div><Button disabled={feedback.busy} onClick={()=>void feedback.run(()=>voice.reviewCall(call.id))}>Review this call</Button></div></section>}
     {r&&<>
      <section className="cp-card" aria-labelledby="va-sum"><h2 id="va-sum">Summary</h2><p>{r.summary}</p><p className="muted">Written by AI. Check it against the transcript.</p></section>
+     {r.outcome&&<section className="cp-card" aria-labelledby="va-outcome"><h2 id="va-outcome">Outcome</h2><p>{r.outcome}</p>{r.frustration&&r.frustration!=='none'&&<p>Frustration: {word(r.frustration.replace('_',' '))}</p>}{r.objections&&r.objections.length>0&&<><p className="muted">Objections</p><ul className="list-disc ps-5">{r.objections.map(o=><li key={o}>{o}</li>)}</ul></>}</section>}
      <section className="cp-card" aria-labelledby="va-gaps"><h2 id="va-gaps">Not in your knowledge</h2>{r.unanswered.length?<ul className="call-list">{r.unanswered.map(q=><li key={q}><div><strong>{q}</strong></div>{voice.canEdit&&<Button size="small" variant="secondary" leadingIcon={RiAddLine} aria-label={`Add an answer for: ${q}`} onClick={()=>answer(q)}>Add answer</Button>}</li>)}</ul>:<p className="muted">The knowledge covered every question.</p>}</section>
      <section className="cp-card" aria-labelledby="va-claims"><h2 id="va-claims">Said without support</h2>{r.unsupported.length?<ul className="list-disc ps-5">{r.unsupported.map(q=><li key={q}>{q}</li>)}</ul>:<p className="muted">Nothing found.</p>}</section>
      {r.answers.length>0&&<section className="cp-card" aria-labelledby="va-found"><h2 id="va-found">What it found out</h2><dl className="grid gap-2">{r.answers.map(a=><div key={a.question}><dt className="muted">{a.question}</dt><dd>{a.answer}</dd></div>)}</dl></section>}

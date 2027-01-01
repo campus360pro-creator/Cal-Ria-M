@@ -12,7 +12,7 @@ export type VoiceLanguage = VoiceProfile['startLanguage']
 export type VoiceKnowledge = Res<'voiceKnowledgeList'>['items'][number]
 export type KnowledgeInput = Req<'voiceKnowledgeCreate'>
 export type TestCall = Res<'voiceTestCallList'>['items'][number]
-export type StartedCall = Res<'voiceTestCallStart'>
+export type CallAddress = Res<'voiceTestCallConnect'>
 export type TestCallResult = Req<'voiceTestCallFinish'>
 
 const LEVELS = ['none','view','edit','manage']
@@ -43,9 +43,10 @@ export function useVoice(){
   addKnowledge:(body:KnowledgeInput) => run(api<VoiceKnowledge>('POST',`${voice}/knowledge`,{body})),
   updateKnowledge:(k:VoiceKnowledge,body:KnowledgeInput) => run(api<VoiceKnowledge>('PUT',`${voice}/knowledge/${k.id}`,{ifMatch:k.rowVersion,body})),
   removeKnowledge:(id:string) => run(api('DELETE',`${voice}/knowledge/${id}`)),
-  startCall:(language:VoiceLanguage) => api<StartedCall>('POST',`${voice}/test-calls`,{body:{language}}),
-  /** Where Sarvam's SDK asks for the address of a call. */
-  connectBase:(callId:string) => `/api${voice}/test-calls/${callId}/`,
+  startCall:(language:VoiceLanguage) => api<Res<'voiceTestCallStart'>>('POST',`${voice}/test-calls`,{body:{language}}),
+  /** Where this one call connects to; works once. */
+  checkPhone:(callId:string,number:string) => api<Res<'voiceTestCallPhone'>>('POST',`${voice}/test-calls/${callId}/phone`,{body:{number}}),
+  connectCall:(callId:string) => api<CallAddress>('POST',`${voice}/test-calls/${callId}/connect`),
   finishCall:(callId:string,body:TestCallResult) => run(api<TestCall>('POST',`${voice}/test-calls/${callId}/finish`,{body})),
   /** Both voices of a saved call; only ever sent for a caller who agreed to be recorded. */
   saveRecording:async(callId:string,audio:Blob) => {

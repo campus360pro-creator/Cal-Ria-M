@@ -5,7 +5,7 @@ import {isRuled} from './domain-rules'
 import {z} from 'zod'
 
 export type Field = {id:string; label:string; type:'text'|'number'|'date'|'select'; required:boolean; options?:string[]}
-export type Lead = {id:string;name:string;company:string;email:string;phone:string;stage:string;owner:string;source:string;value:number;intent:number;risk:number;verified:boolean;created:string;tags:string[];custom:Record<string,string>;activity:{id:string;text:string;date:string}[];reached?:string[];approval?:{by:string;date:string}}
+export type Lead = {id:string;name:string;company:string;email:string;phone:string;stage:string;owner:string;source:string;value:number;intent:number;risk:number;verified:boolean;created:string;tags:string[];custom:Record<string,string>;activity:{id:string;text:string;date:string}[];noContact?:boolean;reached?:string[];approval?:{by:string;date:string}}
 export type Workspace = {id:string;org:string;name:string;industry:string}
 export type WorkspaceData = {leads:Lead[]; extra:Record<string,unknown>; stages:string[]; fields:Field[]; modules:string[]}
 export type Template = {name:string;lead:string;deal:string;catalog:string;booking:string;appointment:string;stages:string[];fields:Field[];modules:string[];metrics:[string,string];workflow:string}

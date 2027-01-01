@@ -20,7 +20,7 @@ export const LEAD_SORTS:Record<string,string> = {created:'createdAt',value:'valu
 /** An API lead in the shape the existing lead screens render. Demo-only scores have no backend yet and stay neutral. */
 function toLead(a:ApiLead, sourceName:Map<string,string>, ownerName:(id:string|null)=>string):Lead{
  return {
-  id:a.id, name:a.contact.name, company:a.title??'', email:a.contact.email??'', phone:a.contact.phone??'',
+  id:a.id, name:a.contact.name, company:a.title??'', email:a.contact.email??'', phone:a.contact.phone??'', noContact:a.contact.doNotDisturb||a.contact.consent==='refused',
   stage:a.stage.name, owner:ownerName(a.ownerUserId), source:(a.sourceId&&sourceName.get(a.sourceId))||'—',
   value:a.valuePaise/100, intent:0, risk:0, verified:false, created:a.createdAt, tags:a.tags,
   custom:a.nextAction?{'next-action':a.nextAction}:{}, activity:[],
@@ -109,10 +109,10 @@ export function useLeadActions(){
  const base = () => {if(!live)throw new Error('Not signed in');return unitPath(live.unit.id)}
  const run = async <T,>(fn:()=>Promise<T>) => {try{return await fn()}finally{await refresh()}}
  return {
-  create:(l:LiveLeads,v:LeadInput,tags:string[]) => run(()=>api<Res<'leadCreate'>>('POST',`${base()}/leads`,{body:{
+  create:(l:LiveLeads,v:LeadInput,tags:string[],allowDuplicate=false) => run(()=>api<Res<'leadCreate'>>('POST',`${base()}/leads`,{body:{
    contact:{name:v.name,...(v.email?{email:v.email}:{}),...(v.phone?{phone:v.phone}:{})},
    title:v.company||null, stageId:l.stageId(v.stage), sourceId:l.sourceId(v.source), valuePaise:Math.round(v.value*100), tags,
-   ownerUserId:l.members.idOf(v.owner),
+   ownerUserId:l.members.idOf(v.owner), ...(allowDuplicate?{allowDuplicate}:{}),
   }})),
   update:(a:ApiLead,l:LiveLeads,v:LeadInput,tags:string[]) => run(()=>api('PATCH',`${base()}/leads/${a.id}`,{ifMatch:a.rowVersion,body:{
    title:v.company||null, sourceId:l.sourceId(v.source), valuePaise:Math.round(v.value*100), tags,

@@ -61,7 +61,10 @@ function blockers(data:WorkspaceData,workspace:Workspace,lead:Lead,target:string
  const ops={...seedOperations(data.leads,owners,workspace.industry),...(data.extra.ops as OpsData|undefined)}
  const bookings=ops.bookings.filter(x=>x.customer===lead.id&&x.status!=='Cancelled')
  const paid=(id:string)=>ops.payments.filter(p=>p.booking===id&&p.status==='Paid').reduce((sum,p)=>sum+Number(p.amount),0)
+ const held=workspace.industry==='real'?estate(data).reservations.filter(r=>r.leadId===lead.id):[]
  return missingFor(workspace.industry,lead,target,data.stages,{
+  booked:held.some(r=>r.status==='Booked'||r.status==='Closed'),
+  closed:held.some(r=>r.status==='Closed'),
   qualification:b.qualifications.find(q=>q.leadId===lead.id)?.status,
   // The whole fee, on every admission of this record that has not been cancelled.
   paidFee:!!bookings.length&&bookings.every(x=>Number(x.amount)>0&&paid(x.id)>=Number(x.amount)),
@@ -153,9 +156,9 @@ export function LeadEditor({record,onClose,onSave}:{record?:Lead;onClose:()=>voi
     const existing=record&&one?.raw
     if(record&&!existing){setError('Still loading this record. Try again in a moment.');return}
     try{
-     const created=existing?await actions.update(existing,liveLeads,v,tagList):await actions.create(liveLeads,v,tagList)
+     const created=existing?await actions.update(existing,liveLeads,v,tagList):await actions.create(liveLeads,v,tagList,duplicateConfirmed)
      notify(`${t.lead} ${record?'updated':'created'}`);onSave(existing?existing.id:(created as {id:string}).id)
-    }catch(e){setError(errorText(e))}
+    }catch(e){if(e instanceof ApiError&&e.code==='conflict')setDuplicateConfirmed(true);setError(errorText(e))}
     return
    }
    const time=new Date().toISOString()
@@ -367,6 +370,7 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
  const kindLabel:Record<Entry['kind'],string>={note:'Note',call:'Call',followup:'Follow-up',quote:'Quote',visit:'Visit',doc:'Document',update:'Update'}
  /** Live records have no calling yet: dial on this device and keep what was said as a note. */
  const call=()=>{
+  if(record.noContact){notify('This person asked not to be contacted. Do not call or message them.');return}
   if(!liveLeads){navigate('telecalling','call-'+id);return}
   if(!record.phone){notify('Add a phone number to this record first');return}
   window.location.href='tel:'+record.phone.replace(/[^+0-9]/g,'');setTab('Timeline');setNote(text=>text||'Call: ')
@@ -382,7 +386,7 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
   <button className="text-link detail-back" onClick={onClose}><ArrowLeft size={15}/> Back to {plural(t.lead.toLowerCase())}</button>
   <header className="customer-header">
    <BoardAvatar initials={initials} size="lg" color="blue"/>
-   <div className="customer-identity"><h1>{record.name}</h1><p>{[record.company||t.lead,record.stage].join(' · ')}</p><div className="customer-contact">{record.email&&<a href={'mailto:'+record.email}>{record.email}</a>}{record.phone&&<a href={'tel:'+record.phone}>{record.phone}</a>}</div></div>
+   <div className="customer-identity"><h1>{record.name}</h1><p>{[record.company||t.lead,record.stage].join(' · ')}</p><div className="customer-contact">{record.noContact&&<strong role="note">Do not disturb</strong>}{record.email&&!record.noContact&&<a href={'mailto:'+record.email}>{record.email}</a>}{record.phone&&record.noContact&&<span>{record.phone}</span>}{record.phone&&!record.noContact&&<a href={'tel:'+record.phone}>{record.phone}</a>}</div></div>
    <div className="page-actions">
     <Button variant="secondary" leadingIcon={RiPhoneLine} disabled={role==='Viewer'} onClick={call}>Call</Button>
     <Button variant="secondary" iconOnly leadingIcon={RiStarLine} aria-label={favourite?'Remove favourite':'Add favourite'} aria-pressed={favourite} onClick={onFavourite}/>

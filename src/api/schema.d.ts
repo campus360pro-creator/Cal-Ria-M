@@ -1936,6 +1936,1226 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/business-units/{unitId}/real-estate/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Property projects with unit counts by status
+         * @description Archived projects are left out unless status=archived. q = name or location contains; sort=name|createdAt:asc|desc; keyset cursor. 404 for a unit the caller cannot see or one that is not a Real estate unit.
+         */
+        get: operations["propertyProjectList"];
+        put?: never;
+        /**
+         * Add a property project
+         * @description Name unique per unit (409). Sets the booking amount, so it needs real_estate manage. Audits property_project.create. 404 for a unit the caller cannot see or one that is not a Real estate unit.
+         */
+        post: operations["propertyProjectCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/projects/{projectId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit, archive or restore a property project
+         * @description If-Match carries rowVersion (409 when stale). status=archived is refused (409) while a unit is reserved or booked. Audits property_project.update. 404 for a unit the caller cannot see or one that is not a Real estate unit.
+         */
+        patch: operations["propertyProjectUpdate"];
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Units and plots
+         * @description Filters projectId, status, q; archived=true includes archived units; sort=name|basePricePaise|createdAt:asc|desc (default createdAt:asc); keyset cursor. 404 for a unit the caller cannot see or one that is not a Real estate unit.
+         */
+        get: operations["propertyUnitList"];
+        put?: never;
+        /**
+         * Add a unit or plot
+         * @description Unique per project, tower, block and name (409). Status available or blocked only. Records the first history entry. 404 for a unit the caller cannot see or one that is not a Real estate unit.
+         */
+        post: operations["propertyUnitCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/projects/{projectId}/units/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add up to 500 units to one project
+         * @description All or nothing, in one transaction. A repeated unit is 409 and names the row. 404 for a unit the caller cannot see or one that is not a Real estate unit.
+         */
+        post: operations["propertyUnitImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/units/{propertyUnitId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Archive a unit
+         * @description Refused (409) while the unit is reserved or booked. 404 for a unit the caller cannot see or one that is not a Real estate unit.
+         */
+        delete: operations["propertyUnitArchive"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a unit
+         * @description If-Match carries rowVersion (409 when stale). Status can only move between available and blocked (409 otherwise). Price and status changes are kept in history. 404 for a unit the caller cannot see or one that is not a Real estate unit.
+         */
+        patch: operations["propertyUnitUpdate"];
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/units/{propertyUnitId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived unit
+         * @description 409 when another unit has since taken the same project, tower, block and name. 404 for a unit the caller cannot see or one that is not a Real estate unit.
+         */
+        post: operations["propertyUnitRestore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/units/{propertyUnitId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Availability and price history of a unit
+         * @description Newest first. 404 for a unit the caller cannot see or one that is not a Real estate unit.
+         */
+        get: operations["propertyUnitHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/leads/{leadId}/requirements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a buyer is looking for, and the shortlist
+         * @description requirements is null until first saved. 404 for a lead or unit the caller cannot see, or a unit that is not Real estate.
+         */
+        get: operations["buyerRequirementsGet"];
+        /**
+         * Save what a buyer is looking for
+         * @description Replaces the whole set. rowVersion must be the one read (409 when stale). 404 for a lead or unit the caller cannot see, or a unit that is not Real estate.
+         */
+        put: operations["buyerRequirementsSave"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/leads/{leadId}/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Available units scored against the requirements
+         * @description Budget 35, location 25, type 20 and other requirements 20, counting only what the buyer stated. Best first, at most 100. 404 for a lead or unit the caller cannot see, or a unit that is not Real estate.
+         */
+        get: operations["propertyMatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/leads/{leadId}/shortlist/{propertyUnitId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Shortlist a unit for a buyer
+         * @description Repeating it changes nothing. 404 for a lead or unit the caller cannot see, or a unit that is not Real estate.
+         */
+        put: operations["shortlistAdd"];
+        post?: never;
+        /**
+         * Remove a unit from the shortlist
+         * @description 404 for a lead or unit the caller cannot see, or a unit that is not Real estate.
+         */
+        delete: operations["shortlistRemove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Site visits, newest first
+         * @description Limited to leads inside the caller's data scope. 404 for a lead or unit the caller cannot see, or a unit that is not Real estate.
+         */
+        get: operations["siteVisitList"];
+        put?: never;
+        /**
+         * Offer visit times and make a customer link
+         * @description Unit must be available or reserved. 409 when an offered time overlaps a confirmed visit of the agent. The token is returned once; the link lasts until the last offered time. 404 for a lead or unit the caller cannot see, or a unit that is not Real estate.
+         */
+        post: operations["siteVisitCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/visits/{visitId}/offer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Offer new times with a new link
+         * @description Releases the earlier times and revokes the earlier link. Not for completed visits (409). 404 for a lead or unit the caller cannot see, or a unit that is not Real estate.
+         */
+        post: operations["siteVisitOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/visits/{visitId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm a time for the customer
+         * @description 409 when already confirmed or the agent has an overlapping confirmed visit. Adds a site visit task for the agent. 404 for a lead or unit the caller cannot see, or a unit that is not Real estate.
+         */
+        post: operations["siteVisitConfirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/visits/{visitId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete, mark missed or cancel a visit
+         * @description completed and no_show need a confirmed visit. Cancelling frees the time and revokes the link. 404 for a lead or unit the caller cannot see, or a unit that is not Real estate.
+         */
+        post: operations["siteVisitClose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/visits/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Visit times behind a customer link
+         * @description Public. 404 for an unknown, expired or revoked link.
+         */
+        get: operations["publicVisitGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/visits/{token}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Customer picks a time
+         * @description Public, limited per address. 409 when already confirmed or the time is no longer free.
+         */
+        post: operations["publicVisitConfirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/visits/{token}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Customer moves a confirmed visit to another offered time
+         * @description Public, limited per address. 409 when the visit is not confirmed, has started, or the time is taken.
+         */
+        post: operations["publicVisitReschedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/visits/{token}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Customer cancels a visit
+         * @description Public, limited per address. 409 when the visit has started or is already closed.
+         */
+        post: operations["publicVisitCancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Members of the unit with their enquiry profile and load
+         * @description Active members who can use this unit. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        get: operations["agentList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/agents/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set whether a member takes new enquiries
+         * @description Owner and Admin only. rowVersion is the one read (409 when stale). 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        put: operations["agentSave"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/agents/{userId}/reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a member’s open leads to another member
+         * @description Open leads only; site visits keep their agent. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["agentReassign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Routing and money rules; null means not decided
+         * @description rowVersion 0 until first saved. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        get: operations["realEstateRulesGet"];
+        /**
+         * Save routing and money rules
+         * @description Owner and Admin only. A step that needs an unset rule is refused. Audits real_estate_rules.save. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        put: operations["realEstateRulesSave"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reservations and bookings, newest first
+         * @description Releases unpaid holds that have expired, then lists those of leads the caller can see. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        get: operations["reservationList"];
+        put?: never;
+        /**
+         * Hold the unit of an accepted cost sheet
+         * @description Needs an accepted quotation with a property and a lead, and the hold duration rule. 409 when the unit is taken or the rule is unset. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["reservationCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Payments recorded against a reservation
+         * @description Oldest first; each has a receipt. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        get: operations["receiptPaymentList"];
+        put?: never;
+        /**
+         * Record money received
+         * @description Needs the paid-hold rule. Never above the price. Records only; it moves no money. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["reservationPay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the instalment schedule
+         * @description The instalments must add up to the price. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        put: operations["reservationSchedule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm the booking
+         * @description Needs the minimum booking amount rule and that much paid. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["reservationConfirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close the deal and mark the unit sold
+         * @description Booked only. Full payment, unless the rules allow closing earlier. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["reservationClose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restart the hold period from now
+         * @description Needs the hold duration rule. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["reservationExtend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release a hold with no money paid
+         * @description 409 once anything is paid; request cancellation instead. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["reservationCancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/cancellation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask to cancel a paid reservation
+         * @description Needs the approver and deduction rules. The unit stays taken. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["reservationRequestCancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/cancellation/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or refuse a cancellation
+         * @description Only a role named by the approver rule (403). The deduction follows the rule; deductionPaise is taken only when the rule leaves it to the approver. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["reservationDecideCancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the refund and free the unit
+         * @description Only a role named by the approver rule. Records the refund; it moves no money. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["reservationRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sales, inventory and collections at a glance
+         * @description Money and enquiries follow the caller's data scope; unit counts are the whole unit. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        get: operations["realEstateOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/commissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Commissions recorded
+         * @description Owner, Admin and Manager see all; others see their own. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        get: operations["commissionList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/commissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the commission of a sale
+         * @description Owner and Admin only. The amount comes from the commission rule; 409 when unset, when the sale is not far enough, or when already recorded. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["commissionAdd"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/commissions/{commissionId}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a commission payout
+         * @description Owner and Admin only. Records it; it moves no money. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["commissionPay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent automatic reminders
+         * @description The latest 100 sent to members. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        get: operations["reminderList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reminders/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send due reminders now
+         * @description What the background job does every 10 minutes, for this unit. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["reminderRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/payment-transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Payment transfers and their history
+         * @description Those of leads the caller can see, newest first. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        get: operations["transferList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask to move money to the buyer’s other unit
+         * @description Both reservations are the same enquiry, held or booked. Nothing moves until approved. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["transferRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/payment-transfers/{transferId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or refuse a transfer
+         * @description Owner and Admin only. Approval moves the money and, when nothing is left, releases the unit it came from. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["transferDecide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/payments/{paymentId}/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data for a printable payment receipt
+         * @description 404 for a payment that is not recorded as paid on this reservation. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        get: operations["receiptGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The booking file of a reservation
+         * @description KYC to after-sales. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        get: operations["bookingFileGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/file/applicants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save co-applicants
+         * @description Booked or sold only. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        put: operations["bookingApplicants"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/file/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a booking document
+         * @description PDF, JPG, PNG or WebP up to 10 MB. Stored as uploaded and private to this file. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["bookingDocumentAdd"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/file/documents/{documentId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify or reject a document
+         * @description Rejecting a KYC document before the agreement clears the KYC verification. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["bookingDocumentDecide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/file/documents/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a booking document
+         * @description The file as base64. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        get: operations["bookingDocumentContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/file/kyc-verified": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark KYC complete
+         * @description Needs at least one verified KYC document and none waiting. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["bookingKycVerify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/file/agreement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record the sale agreement
+         * @description Needs KYC complete and an agreement document. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        put: operations["bookingAgreement"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/file/loan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Track the home loan
+         * @description Booked or sold only. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        put: operations["bookingLoan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/file/registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record registration and its costs
+         * @description Needs the sale agreement. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        put: operations["bookingRegistration"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/file/inspection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record the property inspection
+         * @description Needs registration and every construction milestone complete. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        put: operations["bookingInspection"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/file/possession": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm possession
+         * @description Needs a closed sale, an inspection and no open snags. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["bookingPossession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/file/checklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the handover checklist
+         * @description Booked or sold only. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        put: operations["bookingChecklist"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/file/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete the handover
+         * @description Needs possession and every checklist item done. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["bookingHandover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/file/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log a snag or a service request
+         * @description Snags before handover, service requests after it. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["bookingIssueAdd"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/file/issues/{issueId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve a snag or service request
+         * @description Records what was done. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["bookingIssueResolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/projects/{projectId}/milestones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Construction milestones of a project
+         * @description In order. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        get: operations["milestoneList"];
+        put?: never;
+        /**
+         * Add a construction milestone
+         * @description 409 when the name exists. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["milestoneAdd"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/milestones/{milestoneId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a milestone complete
+         * @description Linked instalments fall due on that date. 409 when already complete. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["milestoneComplete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/business-units/{unitId}/activity": {
         parameters: {
             query?: never;
@@ -2099,7 +3319,7 @@ export interface paths {
         put?: never;
         /**
          * Prepare a test call in the browser
-         * @description Freezes the setup and knowledge for this call and returns what the browser sends the voice engine first. No customer record is involved. Billing by the engine starts when the call connects. Up to 20 in 10 minutes per member. 503 when the engine is not configured.
+         * @description Freezes the setup and knowledge for this call. No customer record is involved. Billing by the engine starts when the call connects. Up to 20 in 10 minutes per member. 503 when the engine is not configured.
          */
         post: operations["voiceTestCallStart"];
         delete?: never;
@@ -2108,20 +3328,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/business-units/{unitId}/voice/test-calls/{callId}/orgs/crm/workspaces/crm/apps/agent/url": {
+    "/v1/business-units/{unitId}/voice/test-calls/{callId}/connect": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Single-use address of the voice session
-         * @description Called by Sarvam's browser SDK, which fixes the end of this path. Only for the member who prepared the call, once, within 5 minutes; otherwise 409. The engine's API key stays on the server.
+         * @description An address at Google with a token for one session, which also fixes the instructions of the agent. Only for the member who prepared the call, once, within 5 minutes; otherwise 409. The API key and the instructions stay on the server.
          */
-        get: operations["voiceTestCallConnect"];
+        post: operations["voiceTestCallConnect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/voice/test-calls/{callId}/phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Check a phone number given during a call
+         * @description Says whether the number is a real-looking one and whether the workspace already has it. Says nothing about whose it is. Only for the member who made the call.
+         */
+        post: operations["voiceTestCallPhone"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3649,6 +4889,10 @@ export interface operations {
                             city: string | null;
                             /** @enum {string} */
                             verificationStatus: "unverified" | "verified" | "failed";
+                            doNotDisturb: boolean;
+                            /** @enum {string} */
+                            consent: "unknown" | "given" | "refused";
+                            consentAt: string | null;
                             ownerUserId: string | null;
                             accountId: string | null;
                             relation: string | null;
@@ -3696,6 +4940,9 @@ export interface operations {
             content: {
                 "application/json": {
                     name: string;
+                    doNotDisturb?: boolean;
+                    /** @enum {string} */
+                    consent?: "unknown" | "given" | "refused";
                     email?: string | null;
                     phone?: string | null;
                     alternatePhone?: string | null;
@@ -3728,6 +4975,10 @@ export interface operations {
                         city: string | null;
                         /** @enum {string} */
                         verificationStatus: "unverified" | "verified" | "failed";
+                        doNotDisturb: boolean;
+                        /** @enum {string} */
+                        consent: "unknown" | "given" | "refused";
+                        consentAt: string | null;
                         ownerUserId: string | null;
                         accountId: string | null;
                         relation: string | null;
@@ -3787,6 +5038,10 @@ export interface operations {
                         city: string | null;
                         /** @enum {string} */
                         verificationStatus: "unverified" | "verified" | "failed";
+                        doNotDisturb: boolean;
+                        /** @enum {string} */
+                        consent: "unknown" | "given" | "refused";
+                        consentAt: string | null;
                         ownerUserId: string | null;
                         accountId: string | null;
                         relation: string | null;
@@ -3872,6 +5127,9 @@ export interface operations {
             content: {
                 "application/json": {
                     name?: string;
+                    doNotDisturb?: boolean;
+                    /** @enum {string} */
+                    consent?: "unknown" | "given" | "refused";
                     email?: string | null;
                     phone?: string | null;
                     alternatePhone?: string | null;
@@ -3904,6 +5162,10 @@ export interface operations {
                         city: string | null;
                         /** @enum {string} */
                         verificationStatus: "unverified" | "verified" | "failed";
+                        doNotDisturb: boolean;
+                        /** @enum {string} */
+                        consent: "unknown" | "given" | "refused";
+                        consentAt: string | null;
                         ownerUserId: string | null;
                         accountId: string | null;
                         relation: string | null;
@@ -4352,6 +5614,9 @@ export interface operations {
                                 name: string;
                                 email: string | null;
                                 phone: string | null;
+                                doNotDisturb: boolean;
+                                /** @enum {string} */
+                                consent: "unknown" | "given" | "refused";
                             };
                             accountId: string | null;
                             /** Format: uuid */
@@ -4427,6 +5692,7 @@ export interface operations {
                     };
                     /** Format: uuid */
                     stageId?: string;
+                    allowDuplicate?: boolean;
                     title?: string | null;
                     accountId?: string | null;
                     ownerUserId?: string | null;
@@ -4457,6 +5723,9 @@ export interface operations {
                             name: string;
                             email: string | null;
                             phone: string | null;
+                            doNotDisturb: boolean;
+                            /** @enum {string} */
+                            consent: "unknown" | "given" | "refused";
                         };
                         accountId: string | null;
                         /** Format: uuid */
@@ -4584,6 +5853,9 @@ export interface operations {
                             name: string;
                             email: string | null;
                             phone: string | null;
+                            doNotDisturb: boolean;
+                            /** @enum {string} */
+                            consent: "unknown" | "given" | "refused";
                         };
                         accountId: string | null;
                         /** Format: uuid */
@@ -4763,6 +6035,9 @@ export interface operations {
                             name: string;
                             email: string | null;
                             phone: string | null;
+                            doNotDisturb: boolean;
+                            /** @enum {string} */
+                            consent: "unknown" | "given" | "refused";
                         };
                         accountId: string | null;
                         /** Format: uuid */
@@ -4858,6 +6133,9 @@ export interface operations {
                             name: string;
                             email: string | null;
                             phone: string | null;
+                            doNotDisturb: boolean;
+                            /** @enum {string} */
+                            consent: "unknown" | "given" | "refused";
                         };
                         accountId: string | null;
                         /** Format: uuid */
@@ -5052,6 +6330,9 @@ export interface operations {
                             name: string;
                             email: string | null;
                             phone: string | null;
+                            doNotDisturb: boolean;
+                            /** @enum {string} */
+                            consent: "unknown" | "given" | "refused";
                         };
                         accountId: string | null;
                         /** Format: uuid */
@@ -12069,6 +13350,5307 @@ export interface operations {
             };
         };
     };
+    propertyProjectList: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                q?: string;
+                propertyType?: "apartment" | "villa" | "residential_plot" | "commercial" | "agricultural_land" | "farmhouse" | "open_venture";
+                status?: "active" | "sold_out" | "archived";
+                sort?: "name:asc" | "name:desc" | "createdAt:asc" | "createdAt:desc";
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @enum {string} */
+                            propertyType: "apartment" | "villa" | "residential_plot" | "commercial" | "agricultural_land" | "farmhouse" | "open_venture";
+                            location: string;
+                            city: string | null;
+                            builder: string | null;
+                            reraNumber: string | null;
+                            amenities: string[];
+                            possessionDate: string | null;
+                            latitude: number | null;
+                            longitude: number | null;
+                            imageUrl: string | null;
+                            brochureUrl: string | null;
+                            layoutUrl: string | null;
+                            videoUrl: string | null;
+                            documentRefs: string | null;
+                            bookingAmountPaise: number | null;
+                            /** @enum {string} */
+                            status: "active" | "sold_out" | "archived";
+                            unitCounts: {
+                                [key: string]: number;
+                            };
+                            rowVersion: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    propertyProjectCreate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A unique value (8 to 200 characters) you choose per attempt. Repeating the same key with the same body within 24 hours returns the first response (`Idempotency-Replayed: true`); the same key with a different body is a 409. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    location: string;
+                    /** @enum {string} */
+                    propertyType?: "apartment" | "villa" | "residential_plot" | "commercial" | "agricultural_land" | "farmhouse" | "open_venture";
+                    city?: string | null;
+                    builder?: string | null;
+                    reraNumber?: string | null;
+                    amenities?: string[];
+                    possessionDate?: string | null;
+                    latitude?: number | null;
+                    longitude?: number | null;
+                    imageUrl?: string | null;
+                    brochureUrl?: string | null;
+                    layoutUrl?: string | null;
+                    videoUrl?: string | null;
+                    documentRefs?: string | null;
+                    bookingAmountPaise?: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        /** @enum {string} */
+                        propertyType: "apartment" | "villa" | "residential_plot" | "commercial" | "agricultural_land" | "farmhouse" | "open_venture";
+                        location: string;
+                        city: string | null;
+                        builder: string | null;
+                        reraNumber: string | null;
+                        amenities: string[];
+                        possessionDate: string | null;
+                        latitude: number | null;
+                        longitude: number | null;
+                        imageUrl: string | null;
+                        brochureUrl: string | null;
+                        layoutUrl: string | null;
+                        videoUrl: string | null;
+                        documentRefs: string | null;
+                        bookingAmountPaise: number | null;
+                        /** @enum {string} */
+                        status: "active" | "sold_out" | "archived";
+                        unitCounts: {
+                            [key: string]: number;
+                        };
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    propertyProjectUpdate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    location?: string;
+                    /** @enum {string} */
+                    status?: "active" | "sold_out" | "archived";
+                    /** @enum {string} */
+                    propertyType?: "apartment" | "villa" | "residential_plot" | "commercial" | "agricultural_land" | "farmhouse" | "open_venture";
+                    city?: string | null;
+                    builder?: string | null;
+                    reraNumber?: string | null;
+                    amenities?: string[];
+                    possessionDate?: string | null;
+                    latitude?: number | null;
+                    longitude?: number | null;
+                    imageUrl?: string | null;
+                    brochureUrl?: string | null;
+                    layoutUrl?: string | null;
+                    videoUrl?: string | null;
+                    documentRefs?: string | null;
+                    bookingAmountPaise?: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        /** @enum {string} */
+                        propertyType: "apartment" | "villa" | "residential_plot" | "commercial" | "agricultural_land" | "farmhouse" | "open_venture";
+                        location: string;
+                        city: string | null;
+                        builder: string | null;
+                        reraNumber: string | null;
+                        amenities: string[];
+                        possessionDate: string | null;
+                        latitude: number | null;
+                        longitude: number | null;
+                        imageUrl: string | null;
+                        brochureUrl: string | null;
+                        layoutUrl: string | null;
+                        videoUrl: string | null;
+                        documentRefs: string | null;
+                        bookingAmountPaise: number | null;
+                        /** @enum {string} */
+                        status: "active" | "sold_out" | "archived";
+                        unitCounts: {
+                            [key: string]: number;
+                        };
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    propertyUnitList: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                projectId?: string;
+                status?: "available" | "reserved" | "blocked" | "booked" | "sold";
+                q?: string;
+                archived?: "true" | "false";
+                sort?: "name:asc" | "name:desc" | "basePricePaise:asc" | "basePricePaise:desc" | "createdAt:asc" | "createdAt:desc";
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            projectId: string;
+                            name: string;
+                            tower: string;
+                            block: string;
+                            floor: number;
+                            bhk: string | null;
+                            area: number;
+                            /** @enum {string} */
+                            areaUnit: "sq_ft" | "sq_yd";
+                            dimensions: string | null;
+                            facing: string | null;
+                            basePricePaise: number;
+                            /** @enum {string} */
+                            status: "available" | "reserved" | "blocked" | "booked" | "sold";
+                            floorPlanUrl: string | null;
+                            archived: boolean;
+                            rowVersion: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    propertyUnitCreate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A unique value (8 to 200 characters) you choose per attempt. Repeating the same key with the same body within 24 hours returns the first response (`Idempotency-Replayed: true`); the same key with a different body is a 409. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    area: number;
+                    basePricePaise: number;
+                    tower?: string;
+                    block?: string;
+                    floor?: number;
+                    bhk?: string | null;
+                    /** @enum {string} */
+                    areaUnit?: "sq_ft" | "sq_yd";
+                    dimensions?: string | null;
+                    facing?: string | null;
+                    /** @enum {string} */
+                    status?: "available" | "blocked";
+                    floorPlanUrl?: string | null;
+                    /** Format: uuid */
+                    projectId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        projectId: string;
+                        name: string;
+                        tower: string;
+                        block: string;
+                        floor: number;
+                        bhk: string | null;
+                        area: number;
+                        /** @enum {string} */
+                        areaUnit: "sq_ft" | "sq_yd";
+                        dimensions: string | null;
+                        facing: string | null;
+                        basePricePaise: number;
+                        /** @enum {string} */
+                        status: "available" | "reserved" | "blocked" | "booked" | "sold";
+                        floorPlanUrl: string | null;
+                        archived: boolean;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    propertyUnitImport: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A unique value (8 to 200 characters) you choose per attempt. Repeating the same key with the same body within 24 hours returns the first response (`Idempotency-Replayed: true`); the same key with a different body is a 409. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                unitId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    units: {
+                        name: string;
+                        area: number;
+                        basePricePaise: number;
+                        tower?: string;
+                        block?: string;
+                        floor?: number;
+                        bhk?: string | null;
+                        /** @enum {string} */
+                        areaUnit?: "sq_ft" | "sq_yd";
+                        dimensions?: string | null;
+                        facing?: string | null;
+                        /** @enum {string} */
+                        status?: "available" | "blocked";
+                        floorPlanUrl?: string | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        imported: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    propertyUnitArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                propertyUnitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    propertyUnitUpdate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                propertyUnitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    area?: number;
+                    basePricePaise?: number;
+                    tower?: string;
+                    block?: string;
+                    floor?: number;
+                    bhk?: string | null;
+                    /** @enum {string} */
+                    areaUnit?: "sq_ft" | "sq_yd";
+                    dimensions?: string | null;
+                    facing?: string | null;
+                    /** @enum {string} */
+                    status?: "available" | "blocked";
+                    floorPlanUrl?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        projectId: string;
+                        name: string;
+                        tower: string;
+                        block: string;
+                        floor: number;
+                        bhk: string | null;
+                        area: number;
+                        /** @enum {string} */
+                        areaUnit: "sq_ft" | "sq_yd";
+                        dimensions: string | null;
+                        facing: string | null;
+                        basePricePaise: number;
+                        /** @enum {string} */
+                        status: "available" | "reserved" | "blocked" | "booked" | "sold";
+                        floorPlanUrl: string | null;
+                        archived: boolean;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    propertyUnitRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                propertyUnitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        projectId: string;
+                        name: string;
+                        tower: string;
+                        block: string;
+                        floor: number;
+                        bhk: string | null;
+                        area: number;
+                        /** @enum {string} */
+                        areaUnit: "sq_ft" | "sq_yd";
+                        dimensions: string | null;
+                        facing: string | null;
+                        basePricePaise: number;
+                        /** @enum {string} */
+                        status: "available" | "reserved" | "blocked" | "booked" | "sold";
+                        floorPlanUrl: string | null;
+                        archived: boolean;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    propertyUnitHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                propertyUnitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            fromStatus: ("available" | "reserved" | "blocked" | "booked" | "sold") | null;
+                            /** @enum {string} */
+                            toStatus: "available" | "reserved" | "blocked" | "booked" | "sold";
+                            fromPricePaise: number | null;
+                            toPricePaise: number;
+                            reason: string;
+                            /** Format: date-time */
+                            occurredAt: string;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    buyerRequirementsGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                leadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        requirements: {
+                            /** @enum {string} */
+                            transaction: "buy" | "rent";
+                            propertyType: ("apartment" | "villa" | "residential_plot" | "commercial" | "agricultural_land" | "farmhouse" | "open_venture") | null;
+                            locations: string[];
+                            budgetMinPaise: number;
+                            budgetMaxPaise: number;
+                            bhk: string | null;
+                            minArea: number | null;
+                            facing: string | null;
+                            amenities: string[];
+                            possessionBy: string | null;
+                            timeline: string | null;
+                            financing: string | null;
+                            visitPreference: string | null;
+                            rowVersion: number;
+                        } | null;
+                        shortlist: string[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    buyerRequirementsSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                leadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    transaction: "buy" | "rent";
+                    propertyType: ("apartment" | "villa" | "residential_plot" | "commercial" | "agricultural_land" | "farmhouse" | "open_venture") | null;
+                    locations: string[];
+                    budgetMinPaise: number;
+                    budgetMaxPaise: number;
+                    bhk: string | null;
+                    minArea: number | null;
+                    facing: string | null;
+                    amenities: string[];
+                    possessionBy: string | null;
+                    timeline: string | null;
+                    financing: string | null;
+                    visitPreference: string | null;
+                    rowVersion?: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        requirements: {
+                            /** @enum {string} */
+                            transaction: "buy" | "rent";
+                            propertyType: ("apartment" | "villa" | "residential_plot" | "commercial" | "agricultural_land" | "farmhouse" | "open_venture") | null;
+                            locations: string[];
+                            budgetMinPaise: number;
+                            budgetMaxPaise: number;
+                            bhk: string | null;
+                            minArea: number | null;
+                            facing: string | null;
+                            amenities: string[];
+                            possessionBy: string | null;
+                            timeline: string | null;
+                            financing: string | null;
+                            visitPreference: string | null;
+                            rowVersion: number;
+                        } | null;
+                        shortlist: string[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    propertyMatches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                leadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            property: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                projectId: string;
+                                name: string;
+                                tower: string;
+                                block: string;
+                                floor: number;
+                                bhk: string | null;
+                                area: number;
+                                /** @enum {string} */
+                                areaUnit: "sq_ft" | "sq_yd";
+                                dimensions: string | null;
+                                facing: string | null;
+                                basePricePaise: number;
+                                /** @enum {string} */
+                                status: "available" | "reserved" | "blocked" | "booked" | "sold";
+                                floorPlanUrl: string | null;
+                                archived: boolean;
+                                rowVersion: number;
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                updatedAt: string;
+                            };
+                            project: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                location: string;
+                                /** @enum {string} */
+                                propertyType: "apartment" | "villa" | "residential_plot" | "commercial" | "agricultural_land" | "farmhouse" | "open_venture";
+                            };
+                            score: number;
+                            reasons: string[];
+                            differences: string[];
+                            shortlisted: boolean;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    shortlistAdd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                leadId: string;
+                propertyUnitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    shortlistRemove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                leadId: string;
+                propertyUnitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    siteVisitList: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                leadId?: string;
+                status?: "link_ready" | "confirmed" | "completed" | "cancelled" | "no_show";
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            leadId: string;
+                            leadName: string;
+                            /** Format: uuid */
+                            propertyUnitId: string;
+                            propertyName: string;
+                            projectName: string;
+                            /** Format: uuid */
+                            agentUserId: string;
+                            agentName: string;
+                            location: string;
+                            /** @enum {string} */
+                            status: "link_ready" | "confirmed" | "completed" | "cancelled" | "no_show";
+                            feedback: string | null;
+                            slots: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: date-time */
+                                startsAt: string;
+                                /** Format: date-time */
+                                endsAt: string;
+                                /** @enum {string} */
+                                status: "offered" | "confirmed";
+                            }[];
+                            rowVersion: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    siteVisitCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    leadId: string;
+                    /** Format: uuid */
+                    propertyUnitId: string;
+                    /** Format: uuid */
+                    agentUserId: string;
+                    location: string;
+                    slots: {
+                        /** Format: date-time */
+                        startsAt: string;
+                        /** Format: date-time */
+                        endsAt: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        visit: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            leadId: string;
+                            leadName: string;
+                            /** Format: uuid */
+                            propertyUnitId: string;
+                            propertyName: string;
+                            projectName: string;
+                            /** Format: uuid */
+                            agentUserId: string;
+                            agentName: string;
+                            location: string;
+                            /** @enum {string} */
+                            status: "link_ready" | "confirmed" | "completed" | "cancelled" | "no_show";
+                            feedback: string | null;
+                            slots: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: date-time */
+                                startsAt: string;
+                                /** Format: date-time */
+                                endsAt: string;
+                                /** @enum {string} */
+                                status: "offered" | "confirmed";
+                            }[];
+                            rowVersion: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                        };
+                        token: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    siteVisitOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                visitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    slots: {
+                        /** Format: date-time */
+                        startsAt: string;
+                        /** Format: date-time */
+                        endsAt: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        visit: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            leadId: string;
+                            leadName: string;
+                            /** Format: uuid */
+                            propertyUnitId: string;
+                            propertyName: string;
+                            projectName: string;
+                            /** Format: uuid */
+                            agentUserId: string;
+                            agentName: string;
+                            location: string;
+                            /** @enum {string} */
+                            status: "link_ready" | "confirmed" | "completed" | "cancelled" | "no_show";
+                            feedback: string | null;
+                            slots: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: date-time */
+                                startsAt: string;
+                                /** Format: date-time */
+                                endsAt: string;
+                                /** @enum {string} */
+                                status: "offered" | "confirmed";
+                            }[];
+                            rowVersion: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                        };
+                        token: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    siteVisitConfirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                visitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    slotId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        leadId: string;
+                        leadName: string;
+                        /** Format: uuid */
+                        propertyUnitId: string;
+                        propertyName: string;
+                        projectName: string;
+                        /** Format: uuid */
+                        agentUserId: string;
+                        agentName: string;
+                        location: string;
+                        /** @enum {string} */
+                        status: "link_ready" | "confirmed" | "completed" | "cancelled" | "no_show";
+                        feedback: string | null;
+                        slots: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            startsAt: string;
+                            /** Format: date-time */
+                            endsAt: string;
+                            /** @enum {string} */
+                            status: "offered" | "confirmed";
+                        }[];
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    siteVisitClose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                visitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    outcome: "completed" | "no_show" | "cancelled";
+                    feedback?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        leadId: string;
+                        leadName: string;
+                        /** Format: uuid */
+                        propertyUnitId: string;
+                        propertyName: string;
+                        projectName: string;
+                        /** Format: uuid */
+                        agentUserId: string;
+                        agentName: string;
+                        location: string;
+                        /** @enum {string} */
+                        status: "link_ready" | "confirmed" | "completed" | "cancelled" | "no_show";
+                        feedback: string | null;
+                        slots: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            startsAt: string;
+                            /** Format: date-time */
+                            endsAt: string;
+                            /** @enum {string} */
+                            status: "offered" | "confirmed";
+                        }[];
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    publicVisitGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        businessName: string;
+                        projectName: string;
+                        propertyName: string;
+                        location: string;
+                        /** @enum {string} */
+                        status: "link_ready" | "confirmed" | "completed" | "cancelled" | "no_show";
+                        slots: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            startsAt: string;
+                            /** Format: date-time */
+                            endsAt: string;
+                            /** @enum {string} */
+                            status: "offered" | "confirmed";
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    publicVisitConfirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    slotId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        businessName: string;
+                        projectName: string;
+                        propertyName: string;
+                        location: string;
+                        /** @enum {string} */
+                        status: "link_ready" | "confirmed" | "completed" | "cancelled" | "no_show";
+                        slots: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            startsAt: string;
+                            /** Format: date-time */
+                            endsAt: string;
+                            /** @enum {string} */
+                            status: "offered" | "confirmed";
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    publicVisitReschedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    slotId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        businessName: string;
+                        projectName: string;
+                        propertyName: string;
+                        location: string;
+                        /** @enum {string} */
+                        status: "link_ready" | "confirmed" | "completed" | "cancelled" | "no_show";
+                        slots: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            startsAt: string;
+                            /** Format: date-time */
+                            endsAt: string;
+                            /** @enum {string} */
+                            status: "offered" | "confirmed";
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    publicVisitCancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        businessName: string;
+                        projectName: string;
+                        propertyName: string;
+                        location: string;
+                        /** @enum {string} */
+                        status: "link_ready" | "confirmed" | "completed" | "cancelled" | "no_show";
+                        slots: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            startsAt: string;
+                            /** Format: date-time */
+                            endsAt: string;
+                            /** @enum {string} */
+                            status: "offered" | "confirmed";
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    agentList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            userId: string;
+                            name: string;
+                            email: string;
+                            roleKey: string;
+                            takesEnquiries: boolean;
+                            localities: string[];
+                            openLeads: number;
+                            upcomingVisits: number;
+                            rowVersion: number;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    agentSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    takesEnquiries: boolean;
+                    localities: string[];
+                    rowVersion: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    agentReassign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    toUserId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        moved: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    realEstateRulesGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        commission: {
+                            /** @enum {string} */
+                            payableOn: "booked" | "closed";
+                            agent: {
+                                /** @enum {string} */
+                                kind: "percent" | "flat";
+                                value: number;
+                            } | null;
+                            partner: {
+                                /** @enum {string} */
+                                kind: "percent" | "flat";
+                                value: number;
+                            } | null;
+                        } | null;
+                        routingMethod: ("round_robin" | "fewest_open") | null;
+                        minBookingAmountPaise: number | null;
+                        holdHours: number | null;
+                        paidHoldExpiry: ("keep_reserved" | "block_confirmation" | "request_cancellation") | null;
+                        cancellationApproverRoles: ("owner" | "admin" | "manager")[] | null;
+                        deductionKind: ("percent" | "flat" | "slabs" | "approver") | null;
+                        deductionValue: number | null;
+                        deductionSlabs: {
+                            fromDay: number;
+                            /** @enum {string} */
+                            kind: "percent" | "flat";
+                            value: number;
+                        }[] | null;
+                        visitReminderHours: number | null;
+                        holdReminderHours: number | null;
+                        paymentReminderDays: number | null;
+                        visitReminderText: string | null;
+                        holdReminderText: string | null;
+                        paymentReminderText: string | null;
+                        closeBeforeFullPayment: boolean | null;
+                        closeMinPaidBps: number | null;
+                        rowVersion: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    realEstateRulesSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    commission: {
+                        /** @enum {string} */
+                        payableOn: "booked" | "closed";
+                        agent: {
+                            /** @enum {string} */
+                            kind: "percent" | "flat";
+                            value: number;
+                        } | null;
+                        partner: {
+                            /** @enum {string} */
+                            kind: "percent" | "flat";
+                            value: number;
+                        } | null;
+                    } | null;
+                    routingMethod: ("round_robin" | "fewest_open") | null;
+                    minBookingAmountPaise: number | null;
+                    holdHours: number | null;
+                    paidHoldExpiry: ("keep_reserved" | "block_confirmation" | "request_cancellation") | null;
+                    cancellationApproverRoles: ("owner" | "admin" | "manager")[] | null;
+                    deductionKind: ("percent" | "flat" | "slabs" | "approver") | null;
+                    deductionValue: number | null;
+                    deductionSlabs: {
+                        fromDay: number;
+                        /** @enum {string} */
+                        kind: "percent" | "flat";
+                        value: number;
+                    }[] | null;
+                    visitReminderHours: number | null;
+                    holdReminderHours: number | null;
+                    paymentReminderDays: number | null;
+                    visitReminderText: string | null;
+                    holdReminderText: string | null;
+                    paymentReminderText: string | null;
+                    closeBeforeFullPayment: boolean | null;
+                    closeMinPaidBps: number | null;
+                    rowVersion: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        commission: {
+                            /** @enum {string} */
+                            payableOn: "booked" | "closed";
+                            agent: {
+                                /** @enum {string} */
+                                kind: "percent" | "flat";
+                                value: number;
+                            } | null;
+                            partner: {
+                                /** @enum {string} */
+                                kind: "percent" | "flat";
+                                value: number;
+                            } | null;
+                        } | null;
+                        routingMethod: ("round_robin" | "fewest_open") | null;
+                        minBookingAmountPaise: number | null;
+                        holdHours: number | null;
+                        paidHoldExpiry: ("keep_reserved" | "block_confirmation" | "request_cancellation") | null;
+                        cancellationApproverRoles: ("owner" | "admin" | "manager")[] | null;
+                        deductionKind: ("percent" | "flat" | "slabs" | "approver") | null;
+                        deductionValue: number | null;
+                        deductionSlabs: {
+                            fromDay: number;
+                            /** @enum {string} */
+                            kind: "percent" | "flat";
+                            value: number;
+                        }[] | null;
+                        visitReminderHours: number | null;
+                        holdReminderHours: number | null;
+                        paymentReminderDays: number | null;
+                        visitReminderText: string | null;
+                        holdReminderText: string | null;
+                        paymentReminderText: string | null;
+                        closeBeforeFullPayment: boolean | null;
+                        closeMinPaidBps: number | null;
+                        rowVersion: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reservationList: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                status?: "held" | "booked" | "closed" | "cancel_requested" | "refund_due" | "cancelled" | "expired";
+                leadId?: string;
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            propertyUnitId: string;
+                            propertyName: string;
+                            projectName: string;
+                            /** Format: uuid */
+                            leadId: string;
+                            leadName: string;
+                            /** Format: uuid */
+                            quoteId: string;
+                            /** Format: uuid */
+                            bookingId: string;
+                            /** @enum {string} */
+                            status: "held" | "booked" | "closed" | "cancel_requested" | "refund_due" | "cancelled" | "expired";
+                            pricePaise: number;
+                            paidPaise: number;
+                            requiredBookingAmountPaise: number | null;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            holdExpired: boolean;
+                            cancelReason: string | null;
+                            decisionNote: string | null;
+                            deductionPaise: number | null;
+                            refundPaise: number | null;
+                            ruleDeductionPaise: number | null;
+                            refundedOn: string | null;
+                            refundReference: string | null;
+                            payments: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: date */
+                                paidOn: string;
+                                amountPaise: number;
+                                method: string;
+                                reference: string | null;
+                            }[];
+                            schedule: {
+                                title: string;
+                                /** Format: date */
+                                dueOn: string;
+                                amountPaise: number;
+                                milestoneId: string | null;
+                            }[];
+                            overduePaise: number;
+                            rowVersion: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reservationCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    quoteId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        propertyUnitId: string;
+                        propertyName: string;
+                        projectName: string;
+                        /** Format: uuid */
+                        leadId: string;
+                        leadName: string;
+                        /** Format: uuid */
+                        quoteId: string;
+                        /** Format: uuid */
+                        bookingId: string;
+                        /** @enum {string} */
+                        status: "held" | "booked" | "closed" | "cancel_requested" | "refund_due" | "cancelled" | "expired";
+                        pricePaise: number;
+                        paidPaise: number;
+                        requiredBookingAmountPaise: number | null;
+                        /** Format: date-time */
+                        expiresAt: string;
+                        holdExpired: boolean;
+                        cancelReason: string | null;
+                        decisionNote: string | null;
+                        deductionPaise: number | null;
+                        refundPaise: number | null;
+                        ruleDeductionPaise: number | null;
+                        refundedOn: string | null;
+                        refundReference: string | null;
+                        payments: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date */
+                            paidOn: string;
+                            amountPaise: number;
+                            method: string;
+                            reference: string | null;
+                        }[];
+                        schedule: {
+                            title: string;
+                            /** Format: date */
+                            dueOn: string;
+                            amountPaise: number;
+                            milestoneId: string | null;
+                        }[];
+                        overduePaise: number;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    receiptPaymentList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            paidOn: string;
+                            amountPaise: number;
+                            method: string;
+                            reference: string | null;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reservationPay: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    amountPaise: number;
+                    /** Format: date */
+                    paidOn: string;
+                    /** @enum {string} */
+                    method: "bank_transfer" | "upi" | "cash" | "card" | "cheque";
+                    reference?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        propertyUnitId: string;
+                        propertyName: string;
+                        projectName: string;
+                        /** Format: uuid */
+                        leadId: string;
+                        leadName: string;
+                        /** Format: uuid */
+                        quoteId: string;
+                        /** Format: uuid */
+                        bookingId: string;
+                        /** @enum {string} */
+                        status: "held" | "booked" | "closed" | "cancel_requested" | "refund_due" | "cancelled" | "expired";
+                        pricePaise: number;
+                        paidPaise: number;
+                        requiredBookingAmountPaise: number | null;
+                        /** Format: date-time */
+                        expiresAt: string;
+                        holdExpired: boolean;
+                        cancelReason: string | null;
+                        decisionNote: string | null;
+                        deductionPaise: number | null;
+                        refundPaise: number | null;
+                        ruleDeductionPaise: number | null;
+                        refundedOn: string | null;
+                        refundReference: string | null;
+                        payments: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date */
+                            paidOn: string;
+                            amountPaise: number;
+                            method: string;
+                            reference: string | null;
+                        }[];
+                        schedule: {
+                            title: string;
+                            /** Format: date */
+                            dueOn: string;
+                            amountPaise: number;
+                            milestoneId: string | null;
+                        }[];
+                        overduePaise: number;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reservationSchedule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    schedule: {
+                        title: string;
+                        /** Format: date */
+                        dueOn: string;
+                        amountPaise: number;
+                        milestoneId?: string | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        propertyUnitId: string;
+                        propertyName: string;
+                        projectName: string;
+                        /** Format: uuid */
+                        leadId: string;
+                        leadName: string;
+                        /** Format: uuid */
+                        quoteId: string;
+                        /** Format: uuid */
+                        bookingId: string;
+                        /** @enum {string} */
+                        status: "held" | "booked" | "closed" | "cancel_requested" | "refund_due" | "cancelled" | "expired";
+                        pricePaise: number;
+                        paidPaise: number;
+                        requiredBookingAmountPaise: number | null;
+                        /** Format: date-time */
+                        expiresAt: string;
+                        holdExpired: boolean;
+                        cancelReason: string | null;
+                        decisionNote: string | null;
+                        deductionPaise: number | null;
+                        refundPaise: number | null;
+                        ruleDeductionPaise: number | null;
+                        refundedOn: string | null;
+                        refundReference: string | null;
+                        payments: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date */
+                            paidOn: string;
+                            amountPaise: number;
+                            method: string;
+                            reference: string | null;
+                        }[];
+                        schedule: {
+                            title: string;
+                            /** Format: date */
+                            dueOn: string;
+                            amountPaise: number;
+                            milestoneId: string | null;
+                        }[];
+                        overduePaise: number;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reservationConfirm: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        propertyUnitId: string;
+                        propertyName: string;
+                        projectName: string;
+                        /** Format: uuid */
+                        leadId: string;
+                        leadName: string;
+                        /** Format: uuid */
+                        quoteId: string;
+                        /** Format: uuid */
+                        bookingId: string;
+                        /** @enum {string} */
+                        status: "held" | "booked" | "closed" | "cancel_requested" | "refund_due" | "cancelled" | "expired";
+                        pricePaise: number;
+                        paidPaise: number;
+                        requiredBookingAmountPaise: number | null;
+                        /** Format: date-time */
+                        expiresAt: string;
+                        holdExpired: boolean;
+                        cancelReason: string | null;
+                        decisionNote: string | null;
+                        deductionPaise: number | null;
+                        refundPaise: number | null;
+                        ruleDeductionPaise: number | null;
+                        refundedOn: string | null;
+                        refundReference: string | null;
+                        payments: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date */
+                            paidOn: string;
+                            amountPaise: number;
+                            method: string;
+                            reference: string | null;
+                        }[];
+                        schedule: {
+                            title: string;
+                            /** Format: date */
+                            dueOn: string;
+                            amountPaise: number;
+                            milestoneId: string | null;
+                        }[];
+                        overduePaise: number;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reservationClose: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        propertyUnitId: string;
+                        propertyName: string;
+                        projectName: string;
+                        /** Format: uuid */
+                        leadId: string;
+                        leadName: string;
+                        /** Format: uuid */
+                        quoteId: string;
+                        /** Format: uuid */
+                        bookingId: string;
+                        /** @enum {string} */
+                        status: "held" | "booked" | "closed" | "cancel_requested" | "refund_due" | "cancelled" | "expired";
+                        pricePaise: number;
+                        paidPaise: number;
+                        requiredBookingAmountPaise: number | null;
+                        /** Format: date-time */
+                        expiresAt: string;
+                        holdExpired: boolean;
+                        cancelReason: string | null;
+                        decisionNote: string | null;
+                        deductionPaise: number | null;
+                        refundPaise: number | null;
+                        ruleDeductionPaise: number | null;
+                        refundedOn: string | null;
+                        refundReference: string | null;
+                        payments: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date */
+                            paidOn: string;
+                            amountPaise: number;
+                            method: string;
+                            reference: string | null;
+                        }[];
+                        schedule: {
+                            title: string;
+                            /** Format: date */
+                            dueOn: string;
+                            amountPaise: number;
+                            milestoneId: string | null;
+                        }[];
+                        overduePaise: number;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reservationExtend: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        propertyUnitId: string;
+                        propertyName: string;
+                        projectName: string;
+                        /** Format: uuid */
+                        leadId: string;
+                        leadName: string;
+                        /** Format: uuid */
+                        quoteId: string;
+                        /** Format: uuid */
+                        bookingId: string;
+                        /** @enum {string} */
+                        status: "held" | "booked" | "closed" | "cancel_requested" | "refund_due" | "cancelled" | "expired";
+                        pricePaise: number;
+                        paidPaise: number;
+                        requiredBookingAmountPaise: number | null;
+                        /** Format: date-time */
+                        expiresAt: string;
+                        holdExpired: boolean;
+                        cancelReason: string | null;
+                        decisionNote: string | null;
+                        deductionPaise: number | null;
+                        refundPaise: number | null;
+                        ruleDeductionPaise: number | null;
+                        refundedOn: string | null;
+                        refundReference: string | null;
+                        payments: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date */
+                            paidOn: string;
+                            amountPaise: number;
+                            method: string;
+                            reference: string | null;
+                        }[];
+                        schedule: {
+                            title: string;
+                            /** Format: date */
+                            dueOn: string;
+                            amountPaise: number;
+                            milestoneId: string | null;
+                        }[];
+                        overduePaise: number;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reservationCancel: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        propertyUnitId: string;
+                        propertyName: string;
+                        projectName: string;
+                        /** Format: uuid */
+                        leadId: string;
+                        leadName: string;
+                        /** Format: uuid */
+                        quoteId: string;
+                        /** Format: uuid */
+                        bookingId: string;
+                        /** @enum {string} */
+                        status: "held" | "booked" | "closed" | "cancel_requested" | "refund_due" | "cancelled" | "expired";
+                        pricePaise: number;
+                        paidPaise: number;
+                        requiredBookingAmountPaise: number | null;
+                        /** Format: date-time */
+                        expiresAt: string;
+                        holdExpired: boolean;
+                        cancelReason: string | null;
+                        decisionNote: string | null;
+                        deductionPaise: number | null;
+                        refundPaise: number | null;
+                        ruleDeductionPaise: number | null;
+                        refundedOn: string | null;
+                        refundReference: string | null;
+                        payments: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date */
+                            paidOn: string;
+                            amountPaise: number;
+                            method: string;
+                            reference: string | null;
+                        }[];
+                        schedule: {
+                            title: string;
+                            /** Format: date */
+                            dueOn: string;
+                            amountPaise: number;
+                            milestoneId: string | null;
+                        }[];
+                        overduePaise: number;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reservationRequestCancel: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        propertyUnitId: string;
+                        propertyName: string;
+                        projectName: string;
+                        /** Format: uuid */
+                        leadId: string;
+                        leadName: string;
+                        /** Format: uuid */
+                        quoteId: string;
+                        /** Format: uuid */
+                        bookingId: string;
+                        /** @enum {string} */
+                        status: "held" | "booked" | "closed" | "cancel_requested" | "refund_due" | "cancelled" | "expired";
+                        pricePaise: number;
+                        paidPaise: number;
+                        requiredBookingAmountPaise: number | null;
+                        /** Format: date-time */
+                        expiresAt: string;
+                        holdExpired: boolean;
+                        cancelReason: string | null;
+                        decisionNote: string | null;
+                        deductionPaise: number | null;
+                        refundPaise: number | null;
+                        ruleDeductionPaise: number | null;
+                        refundedOn: string | null;
+                        refundReference: string | null;
+                        payments: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date */
+                            paidOn: string;
+                            amountPaise: number;
+                            method: string;
+                            reference: string | null;
+                        }[];
+                        schedule: {
+                            title: string;
+                            /** Format: date */
+                            dueOn: string;
+                            amountPaise: number;
+                            milestoneId: string | null;
+                        }[];
+                        overduePaise: number;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reservationDecideCancel: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    approve: boolean;
+                    note: string;
+                    deductionPaise?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        propertyUnitId: string;
+                        propertyName: string;
+                        projectName: string;
+                        /** Format: uuid */
+                        leadId: string;
+                        leadName: string;
+                        /** Format: uuid */
+                        quoteId: string;
+                        /** Format: uuid */
+                        bookingId: string;
+                        /** @enum {string} */
+                        status: "held" | "booked" | "closed" | "cancel_requested" | "refund_due" | "cancelled" | "expired";
+                        pricePaise: number;
+                        paidPaise: number;
+                        requiredBookingAmountPaise: number | null;
+                        /** Format: date-time */
+                        expiresAt: string;
+                        holdExpired: boolean;
+                        cancelReason: string | null;
+                        decisionNote: string | null;
+                        deductionPaise: number | null;
+                        refundPaise: number | null;
+                        ruleDeductionPaise: number | null;
+                        refundedOn: string | null;
+                        refundReference: string | null;
+                        payments: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date */
+                            paidOn: string;
+                            amountPaise: number;
+                            method: string;
+                            reference: string | null;
+                        }[];
+                        schedule: {
+                            title: string;
+                            /** Format: date */
+                            dueOn: string;
+                            amountPaise: number;
+                            milestoneId: string | null;
+                        }[];
+                        overduePaise: number;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reservationRefund: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    refundedOn: string;
+                    /** @enum {string} */
+                    method: "bank_transfer" | "upi" | "cash" | "card" | "cheque";
+                    reference: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        propertyUnitId: string;
+                        propertyName: string;
+                        projectName: string;
+                        /** Format: uuid */
+                        leadId: string;
+                        leadName: string;
+                        /** Format: uuid */
+                        quoteId: string;
+                        /** Format: uuid */
+                        bookingId: string;
+                        /** @enum {string} */
+                        status: "held" | "booked" | "closed" | "cancel_requested" | "refund_due" | "cancelled" | "expired";
+                        pricePaise: number;
+                        paidPaise: number;
+                        requiredBookingAmountPaise: number | null;
+                        /** Format: date-time */
+                        expiresAt: string;
+                        holdExpired: boolean;
+                        cancelReason: string | null;
+                        decisionNote: string | null;
+                        deductionPaise: number | null;
+                        refundPaise: number | null;
+                        ruleDeductionPaise: number | null;
+                        refundedOn: string | null;
+                        refundReference: string | null;
+                        payments: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date */
+                            paidOn: string;
+                            amountPaise: number;
+                            method: string;
+                            reference: string | null;
+                        }[];
+                        schedule: {
+                            title: string;
+                            /** Format: date */
+                            dueOn: string;
+                            amountPaise: number;
+                            milestoneId: string | null;
+                        }[];
+                        overduePaise: number;
+                        rowVersion: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    realEstateOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        openEnquiries: number;
+                        visitsNext7Days: number;
+                        units: {
+                            available: number;
+                            reserved: number;
+                            booked: number;
+                            sold: number;
+                            blocked: number;
+                        };
+                        availableValuePaise: number;
+                        held: number;
+                        booked: number;
+                        sold: number;
+                        salesValuePaise: number;
+                        collectedPaise: number;
+                        overduePaise: number;
+                        cancellationsPending: number;
+                        refundsDuePaise: number;
+                        commissionsDuePaise: number;
+                        stages: {
+                            name: string;
+                            enquiries: number;
+                        }[];
+                        projects: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            available: number;
+                            reserved: number;
+                            booked: number;
+                            sold: number;
+                            salesValuePaise: number;
+                            collectedPaise: number;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    commissionList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            reservationId: string;
+                            propertyName: string;
+                            leadName: string;
+                            /** @enum {string} */
+                            payeeKind: "agent" | "partner";
+                            payeeName: string;
+                            amountPaise: number;
+                            /** @enum {string} */
+                            status: "due" | "paid" | "void";
+                            paidOn: string | null;
+                            reference: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    commissionAdd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    payeeKind: "agent" | "partner";
+                    /** Format: uuid */
+                    userId?: string;
+                    partnerName?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        reservationId: string;
+                        propertyName: string;
+                        leadName: string;
+                        /** @enum {string} */
+                        payeeKind: "agent" | "partner";
+                        payeeName: string;
+                        amountPaise: number;
+                        /** @enum {string} */
+                        status: "due" | "paid" | "void";
+                        paidOn: string | null;
+                        reference: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    commissionPay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                commissionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    paidOn: string;
+                    reference: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        reservationId: string;
+                        propertyName: string;
+                        leadName: string;
+                        /** @enum {string} */
+                        payeeKind: "agent" | "partner";
+                        payeeName: string;
+                        amountPaise: number;
+                        /** @enum {string} */
+                        status: "due" | "paid" | "void";
+                        paidOn: string | null;
+                        reference: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reminderList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            kind: string;
+                            message: string;
+                            recipient: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reminderRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sent: number;
+                        holdsReleased: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    transferList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            fromReservationId: string;
+                            /** Format: uuid */
+                            toReservationId: string;
+                            fromProperty: string;
+                            toProperty: string;
+                            leadName: string;
+                            amountPaise: number;
+                            reason: string;
+                            /** @enum {string} */
+                            status: "pending" | "approved" | "rejected";
+                            decisionNote: string | null;
+                            requestedBy: string | null;
+                            decidedBy: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            decidedAt: string | null;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    transferRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    toReservationId: string;
+                    amountPaise: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        fromReservationId: string;
+                        /** Format: uuid */
+                        toReservationId: string;
+                        fromProperty: string;
+                        toProperty: string;
+                        leadName: string;
+                        amountPaise: number;
+                        reason: string;
+                        /** @enum {string} */
+                        status: "pending" | "approved" | "rejected";
+                        decisionNote: string | null;
+                        requestedBy: string | null;
+                        decidedBy: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        decidedAt: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    transferDecide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                transferId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    approve: boolean;
+                    note: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        fromReservationId: string;
+                        /** Format: uuid */
+                        toReservationId: string;
+                        fromProperty: string;
+                        toProperty: string;
+                        leadName: string;
+                        amountPaise: number;
+                        reason: string;
+                        /** @enum {string} */
+                        status: "pending" | "approved" | "rejected";
+                        decisionNote: string | null;
+                        requestedBy: string | null;
+                        decidedBy: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        decidedAt: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    receiptGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                reservationId: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        number: string;
+                        company: {
+                            name: string;
+                            organisation: string;
+                            address: string;
+                            phone: string;
+                            email: string;
+                            taxId: string;
+                        };
+                        customer: {
+                            name: string;
+                            phone: string | null;
+                            email: string | null;
+                        };
+                        projectName: string;
+                        projectLocation: string;
+                        propertyName: string;
+                        payment: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            paidOn: string;
+                            amountPaise: number;
+                            method: string;
+                            reference: string | null;
+                        };
+                        pricePaise: number;
+                        paidToDatePaise: number;
+                        balancePaise: number;
+                        earlier: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            paidOn: string;
+                            amountPaise: number;
+                            method: string;
+                            reference: string | null;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    bookingFileGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reservationId: string;
+                        coApplicants: {
+                            name: string;
+                            relation: string;
+                            phone: string | null;
+                        }[];
+                        kycVerifiedAt: string | null;
+                        agreementNumber: string | null;
+                        agreementSignedOn: string | null;
+                        loanStatus: ("not_needed" | "applied" | "sanctioned" | "disbursed" | "rejected") | null;
+                        loanBank: string | null;
+                        loanAmountPaise: number | null;
+                        loanReference: string | null;
+                        registrationNumber: string | null;
+                        registeredOn: string | null;
+                        registrationOffice: string | null;
+                        stampDutyPaise: number | null;
+                        registrationFeePaise: number | null;
+                        inspectedOn: string | null;
+                        inspectionNote: string | null;
+                        possessionOn: string | null;
+                        checklist: {
+                            item: string;
+                            done: boolean;
+                        }[];
+                        handedOverOn: string | null;
+                        warrantyUntil: string | null;
+                        milestones: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            completedOn: string | null;
+                        }[];
+                        documents: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "kyc" | "agreement" | "loan" | "registration" | "handover" | "other";
+                            name: string;
+                            /** @enum {string} */
+                            status: "pending" | "verified" | "rejected";
+                            note: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        issues: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "snag" | "service";
+                            description: string;
+                            /** @enum {string} */
+                            status: "open" | "resolved";
+                            resolution: string | null;
+                            underWarranty: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        rowVersion: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    bookingApplicants: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    coApplicants: {
+                        name: string;
+                        relation: string;
+                        phone: string | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reservationId: string;
+                        coApplicants: {
+                            name: string;
+                            relation: string;
+                            phone: string | null;
+                        }[];
+                        kycVerifiedAt: string | null;
+                        agreementNumber: string | null;
+                        agreementSignedOn: string | null;
+                        loanStatus: ("not_needed" | "applied" | "sanctioned" | "disbursed" | "rejected") | null;
+                        loanBank: string | null;
+                        loanAmountPaise: number | null;
+                        loanReference: string | null;
+                        registrationNumber: string | null;
+                        registeredOn: string | null;
+                        registrationOffice: string | null;
+                        stampDutyPaise: number | null;
+                        registrationFeePaise: number | null;
+                        inspectedOn: string | null;
+                        inspectionNote: string | null;
+                        possessionOn: string | null;
+                        checklist: {
+                            item: string;
+                            done: boolean;
+                        }[];
+                        handedOverOn: string | null;
+                        warrantyUntil: string | null;
+                        milestones: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            completedOn: string | null;
+                        }[];
+                        documents: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "kyc" | "agreement" | "loan" | "registration" | "handover" | "other";
+                            name: string;
+                            /** @enum {string} */
+                            status: "pending" | "verified" | "rejected";
+                            note: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        issues: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "snag" | "service";
+                            description: string;
+                            /** @enum {string} */
+                            status: "open" | "resolved";
+                            resolution: string | null;
+                            underWarranty: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        rowVersion: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    bookingDocumentAdd: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "kyc" | "agreement" | "loan" | "registration" | "handover" | "other";
+                    fileName: string;
+                    /** Format: base64 */
+                    data: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reservationId: string;
+                        coApplicants: {
+                            name: string;
+                            relation: string;
+                            phone: string | null;
+                        }[];
+                        kycVerifiedAt: string | null;
+                        agreementNumber: string | null;
+                        agreementSignedOn: string | null;
+                        loanStatus: ("not_needed" | "applied" | "sanctioned" | "disbursed" | "rejected") | null;
+                        loanBank: string | null;
+                        loanAmountPaise: number | null;
+                        loanReference: string | null;
+                        registrationNumber: string | null;
+                        registeredOn: string | null;
+                        registrationOffice: string | null;
+                        stampDutyPaise: number | null;
+                        registrationFeePaise: number | null;
+                        inspectedOn: string | null;
+                        inspectionNote: string | null;
+                        possessionOn: string | null;
+                        checklist: {
+                            item: string;
+                            done: boolean;
+                        }[];
+                        handedOverOn: string | null;
+                        warrantyUntil: string | null;
+                        milestones: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            completedOn: string | null;
+                        }[];
+                        documents: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "kyc" | "agreement" | "loan" | "registration" | "handover" | "other";
+                            name: string;
+                            /** @enum {string} */
+                            status: "pending" | "verified" | "rejected";
+                            note: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        issues: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "snag" | "service";
+                            description: string;
+                            /** @enum {string} */
+                            status: "open" | "resolved";
+                            resolution: string | null;
+                            underWarranty: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        rowVersion: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    bookingDocumentDecide: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                reservationId: string;
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    verified: boolean;
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reservationId: string;
+                        coApplicants: {
+                            name: string;
+                            relation: string;
+                            phone: string | null;
+                        }[];
+                        kycVerifiedAt: string | null;
+                        agreementNumber: string | null;
+                        agreementSignedOn: string | null;
+                        loanStatus: ("not_needed" | "applied" | "sanctioned" | "disbursed" | "rejected") | null;
+                        loanBank: string | null;
+                        loanAmountPaise: number | null;
+                        loanReference: string | null;
+                        registrationNumber: string | null;
+                        registeredOn: string | null;
+                        registrationOffice: string | null;
+                        stampDutyPaise: number | null;
+                        registrationFeePaise: number | null;
+                        inspectedOn: string | null;
+                        inspectionNote: string | null;
+                        possessionOn: string | null;
+                        checklist: {
+                            item: string;
+                            done: boolean;
+                        }[];
+                        handedOverOn: string | null;
+                        warrantyUntil: string | null;
+                        milestones: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            completedOn: string | null;
+                        }[];
+                        documents: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "kyc" | "agreement" | "loan" | "registration" | "handover" | "other";
+                            name: string;
+                            /** @enum {string} */
+                            status: "pending" | "verified" | "rejected";
+                            note: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        issues: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "snag" | "service";
+                            description: string;
+                            /** @enum {string} */
+                            status: "open" | "resolved";
+                            resolution: string | null;
+                            underWarranty: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        rowVersion: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    bookingDocumentContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                reservationId: string;
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        mediaType: string;
+                        data: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    bookingKycVerify: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reservationId: string;
+                        coApplicants: {
+                            name: string;
+                            relation: string;
+                            phone: string | null;
+                        }[];
+                        kycVerifiedAt: string | null;
+                        agreementNumber: string | null;
+                        agreementSignedOn: string | null;
+                        loanStatus: ("not_needed" | "applied" | "sanctioned" | "disbursed" | "rejected") | null;
+                        loanBank: string | null;
+                        loanAmountPaise: number | null;
+                        loanReference: string | null;
+                        registrationNumber: string | null;
+                        registeredOn: string | null;
+                        registrationOffice: string | null;
+                        stampDutyPaise: number | null;
+                        registrationFeePaise: number | null;
+                        inspectedOn: string | null;
+                        inspectionNote: string | null;
+                        possessionOn: string | null;
+                        checklist: {
+                            item: string;
+                            done: boolean;
+                        }[];
+                        handedOverOn: string | null;
+                        warrantyUntil: string | null;
+                        milestones: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            completedOn: string | null;
+                        }[];
+                        documents: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "kyc" | "agreement" | "loan" | "registration" | "handover" | "other";
+                            name: string;
+                            /** @enum {string} */
+                            status: "pending" | "verified" | "rejected";
+                            note: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        issues: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "snag" | "service";
+                            description: string;
+                            /** @enum {string} */
+                            status: "open" | "resolved";
+                            resolution: string | null;
+                            underWarranty: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        rowVersion: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    bookingAgreement: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    agreementNumber: string;
+                    /** Format: date */
+                    agreementSignedOn: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reservationId: string;
+                        coApplicants: {
+                            name: string;
+                            relation: string;
+                            phone: string | null;
+                        }[];
+                        kycVerifiedAt: string | null;
+                        agreementNumber: string | null;
+                        agreementSignedOn: string | null;
+                        loanStatus: ("not_needed" | "applied" | "sanctioned" | "disbursed" | "rejected") | null;
+                        loanBank: string | null;
+                        loanAmountPaise: number | null;
+                        loanReference: string | null;
+                        registrationNumber: string | null;
+                        registeredOn: string | null;
+                        registrationOffice: string | null;
+                        stampDutyPaise: number | null;
+                        registrationFeePaise: number | null;
+                        inspectedOn: string | null;
+                        inspectionNote: string | null;
+                        possessionOn: string | null;
+                        checklist: {
+                            item: string;
+                            done: boolean;
+                        }[];
+                        handedOverOn: string | null;
+                        warrantyUntil: string | null;
+                        milestones: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            completedOn: string | null;
+                        }[];
+                        documents: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "kyc" | "agreement" | "loan" | "registration" | "handover" | "other";
+                            name: string;
+                            /** @enum {string} */
+                            status: "pending" | "verified" | "rejected";
+                            note: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        issues: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "snag" | "service";
+                            description: string;
+                            /** @enum {string} */
+                            status: "open" | "resolved";
+                            resolution: string | null;
+                            underWarranty: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        rowVersion: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    bookingLoan: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    loanStatus: "not_needed" | "applied" | "sanctioned" | "disbursed" | "rejected";
+                    loanBank: string | null;
+                    loanAmountPaise: number | null;
+                    loanReference: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reservationId: string;
+                        coApplicants: {
+                            name: string;
+                            relation: string;
+                            phone: string | null;
+                        }[];
+                        kycVerifiedAt: string | null;
+                        agreementNumber: string | null;
+                        agreementSignedOn: string | null;
+                        loanStatus: ("not_needed" | "applied" | "sanctioned" | "disbursed" | "rejected") | null;
+                        loanBank: string | null;
+                        loanAmountPaise: number | null;
+                        loanReference: string | null;
+                        registrationNumber: string | null;
+                        registeredOn: string | null;
+                        registrationOffice: string | null;
+                        stampDutyPaise: number | null;
+                        registrationFeePaise: number | null;
+                        inspectedOn: string | null;
+                        inspectionNote: string | null;
+                        possessionOn: string | null;
+                        checklist: {
+                            item: string;
+                            done: boolean;
+                        }[];
+                        handedOverOn: string | null;
+                        warrantyUntil: string | null;
+                        milestones: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            completedOn: string | null;
+                        }[];
+                        documents: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "kyc" | "agreement" | "loan" | "registration" | "handover" | "other";
+                            name: string;
+                            /** @enum {string} */
+                            status: "pending" | "verified" | "rejected";
+                            note: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        issues: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "snag" | "service";
+                            description: string;
+                            /** @enum {string} */
+                            status: "open" | "resolved";
+                            resolution: string | null;
+                            underWarranty: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        rowVersion: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    bookingRegistration: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    registrationNumber: string;
+                    /** Format: date */
+                    registeredOn: string;
+                    registrationOffice: string | null;
+                    stampDutyPaise: number | null;
+                    registrationFeePaise: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reservationId: string;
+                        coApplicants: {
+                            name: string;
+                            relation: string;
+                            phone: string | null;
+                        }[];
+                        kycVerifiedAt: string | null;
+                        agreementNumber: string | null;
+                        agreementSignedOn: string | null;
+                        loanStatus: ("not_needed" | "applied" | "sanctioned" | "disbursed" | "rejected") | null;
+                        loanBank: string | null;
+                        loanAmountPaise: number | null;
+                        loanReference: string | null;
+                        registrationNumber: string | null;
+                        registeredOn: string | null;
+                        registrationOffice: string | null;
+                        stampDutyPaise: number | null;
+                        registrationFeePaise: number | null;
+                        inspectedOn: string | null;
+                        inspectionNote: string | null;
+                        possessionOn: string | null;
+                        checklist: {
+                            item: string;
+                            done: boolean;
+                        }[];
+                        handedOverOn: string | null;
+                        warrantyUntil: string | null;
+                        milestones: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            completedOn: string | null;
+                        }[];
+                        documents: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "kyc" | "agreement" | "loan" | "registration" | "handover" | "other";
+                            name: string;
+                            /** @enum {string} */
+                            status: "pending" | "verified" | "rejected";
+                            note: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        issues: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "snag" | "service";
+                            description: string;
+                            /** @enum {string} */
+                            status: "open" | "resolved";
+                            resolution: string | null;
+                            underWarranty: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        rowVersion: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    bookingInspection: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    inspectedOn: string;
+                    inspectionNote: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reservationId: string;
+                        coApplicants: {
+                            name: string;
+                            relation: string;
+                            phone: string | null;
+                        }[];
+                        kycVerifiedAt: string | null;
+                        agreementNumber: string | null;
+                        agreementSignedOn: string | null;
+                        loanStatus: ("not_needed" | "applied" | "sanctioned" | "disbursed" | "rejected") | null;
+                        loanBank: string | null;
+                        loanAmountPaise: number | null;
+                        loanReference: string | null;
+                        registrationNumber: string | null;
+                        registeredOn: string | null;
+                        registrationOffice: string | null;
+                        stampDutyPaise: number | null;
+                        registrationFeePaise: number | null;
+                        inspectedOn: string | null;
+                        inspectionNote: string | null;
+                        possessionOn: string | null;
+                        checklist: {
+                            item: string;
+                            done: boolean;
+                        }[];
+                        handedOverOn: string | null;
+                        warrantyUntil: string | null;
+                        milestones: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            completedOn: string | null;
+                        }[];
+                        documents: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "kyc" | "agreement" | "loan" | "registration" | "handover" | "other";
+                            name: string;
+                            /** @enum {string} */
+                            status: "pending" | "verified" | "rejected";
+                            note: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        issues: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "snag" | "service";
+                            description: string;
+                            /** @enum {string} */
+                            status: "open" | "resolved";
+                            resolution: string | null;
+                            underWarranty: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        rowVersion: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    bookingPossession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    possessionOn: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reservationId: string;
+                        coApplicants: {
+                            name: string;
+                            relation: string;
+                            phone: string | null;
+                        }[];
+                        kycVerifiedAt: string | null;
+                        agreementNumber: string | null;
+                        agreementSignedOn: string | null;
+                        loanStatus: ("not_needed" | "applied" | "sanctioned" | "disbursed" | "rejected") | null;
+                        loanBank: string | null;
+                        loanAmountPaise: number | null;
+                        loanReference: string | null;
+                        registrationNumber: string | null;
+                        registeredOn: string | null;
+                        registrationOffice: string | null;
+                        stampDutyPaise: number | null;
+                        registrationFeePaise: number | null;
+                        inspectedOn: string | null;
+                        inspectionNote: string | null;
+                        possessionOn: string | null;
+                        checklist: {
+                            item: string;
+                            done: boolean;
+                        }[];
+                        handedOverOn: string | null;
+                        warrantyUntil: string | null;
+                        milestones: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            completedOn: string | null;
+                        }[];
+                        documents: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "kyc" | "agreement" | "loan" | "registration" | "handover" | "other";
+                            name: string;
+                            /** @enum {string} */
+                            status: "pending" | "verified" | "rejected";
+                            note: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        issues: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "snag" | "service";
+                            description: string;
+                            /** @enum {string} */
+                            status: "open" | "resolved";
+                            resolution: string | null;
+                            underWarranty: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        rowVersion: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    bookingChecklist: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    checklist: {
+                        item: string;
+                        done: boolean;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reservationId: string;
+                        coApplicants: {
+                            name: string;
+                            relation: string;
+                            phone: string | null;
+                        }[];
+                        kycVerifiedAt: string | null;
+                        agreementNumber: string | null;
+                        agreementSignedOn: string | null;
+                        loanStatus: ("not_needed" | "applied" | "sanctioned" | "disbursed" | "rejected") | null;
+                        loanBank: string | null;
+                        loanAmountPaise: number | null;
+                        loanReference: string | null;
+                        registrationNumber: string | null;
+                        registeredOn: string | null;
+                        registrationOffice: string | null;
+                        stampDutyPaise: number | null;
+                        registrationFeePaise: number | null;
+                        inspectedOn: string | null;
+                        inspectionNote: string | null;
+                        possessionOn: string | null;
+                        checklist: {
+                            item: string;
+                            done: boolean;
+                        }[];
+                        handedOverOn: string | null;
+                        warrantyUntil: string | null;
+                        milestones: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            completedOn: string | null;
+                        }[];
+                        documents: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "kyc" | "agreement" | "loan" | "registration" | "handover" | "other";
+                            name: string;
+                            /** @enum {string} */
+                            status: "pending" | "verified" | "rejected";
+                            note: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        issues: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "snag" | "service";
+                            description: string;
+                            /** @enum {string} */
+                            status: "open" | "resolved";
+                            resolution: string | null;
+                            underWarranty: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        rowVersion: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    bookingHandover: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    handedOverOn: string;
+                    warrantyUntil: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reservationId: string;
+                        coApplicants: {
+                            name: string;
+                            relation: string;
+                            phone: string | null;
+                        }[];
+                        kycVerifiedAt: string | null;
+                        agreementNumber: string | null;
+                        agreementSignedOn: string | null;
+                        loanStatus: ("not_needed" | "applied" | "sanctioned" | "disbursed" | "rejected") | null;
+                        loanBank: string | null;
+                        loanAmountPaise: number | null;
+                        loanReference: string | null;
+                        registrationNumber: string | null;
+                        registeredOn: string | null;
+                        registrationOffice: string | null;
+                        stampDutyPaise: number | null;
+                        registrationFeePaise: number | null;
+                        inspectedOn: string | null;
+                        inspectionNote: string | null;
+                        possessionOn: string | null;
+                        checklist: {
+                            item: string;
+                            done: boolean;
+                        }[];
+                        handedOverOn: string | null;
+                        warrantyUntil: string | null;
+                        milestones: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            completedOn: string | null;
+                        }[];
+                        documents: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "kyc" | "agreement" | "loan" | "registration" | "handover" | "other";
+                            name: string;
+                            /** @enum {string} */
+                            status: "pending" | "verified" | "rejected";
+                            note: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        issues: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "snag" | "service";
+                            description: string;
+                            /** @enum {string} */
+                            status: "open" | "resolved";
+                            resolution: string | null;
+                            underWarranty: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        rowVersion: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    bookingIssueAdd: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "snag" | "service";
+                    description: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reservationId: string;
+                        coApplicants: {
+                            name: string;
+                            relation: string;
+                            phone: string | null;
+                        }[];
+                        kycVerifiedAt: string | null;
+                        agreementNumber: string | null;
+                        agreementSignedOn: string | null;
+                        loanStatus: ("not_needed" | "applied" | "sanctioned" | "disbursed" | "rejected") | null;
+                        loanBank: string | null;
+                        loanAmountPaise: number | null;
+                        loanReference: string | null;
+                        registrationNumber: string | null;
+                        registeredOn: string | null;
+                        registrationOffice: string | null;
+                        stampDutyPaise: number | null;
+                        registrationFeePaise: number | null;
+                        inspectedOn: string | null;
+                        inspectionNote: string | null;
+                        possessionOn: string | null;
+                        checklist: {
+                            item: string;
+                            done: boolean;
+                        }[];
+                        handedOverOn: string | null;
+                        warrantyUntil: string | null;
+                        milestones: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            completedOn: string | null;
+                        }[];
+                        documents: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "kyc" | "agreement" | "loan" | "registration" | "handover" | "other";
+                            name: string;
+                            /** @enum {string} */
+                            status: "pending" | "verified" | "rejected";
+                            note: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        issues: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "snag" | "service";
+                            description: string;
+                            /** @enum {string} */
+                            status: "open" | "resolved";
+                            resolution: string | null;
+                            underWarranty: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        rowVersion: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    bookingIssueResolve: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                reservationId: string;
+                issueId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    resolution: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reservationId: string;
+                        coApplicants: {
+                            name: string;
+                            relation: string;
+                            phone: string | null;
+                        }[];
+                        kycVerifiedAt: string | null;
+                        agreementNumber: string | null;
+                        agreementSignedOn: string | null;
+                        loanStatus: ("not_needed" | "applied" | "sanctioned" | "disbursed" | "rejected") | null;
+                        loanBank: string | null;
+                        loanAmountPaise: number | null;
+                        loanReference: string | null;
+                        registrationNumber: string | null;
+                        registeredOn: string | null;
+                        registrationOffice: string | null;
+                        stampDutyPaise: number | null;
+                        registrationFeePaise: number | null;
+                        inspectedOn: string | null;
+                        inspectionNote: string | null;
+                        possessionOn: string | null;
+                        checklist: {
+                            item: string;
+                            done: boolean;
+                        }[];
+                        handedOverOn: string | null;
+                        warrantyUntil: string | null;
+                        milestones: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            completedOn: string | null;
+                        }[];
+                        documents: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "kyc" | "agreement" | "loan" | "registration" | "handover" | "other";
+                            name: string;
+                            /** @enum {string} */
+                            status: "pending" | "verified" | "rejected";
+                            note: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        issues: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "snag" | "service";
+                            description: string;
+                            /** @enum {string} */
+                            status: "open" | "resolved";
+                            resolution: string | null;
+                            underWarranty: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        rowVersion: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    milestoneList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            projectId: string;
+                            name: string;
+                            completedOn: string | null;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    milestoneAdd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        projectId: string;
+                        name: string;
+                        completedOn: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    milestoneComplete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                milestoneId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    completedOn: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        projectId: string;
+                        name: string;
+                        completedOn: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     recentActivity: {
         parameters: {
             query?: {
@@ -12311,7 +18893,7 @@ export interface operations {
                             maxMinutes: number;
                         };
                         /** @enum {string} */
-                        engine: "ready" | "no_key" | "no_agent";
+                        engine: "ready" | "no_key";
                         readerReady: boolean;
                         knowledgeChars: number;
                         knowledgeLimit: number;
@@ -12619,6 +19201,38 @@ export interface operations {
                             metrics: {
                                 replyMs: number[];
                                 interruptions: number;
+                                emotions?: {
+                                    atMs: number;
+                                    /** @enum {string} */
+                                    emotion: "happy" | "excited" | "calm" | "neutral" | "interested" | "confused" | "hesitant" | "sad" | "disappointed" | "frustrated" | "angry" | "anxious" | "impatient" | "sarcastic" | "appreciative" | "unclear";
+                                    /** @enum {string} */
+                                    sentiment: "positive" | "neutral" | "negative" | "mixed";
+                                    /** @enum {string} */
+                                    intensity: "low" | "medium" | "high";
+                                    confidence: number;
+                                    /** @enum {string} */
+                                    interest: "low" | "medium" | "high" | "unknown";
+                                    /** @enum {string} */
+                                    cue: "words" | "voice" | "both";
+                                    reason: string;
+                                    previous: ("happy" | "excited" | "calm" | "neutral" | "interested" | "confused" | "hesitant" | "sad" | "disappointed" | "frustrated" | "angry" | "anxious" | "impatient" | "sarcastic" | "appreciative" | "unclear") | null;
+                                    changed: boolean;
+                                }[];
+                                usage?: {
+                                    textIn: number;
+                                    audioIn: number;
+                                    cachedTextIn: number;
+                                    cachedAudioIn: number;
+                                    textOut: number;
+                                    audioOut: number;
+                                };
+                                phones?: {
+                                    atMs: number;
+                                    number: string;
+                                    /** @enum {string} */
+                                    result: "ok" | "invalid" | "already_saved";
+                                    doNotDisturb: boolean;
+                                }[];
                             } | null;
                             review: {
                                 summary: string;
@@ -12630,6 +19244,10 @@ export interface operations {
                                 }[];
                                 unanswered: string[];
                                 unsupported: string[];
+                                objections?: string[];
+                                /** @enum {string} */
+                                frustration?: "none" | "handled" | "not_handled";
+                                outcome?: string;
                             } | null;
                             transcript: {
                                 /** @enum {string} */
@@ -12697,6 +19315,38 @@ export interface operations {
                             metrics: {
                                 replyMs: number[];
                                 interruptions: number;
+                                emotions?: {
+                                    atMs: number;
+                                    /** @enum {string} */
+                                    emotion: "happy" | "excited" | "calm" | "neutral" | "interested" | "confused" | "hesitant" | "sad" | "disappointed" | "frustrated" | "angry" | "anxious" | "impatient" | "sarcastic" | "appreciative" | "unclear";
+                                    /** @enum {string} */
+                                    sentiment: "positive" | "neutral" | "negative" | "mixed";
+                                    /** @enum {string} */
+                                    intensity: "low" | "medium" | "high";
+                                    confidence: number;
+                                    /** @enum {string} */
+                                    interest: "low" | "medium" | "high" | "unknown";
+                                    /** @enum {string} */
+                                    cue: "words" | "voice" | "both";
+                                    reason: string;
+                                    previous: ("happy" | "excited" | "calm" | "neutral" | "interested" | "confused" | "hesitant" | "sad" | "disappointed" | "frustrated" | "angry" | "anxious" | "impatient" | "sarcastic" | "appreciative" | "unclear") | null;
+                                    changed: boolean;
+                                }[];
+                                usage?: {
+                                    textIn: number;
+                                    audioIn: number;
+                                    cachedTextIn: number;
+                                    cachedAudioIn: number;
+                                    textOut: number;
+                                    audioOut: number;
+                                };
+                                phones?: {
+                                    atMs: number;
+                                    number: string;
+                                    /** @enum {string} */
+                                    result: "ok" | "invalid" | "already_saved";
+                                    doNotDisturb: boolean;
+                                }[];
                             } | null;
                             review: {
                                 summary: string;
@@ -12708,6 +19358,10 @@ export interface operations {
                                 }[];
                                 unanswered: string[];
                                 unsupported: string[];
+                                objections?: string[];
+                                /** @enum {string} */
+                                frustration?: "none" | "handled" | "not_handled";
+                                outcome?: string;
                             } | null;
                             transcript: {
                                 /** @enum {string} */
@@ -12715,14 +19369,6 @@ export interface operations {
                                 text: string;
                                 atMs: number;
                             }[];
-                        };
-                        start: {
-                            greeting: string;
-                            /** @enum {string} */
-                            language: "Telugu" | "Hindi" | "English";
-                            variables: {
-                                [key: string]: string;
-                            };
                         };
                         maxMinutes: number;
                     };
@@ -12764,7 +19410,54 @@ export interface operations {
                     "application/json": {
                         /** Format: uri */
                         url: string;
-                        reference_id: string;
+                        model: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceTestCallPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                callId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    number: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        result: "ok" | "invalid" | "already_saved";
+                        number: string | null;
+                        doNotDisturb: boolean;
                     };
                 };
             };
@@ -12809,6 +19502,38 @@ export interface operations {
                     metrics: {
                         replyMs: number[];
                         interruptions: number;
+                        emotions?: {
+                            atMs: number;
+                            /** @enum {string} */
+                            emotion: "happy" | "excited" | "calm" | "neutral" | "interested" | "confused" | "hesitant" | "sad" | "disappointed" | "frustrated" | "angry" | "anxious" | "impatient" | "sarcastic" | "appreciative" | "unclear";
+                            /** @enum {string} */
+                            sentiment: "positive" | "neutral" | "negative" | "mixed";
+                            /** @enum {string} */
+                            intensity: "low" | "medium" | "high";
+                            confidence: number;
+                            /** @enum {string} */
+                            interest: "low" | "medium" | "high" | "unknown";
+                            /** @enum {string} */
+                            cue: "words" | "voice" | "both";
+                            reason: string;
+                            previous: ("happy" | "excited" | "calm" | "neutral" | "interested" | "confused" | "hesitant" | "sad" | "disappointed" | "frustrated" | "angry" | "anxious" | "impatient" | "sarcastic" | "appreciative" | "unclear") | null;
+                            changed: boolean;
+                        }[];
+                        usage?: {
+                            textIn: number;
+                            audioIn: number;
+                            cachedTextIn: number;
+                            cachedAudioIn: number;
+                            textOut: number;
+                            audioOut: number;
+                        };
+                        phones?: {
+                            atMs: number;
+                            number: string;
+                            /** @enum {string} */
+                            result: "ok" | "invalid" | "already_saved";
+                            doNotDisturb: boolean;
+                        }[];
                     };
                 };
             };
@@ -12835,6 +19560,38 @@ export interface operations {
                         metrics: {
                             replyMs: number[];
                             interruptions: number;
+                            emotions?: {
+                                atMs: number;
+                                /** @enum {string} */
+                                emotion: "happy" | "excited" | "calm" | "neutral" | "interested" | "confused" | "hesitant" | "sad" | "disappointed" | "frustrated" | "angry" | "anxious" | "impatient" | "sarcastic" | "appreciative" | "unclear";
+                                /** @enum {string} */
+                                sentiment: "positive" | "neutral" | "negative" | "mixed";
+                                /** @enum {string} */
+                                intensity: "low" | "medium" | "high";
+                                confidence: number;
+                                /** @enum {string} */
+                                interest: "low" | "medium" | "high" | "unknown";
+                                /** @enum {string} */
+                                cue: "words" | "voice" | "both";
+                                reason: string;
+                                previous: ("happy" | "excited" | "calm" | "neutral" | "interested" | "confused" | "hesitant" | "sad" | "disappointed" | "frustrated" | "angry" | "anxious" | "impatient" | "sarcastic" | "appreciative" | "unclear") | null;
+                                changed: boolean;
+                            }[];
+                            usage?: {
+                                textIn: number;
+                                audioIn: number;
+                                cachedTextIn: number;
+                                cachedAudioIn: number;
+                                textOut: number;
+                                audioOut: number;
+                            };
+                            phones?: {
+                                atMs: number;
+                                number: string;
+                                /** @enum {string} */
+                                result: "ok" | "invalid" | "already_saved";
+                                doNotDisturb: boolean;
+                            }[];
                         } | null;
                         review: {
                             summary: string;
@@ -12846,6 +19603,10 @@ export interface operations {
                             }[];
                             unanswered: string[];
                             unsupported: string[];
+                            objections?: string[];
+                            /** @enum {string} */
+                            frustration?: "none" | "handled" | "not_handled";
+                            outcome?: string;
                         } | null;
                         transcript: {
                             /** @enum {string} */
@@ -13031,6 +19792,38 @@ export interface operations {
                         metrics: {
                             replyMs: number[];
                             interruptions: number;
+                            emotions?: {
+                                atMs: number;
+                                /** @enum {string} */
+                                emotion: "happy" | "excited" | "calm" | "neutral" | "interested" | "confused" | "hesitant" | "sad" | "disappointed" | "frustrated" | "angry" | "anxious" | "impatient" | "sarcastic" | "appreciative" | "unclear";
+                                /** @enum {string} */
+                                sentiment: "positive" | "neutral" | "negative" | "mixed";
+                                /** @enum {string} */
+                                intensity: "low" | "medium" | "high";
+                                confidence: number;
+                                /** @enum {string} */
+                                interest: "low" | "medium" | "high" | "unknown";
+                                /** @enum {string} */
+                                cue: "words" | "voice" | "both";
+                                reason: string;
+                                previous: ("happy" | "excited" | "calm" | "neutral" | "interested" | "confused" | "hesitant" | "sad" | "disappointed" | "frustrated" | "angry" | "anxious" | "impatient" | "sarcastic" | "appreciative" | "unclear") | null;
+                                changed: boolean;
+                            }[];
+                            usage?: {
+                                textIn: number;
+                                audioIn: number;
+                                cachedTextIn: number;
+                                cachedAudioIn: number;
+                                textOut: number;
+                                audioOut: number;
+                            };
+                            phones?: {
+                                atMs: number;
+                                number: string;
+                                /** @enum {string} */
+                                result: "ok" | "invalid" | "already_saved";
+                                doNotDisturb: boolean;
+                            }[];
                         } | null;
                         review: {
                             summary: string;
@@ -13042,6 +19835,10 @@ export interface operations {
                             }[];
                             unanswered: string[];
                             unsupported: string[];
+                            objections?: string[];
+                            /** @enum {string} */
+                            frustration?: "none" | "handled" | "not_handled";
+                            outcome?: string;
                         } | null;
                         transcript: {
                             /** @enum {string} */

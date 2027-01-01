@@ -15,6 +15,7 @@ type Payment = Res<'paymentList'>['items'][number]
 type Row = Contact|Account|Task|CatalogItem|Booking|Payment
 
 /** The operational screens backed by the API, and the API resource behind each. */
+const CONSENT={unknown:'Not asked',given:'Agreed',refused:'Refused'} as const
 export const LIVE_COLLECTIONS = {contacts:'contacts',companies:'accounts',tasks:'tasks',catalog:'catalog-items',bookings:'bookings',payments:'payments'} as const
 type Collection = keyof typeof LIVE_COLLECTIONS
 const isLive = (c:string):c is Collection => c in LIVE_COLLECTIONS
@@ -72,7 +73,7 @@ export function useLiveOps(){
  /** Keeps the current owner when the form still shows them (also a 'Former member'); otherwise the chosen member. */
  const ownerId = (name:string|undefined,prev?:string|null) => prev!==undefined&&name===members.nameOf(prev)?prev:members.idOf(name)
  const toRow = {
-  contacts:(c:Contact):LocalRecord=>({id:c.id,title:c.name,email:text(c.email),phone:text(c.phone),company:c.accountId?text(accountName.get(c.accountId)):'',owner:members.nameOf(c.ownerUserId),relation:text(c.relation),notes:text(c.notes)}),
+  contacts:(c:Contact):LocalRecord=>({id:c.id,title:c.name,email:text(c.email),phone:text(c.phone),dnd:c.doNotDisturb?'Yes':'No',consent:CONSENT[c.consent],company:c.accountId?text(accountName.get(c.accountId)):'',owner:members.nameOf(c.ownerUserId),relation:text(c.relation),notes:text(c.notes)}),
   companies:(a:Account):LocalRecord=>({id:a.id,title:a.name,sector:text(a.sector),city:text(a.city),owner:members.nameOf(a.ownerUserId),status:accountStatus.label(a.status),website:text(a.website),notes:text(a.notes)}),
   catalog:(i:CatalogItem):LocalRecord=>({id:i.id,title:i.name,category:catalogCategory.label(i.category),amount:rupees(i.pricePaise),status:availability.label(i.availability),attributes:text(i.attributes)}),
   bookings:(b:Booking):LocalRecord=>({id:b.id,title:b.name,customer:text(b.leadId),status:bookingStatus.label(b.status),date:text(b.balanceDueOn),amount:rupees(b.totalPaise),balance:rupees(b.balancePaise),notes:text(b.notes),schedule:JSON.stringify(b.schedule.map(i=>({title:i.title,date:i.dueOn,amount:i.amountPaise/100})))}),
@@ -80,7 +81,7 @@ export function useLiveOps(){
   tasks:(t:Task):LocalRecord=>({id:t.id,title:t.title,kind:taskType.label(t.type),date:t.dueDate,owner:members.nameOf(t.ownerUserId),priority:priority.label(t.priority),status:taskStatus.label(t.status),reminder:reminder.label(t.reminder),recurrence:recurrence.label(t.recurrence),notes:text(t.notes),customer:text(t.leadId)}),
  }
  const bodies = {
-  contacts:(r:LocalRecord,prev?:Contact) => ({name:r.title,email:orNull(r.email),phone:orNull(r.phone),accountId:accountId(r.company),ownerUserId:ownerId(r.owner,prev?.ownerUserId),relation:orNull(r.relation),notes:orNull(r.notes),tags:prev?.tags??[]}),
+  contacts:(r:LocalRecord,prev?:Contact) => ({name:r.title,email:orNull(r.email),phone:orNull(r.phone),doNotDisturb:r.dnd==='Yes',consent:r.consent==='Agreed'?'given' as const:r.consent==='Refused'?'refused' as const:'unknown' as const,accountId:accountId(r.company),ownerUserId:ownerId(r.owner,prev?.ownerUserId),relation:orNull(r.relation),notes:orNull(r.notes),tags:prev?.tags??[]}),
   companies:(r:LocalRecord,prev?:Account) => ({name:r.title,sector:orNull(r.sector),city:orNull(r.city),website:orNull(r.website),status:accountStatus.value(r.status)??'active',ownerUserId:ownerId(r.owner,prev?.ownerUserId),notes:orNull(r.notes)}),
   catalog:(r:LocalRecord) => ({name:r.title,category:catalogCategory.value(r.category)??'service',pricePaise:toPaise(r.amount),availability:availability.value(r.status)??'available',attributes:orNull(r.attributes)}),
   bookings:(r:LocalRecord) => ({name:r.title,leadId:r.customer||null,status:bookingStatus.value(r.status)??'pending',balanceDueOn:r.date||null,totalPaise:toPaise(r.amount),notes:orNull(r.notes),schedule:readSchedule(r.schedule).map(i=>({title:i.title,dueOn:i.date,amountPaise:toPaise(i.amount)}))}),

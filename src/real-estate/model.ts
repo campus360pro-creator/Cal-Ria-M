@@ -10,13 +10,14 @@ export const sources=['Meta Lead Ads','Google Ads','Website forms','Property por
 export const providers=['Meta Ads','Google Ads','Website forms','Property portals','WhatsApp Business','Google Sheets','Google Calendar','Google Maps','Telephony','n8n','Custom webhooks']
 export const triggers=['New lead acknowledgement','Incomplete qualification','Property recommendations','No response after 48 hours','Site visit confirmation','Site visit reminder','Missed site visit','Post-visit follow-up','Negotiation follow-up','Booking reminders','Payment reminders']
 export type UnitStatus='Available'|'Reserved'|'Blocked'|'Booked'|'Sold'
-export interface Project {id:string;name:string;type:string;location:string;builder:string;rera:string;amenities:string;possession:string;coordinates:string;brochure:string;layout:string;image:string;video:string;documents:string}
-export interface Unit {id:string;projectId:string;name:string;tower:string;block:string;floor:number;bhk:string;area:number;measure:'sq ft'|'sq yd';dimensions:string;facing:string;price:number;status:UnitStatus;floorPlan:string;history:{date:string;text:string}[]}
+export interface Project {bookingAmount?:number;archived?:boolean;id:string;name:string;type:string;location:string;builder:string;rera:string;amenities:string;possession:string;coordinates:string;brochure:string;layout:string;image:string;video:string;documents:string}
+export interface Unit {archived?:boolean;id:string;projectId:string;name:string;tower:string;block:string;floor:number;bhk:string;area:number;measure:'sq ft'|'sq yd';dimensions:string;facing:string;price:number;status:UnitStatus;floorPlan:string;history:{date:string;text:string}[]}
 export interface Capture {leadId:string;source:string;campaign:string;adSet:string;ad:string;utm:string;projectId:string;consent:boolean;optOut:boolean;responded:boolean;messages?:{id:string;date:string;direction:'Incoming'|'Outgoing';text:string}[];assignment:{date:string;owner:string;reason:string}[]}
 export interface Requirements {transaction:string;type:string;locations:string;min:number;max:number;bhk:string;area:number;facing:string;amenities:string;possession:string;timeline:string;finance:string;visit:string;intent:number;evidence:string}
 export interface Visit {id:string;leadId:string;unitId:string;agent:string;token:string;slots:string[];slot:string;location:string;status:'Link ready'|'Confirmed'|'Completed'|'Cancelled'|'No-show';feedback:string;created:string}
-export interface Reservation {id:string;quoteId:string;unitId:string;leadId:string;expiry:string;created?:string;closedAt?:string;status:'Reserved'|'Booked'|'Cancelled'|'Closed';paid:number;total:number;events:{date:string;amount:number}[]}
-export interface Agent {id:string;name:string;language:string;locations:string;projectId:string;hours:string;capacity:number;available:boolean;commission:number;partner:string}
+export interface Cancellation {status:'Requested'|'Approved'|'Rejected'|'Refunded';reason:string;requestedAt:string;requestedBy:string;decidedAt?:string;decidedBy?:string;deduction:number;refund:number;reference?:string;refundedAt?:string}
+export interface Reservation {cancellation?:Cancellation;id:string;quoteId:string;unitId:string;leadId:string;expiry:string;created?:string;closedAt?:string;status:'Reserved'|'Booked'|'Cancelled'|'Closed';paid:number;total:number;events:{date:string;amount:number}[]}
+export interface Agent {archived?:boolean;id:string;name:string;language:string;locations:string;projectId:string;hours:string;capacity:number;available:boolean;commission:number;partner:string}
 export interface Rule {id:string;name:string;enabled:boolean;template:string;language:string;hours:string;max:number;delay:number;consent:boolean;handover:string}
 export interface Execution {id:string;leadId:string;ruleId:string;date:string;status:'Simulated delivery'|'Skipped';detail:string;seconds:number}
 export interface Connector {name:string;direction:string;mapping:string;history:{date:string;result:string}[]}
@@ -37,7 +38,8 @@ function seed():Estate{
   const plot=p.id==='vana',floor=plot?0:Math.floor(i/3)+1
   return {id:p.id+'-'+i,projectId:p.id,name:plot?'Plot '+(21+i):p.id==='aranya'?'Villa '+(1+i):String(floor*100+i%3+1),tower:plot?'':'A',block:plot?'North parcel':'East',floor,bhk:plot?'':i%3===0?'2':'3',area:plot?180+(i%3)*45:1320+(i%3)*210,measure:plot?'sq yd':'sq ft',dimensions:plot?'30 × 54 ft':'',facing:['North','East','West'][i%3],price:(plot?5400000:p.id==='aranya'?22000000:9800000)+i*(plot?110000:270000),status:statuses[i%statuses.length],floorPlan:'',history:[]}
  }))
- return {projects:projectSamples,units,captures:{},requirements:{},shortlists:{},visits:[],reservations:[],agents:owners.map((name,i)=>({id:'agent-'+i,name,language:['Telugu','Hindi','English','Telugu'][i],locations:['Kokapet','Tellapur','Shankarpally','Hyderabad'][i],projectId:projectSamples[i%3].id,hours:'09:00–18:00',capacity:20,available:true,commission:1.5,partner:i===3?'Deccan Property Network':'In-house'})),assignment:'Round-robin',rules:triggers.map((name,i)=>({id:'rule-'+i,name,enabled:[0,2,4,5,7].includes(i),template:i===0?'Thank you for your interest. May we confirm your preferred location and budget range?':i===5?'A quick reminder for your confirmed site visit. Reply if you need another time.':name+' · please contact our property desk.',language:'English',hours:'09:00–18:00',max:2,delay:i===0?40:i===3?172800:600,consent:true,handover:'Assign to the agent when the customer requests help'})),executions:[],connectors:providers.map(name=>({name,direction:'Inbound',mapping:'name → name\nphone → phone\nproject → projectId',history:[]})),calls:[],weights:{budget:35,location:25,type:20,requirements:20}}
+ // A sample booking amount, so the sample projects can be booked. Real projects set their own.
+ return {projects:projectSamples.map(p=>({...p,bookingAmount:100000})),units,captures:{},requirements:{},shortlists:{},visits:[],reservations:[],agents:owners.map((name,i)=>({id:'agent-'+i,name,language:['Telugu','Hindi','English','Telugu'][i],locations:['Kokapet','Tellapur','Shankarpally','Hyderabad'][i],projectId:projectSamples[i%3].id,hours:'09:00–18:00',capacity:20,available:true,commission:1.5,partner:i===3?'Deccan Property Network':'In-house'})),assignment:'Round-robin',rules:triggers.map((name,i)=>({id:'rule-'+i,name,enabled:[0,2,4,5,7].includes(i),template:i===0?'Thank you for your interest. May we confirm your preferred location and budget range?':i===5?'A quick reminder for your confirmed site visit. Reply if you need another time.':name+' · please contact our property desk.',language:'English',hours:'09:00–18:00',max:2,delay:i===0?40:i===3?172800:600,consent:true,handover:'Assign to the agent when the customer requests help'})),executions:[],connectors:providers.map(name=>({name,direction:'Inbound',mapping:'name → name\nphone → phone\nproject → projectId',history:[]})),calls:[],weights:{budget:35,location:25,type:20,requirements:20}}
 }
 function demoSeed(d:WorkspaceData):Estate{
  const e=seed(),leads=d.leads
@@ -88,13 +90,13 @@ export function duplicate(d:WorkspaceData,phone:string,email:string){
 }
 export interface IncomingLead {name:string;phone:string;email:string;source:string;campaign:string;adSet:string;ad:string;utm:string;projectId:string;consent:boolean;language:string;location:string;custom?:Record<string,string>}
 export interface SiteVisitService {offer(scope:TenantScope,input:Omit<Visit,'id'|'token'|'created'|'slot'|'status'|'feedback'>):Visit;respond(token:string,slot:string):Visit}
-export interface PropertyReservationService {hold(scope:TenantScope,quoteId:string,expiry:string):Reservation;transition(scope:TenantScope,id:string,action:'book'|'cancel'|'close'|'pay',amount?:number):Reservation}
+export interface PropertyReservationService {hold(scope:TenantScope,quoteId:string,expiry:string):Reservation;transition(scope:TenantScope,id:string,action:ReservationAction,amount?:number):Reservation}
 export interface PropertyMatchingService{recommend(scope:TenantScope,leadId:string):Promise<Match[]>}
 export interface RealEstateWebhook {connectionId:string;externalEventId:string;receivedAt:string;lead:IncomingLead}
 export interface IncomingLeadService {ingest(scope:TenantScope,input:IncomingLead):Promise<{leadId:string;duplicate:boolean}>}
 function assign(e:Estate,d:WorkspaceData,input:{projectId:string;location:string;language:string}){
  const workloads=(name:string)=>d.leads.filter(l=>l.owner===name&&!['Deal Closed','Lost'].includes(l.stage)).length
- let pool=e.agents.filter(a=>a.available&&workloads(a.name)<a.capacity)
+ let pool=e.agents.filter(a=>!a.archived&&a.available&&workloads(a.name)<a.capacity)
  if(e.assignment==='Manual')return 'Unassigned'
  if(e.assignment==='Project-based')pool=pool.filter(a=>a.projectId===input.projectId)
  if(e.assignment==='Location-based')pool=pool.filter(a=>a.locations.toLowerCase().includes(input.location.trim().toLowerCase()))
@@ -134,11 +136,14 @@ export const intake:IncomingLeadService={async ingest(scope,input){
  })
 }}
 export interface Match {unit:Unit;project:Project;score:number;reasons:string[];differences:string[]}
-export const inventoryStatus=(e:Estate,u:Unit):UnitStatus=>u.status==='Reserved'&&e.reservations.some(r=>r.unitId===u.id&&r.status==='Reserved'&&r.expiry<day())?'Available':u.status
+export const inventoryStatus=(e:Estate,u:Unit):UnitStatus=>{
+ const holds=u.status==='Reserved'?e.reservations.filter(r=>r.unitId===u.id&&(r.status==='Reserved'||r.status==='Booked')):[]
+ return holds.length&&holds.every(isLapsed)?'Available':u.status
+}
 export function recommend(e:Estate,requirements:Requirements):Match[]{
  const {weights}=e
- return e.units.filter(u=>inventoryStatus(e,u)==='Available').flatMap(unit=>{
-  const project=e.projects.find(p=>p.id===unit.projectId);if(!project)return []
+ return e.units.filter(u=>!u.archived&&inventoryStatus(e,u)==='Available').flatMap(unit=>{
+  const project=e.projects.find(p=>p.id===unit.projectId);if(!project||project.archived)return []
   const location=requirements.locations.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean)
   const checks=[
    {label:'Budget range',weight:weights.budget,ok:(requirements.min>0||requirements.max>0)?unit.price>=requirements.min&&(!requirements.max||unit.price<=requirements.max):undefined},
@@ -161,15 +166,17 @@ export function unitHistory(unit:Unit,status:UnitStatus,text:string):Unit{
 export function storeVisit(scope:TenantScope,input:Omit<Visit,'id'|'token'|'created'|'slot'|'status'|'feedback'>){
  return transact(scope,(e,d)=>{
   const unit=e.units.find(u=>u.id===input.unitId),agent=e.agents.find(a=>a.name===input.agent)
-  if(!unit||!agent?.available||!d.leads.some(l=>l.id===input.leadId)||!input.slots.some(s=>slotAvailable(e,input.agent,s)))throw Error('Select a customer, available agent and at least one future slot.')
+  if(!unit||unit.archived||!agent?.available||agent.archived||!d.leads.some(l=>l.id===input.leadId)||!input.slots.some(s=>slotAvailable(e,input.agent,s)))throw Error('Select a customer, available agent and at least one future slot.')
   const visit:Visit={...input,id:uid(),token:uid(),created:now(),slot:'',status:'Link ready',feedback:''}
   return {e:{...e,visits:[visit,...e.visits]},value:visit,data:leadEvent(d,input.leadId,'Created site visit booking link')}
  })
 }
+/** Each visit holds the agent for this long, as the planned database design does. */
+export const visitMinutes=60
 export function slotAvailable(e:Estate,agent:string,slot:string,except?:string){
  const person=e.agents.find(a=>a.name===agent),[start,end]=person?.hours.split(/[–-]/).map(x=>x.trim())??[]
  const time=slot.slice(11,16)
- return !!person?.available&&Date.parse(slot)>Date.now()&&(!start||!end||time>=start&&time<end)&&!e.visits.some(v=>v.id!==except&&v.agent===agent&&v.slot===slot&&v.status==='Confirmed')
+ return !!person?.available&&Date.parse(slot)>Date.now()&&(!start||!end||time>=start&&time<end)&&!e.visits.some(v=>v.id!==except&&v.agent===agent&&v.status==='Confirmed'&&Math.abs(Date.parse(v.slot)-Date.parse(slot))<visitMinutes*60000)
 }
 export function findVisit(token:string){
  const state=useCRM.getState()
@@ -197,7 +204,7 @@ export function visitResponse(token:string,slot:string){
 export function stageIf(d:WorkspaceData,stage:string):Partial<Lead>{return d.stages.includes(stage)?{stage}:{}}
 export function costDraft(e:Estate,d:WorkspaceData,leadId:string,unitId:string):QuoteDraft{
  const unit=e.units.find(x=>x.id===unitId),project=e.projects.find(x=>x.id===unit?.projectId),lead=d.leads.find(l=>l.id===leadId)
- if(!unit||!project||!lead||inventoryStatus(e,unit)!=='Available')throw Error('Choose an available unit and a customer before creating a cost sheet.')
+ if(!unit||unit.archived||!project||project.archived||!lead||inventoryStatus(e,unit)!=='Available')throw Error('Choose an available unit and a customer before creating a cost sheet.')
  const draft=createDraft(lead)
  draft.title=`${project.name} · ${unit.name} cost sheet`
  draft.requirements=`${project.location} · ${unit.area} ${unit.measure} · ${unit.bhk?unit.bhk+' BHK · ':''}${unit.facing} facing`
@@ -212,25 +219,118 @@ export function reserve(scope:TenantScope,quoteId:string,expiry:string){
   const q=business(d,workspace).quotes.find(q=>q.id===quoteId)
   if(!q||q.state!=='Accepted')throw Error('An accepted cost sheet is required.')
   const v=current(q),unit=e.units.find(u=>u.id===v.draft.property?.unitId)
-  if(!unit||inventoryStatus(e,unit)!=='Available'||e.reservations.some(r=>r.quoteId===quoteId&&r.status!=='Cancelled'&&(r.status!=='Reserved'||r.expiry>=day())))throw Error('The unit is no longer available or this cost sheet was already booked.')
+  if(!unit||unit.archived||inventoryStatus(e,unit)!=='Available'||e.reservations.some(r=>r.quoteId===quoteId&&r.status!=='Cancelled'&&!isLapsed(r)))throw Error('The unit is no longer available or this cost sheet was already booked.')
   if(!expiry||expiry<day())throw Error('Provide a current or future expiry date.')
   const pkg=v.draft.packages.find(p=>p.id===q.responsePackage)??v.draft.packages[0]
   const r:Reservation={id:uid(),quoteId,unitId:unit.id,leadId:v.draft.leadId,expiry,created:now(),status:'Reserved',paid:0,total:calculate(v.draft,pkg).total,events:[]}
-  const reservations=e.reservations.map(x=>x.unitId===unit.id&&x.status==='Reserved'&&x.expiry<day()?{...x,status:'Cancelled' as const}:x)
-  return {e:{...e,reservations:[r,...reservations],units:put(e.units,unitHistory(unit,'Reserved','Reserved from '+q.number))},data:leadEvent(d,r.leadId,'Reserved '+unit.name,stageIf(d,'Booking')),value:r}
+  const reservations=e.reservations.map(x=>x.unitId===unit.id&&isLapsed(x)?{...x,status:'Cancelled' as const}:x)
+  return {e:{...e,reservations:[r,...reservations],units:put(e.units,unitHistory(unit,'Reserved','Reserved from '+q.number))},data:leadEvent(d,r.leadId,'Reserved '+unit.name,['Booking','Deal Closed'].includes(d.leads.find(l=>l.id===r.leadId)?.stage??'')?{}:stageIf(d,'Negotiation')),value:r}
  })
 }
-export function updateReservation(scope:TenantScope,id:string,action:'book'|'cancel'|'close'|'pay',amount=0){
+/** Who may approve refunds, extend holds, archive records and change commission or routing. */
+export const approvers=['Owner','Admin','Super Admin']
+export const canManage=(role:string)=>approvers.includes(role)
+function manager(what:string){if(!canManage(useCRM.getState().role))throw Error('Only an Owner or Admin can '+what+'.')}
+const rupees=(n:number)=>'₹'+n.toLocaleString('en-IN')
+export const bookingAmountFor=(e:Estate,r:Reservation)=>e.projects.find(p=>p.id===e.units.find(u=>u.id===r.unitId)?.projectId)?.bookingAmount??0
+export const isExpired=(r:Reservation)=>r.status==='Reserved'&&r.expiry<day()
+/** An expired hold frees its unit only when no money was taken. A paid hold stays until it is extended or refunded. */
+export const isLapsed=(r:Reservation)=>isExpired(r)&&r.paid===0
+export type ReservationAction='book'|'cancel'|'close'|'pay'
+/** Why an action is not allowed yet, or '' when it is. The screen and the change itself use the same answer. */
+export function blockedReason(e:Estate,r:Reservation,action:ReservationAction):string{
+ if(!['Reserved','Booked'].includes(r.status))return 'This reservation is closed.'
+ if(r.cancellation&&['Requested','Approved'].includes(r.cancellation.status))return 'A cancellation is in progress.'
+ if(isExpired(r)&&action!=='cancel')return r.paid?'The hold has expired. An Owner or Admin must extend it, or cancel and refund.':'The hold has expired.'
+ if(action==='book'){
+  if(r.status!=='Reserved')return 'This booking is already confirmed.'
+  const amount=Math.min(bookingAmountFor(e,r),r.total)
+  if(!amount)return 'Set a booking amount for this project in Inventory first.'
+  if(r.paid<amount)return 'Record the booking amount of '+rupees(amount)+' first.'
+ }
+ if(action==='close'){
+  if(r.status!=='Booked')return 'Confirm the booking first.'
+  if(r.paid<r.total)return 'Record the full payment first. Outstanding: '+rupees(Math.round((r.total-r.paid)*100)/100)+'.'
+ }
+ if(action==='cancel'&&r.paid>0)return 'Money was received. Request a cancellation so the refund can be approved.'
+ return ''
+}
+function change(scope:TenantScope,id:string,next:(r:Reservation,u:Unit,e:Estate,d:WorkspaceData)=>{r:Reservation;text:string;unit?:UnitStatus;lead?:Partial<Lead>}){
  return transact(scope,(e,d)=>{
   const r=e.reservations.find(x=>x.id===id),u=e.units.find(x=>x.id===r?.unitId)
-  if(!r||!u||!['Reserved','Booked'].includes(r.status)||r.status==='Reserved'&&r.expiry<day()&&action!=='cancel')throw Error('This reservation is unavailable or expired.')
-  if(action==='book'&&r.status!=='Reserved'||action==='close'&&r.status!=='Booked')throw Error('This action is unavailable in the current state.')
-  if(action==='pay'&&(!Number.isFinite(amount)||amount<=0||Math.round((r.paid+amount)*100)>Math.round(r.total*100)))throw Error('Payment must be positive and no greater than outstanding.')
-  if(action==='cancel'&&r.paid>0)throw Error('A paid reservation needs a reviewed refund before cancellation.')
-  const status=action==='book'?'Booked':action==='close'?'Closed':action==='cancel'?'Cancelled':r.status
-  const next:Reservation={...r,status,closedAt:action==='close'?now():r.closedAt,paid:action==='pay'?Math.round((r.paid+amount)*100)/100:r.paid,events:action==='pay'?[...r.events,{date:now(),amount}]:r.events}
-  const units=action==='pay'?e.units:put(e.units,unitHistory(u,status==='Closed'?'Sold':status==='Cancelled'?'Available':status==='Booked'?'Booked':'Reserved',status+' · '+id))
-  return {e:{...e,reservations:put(e.reservations,next),units},data:leadEvent(d,r.leadId,action==='pay'?'Recorded simulated booking payment':status+' · '+u.name,action==='close'?{...stageIf(d,'Deal Closed'),value:r.total}:action==='book'?stageIf(d,'Booking'):action==='cancel'?stageIf(d,'Negotiation'):{}),value:next}
+  if(!r||!u)throw Error('This reservation is unavailable.')
+  const result=next(r,u,e,d)
+  return {e:{...e,reservations:put(e.reservations,result.r),units:result.unit?put(e.units,unitHistory(u,result.unit,result.text+' · '+id)):e.units},data:leadEvent(d,r.leadId,result.text+' · '+u.name,result.lead),value:result.r}
+ })
+}
+const released=(d:WorkspaceData,leadId:string)=>d.leads.find(l=>l.id===leadId)?.stage==='Booking'?stageIf(d,'Negotiation'):{}
+export function updateReservation(scope:TenantScope,id:string,action:ReservationAction,amount=0){
+ return change(scope,id,(r,u,e,d)=>{
+  const blocked=blockedReason(e,r,action)
+  if(blocked)throw Error(blocked)
+  if(action==='pay'){
+   if(!Number.isFinite(amount)||amount<=0||Math.round((r.paid+amount)*100)>Math.round(r.total*100))throw Error('Payment must be positive and no greater than outstanding.')
+   return {r:{...r,paid:Math.round((r.paid+amount)*100)/100,events:[...r.events,{date:now(),amount}]},text:'Recorded simulated booking payment of '+rupees(amount)}
+  }
+  if(action==='book')return {r:{...r,status:'Booked'},text:'Booking confirmed',unit:'Booked',lead:stageIf(d,'Booking')}
+  if(action==='close')return {r:{...r,status:'Closed',closedAt:now()},text:'Deal closed',unit:'Sold',lead:{...stageIf(d,'Deal Closed'),value:r.total}}
+  return {r:{...r,status:'Cancelled'},text:'Reservation cancelled',unit:'Available',lead:released(d,r.leadId)}
+ })
+}
+export function extendHold(scope:TenantScope,id:string,expiry:string){
+ manager('extend a hold')
+ return change(scope,id,r=>{
+  if(r.status!=='Reserved')throw Error('Only a hold can be extended.')
+  if(!expiry||expiry<day()||expiry<=r.expiry)throw Error('Choose a later date than the current expiry.')
+  return {r:{...r,expiry},text:'Hold extended to '+expiry}
+ })
+}
+export function requestCancellation(scope:TenantScope,id:string,reason:string){
+ return change(scope,id,r=>{
+  if(!['Reserved','Booked'].includes(r.status)||r.paid<=0)throw Error('There is no paid reservation to cancel.')
+  if(r.cancellation&&['Requested','Approved'].includes(r.cancellation.status))throw Error('A cancellation is already in progress.')
+  if(!reason.trim())throw Error('Give the reason for the cancellation.')
+  return {r:{...r,cancellation:{status:'Requested',reason:reason.trim(),requestedAt:now(),requestedBy:useCRM.getState().role,deduction:0,refund:0}},text:'Cancellation requested'}
+ })
+}
+/** The approver states the deduction; no percentage is assumed. With nothing to refund, the unit is released at once. */
+export function decideCancellation(scope:TenantScope,id:string,approve:boolean,deduction=0){
+ manager('decide a cancellation')
+ return change(scope,id,(r,_u,_e,d)=>{
+  const c=r.cancellation
+  if(c?.status!=='Requested')throw Error('There is no cancellation waiting for a decision.')
+  const decided={decidedBy:useCRM.getState().role,decidedAt:now()}
+  if(!approve)return {r:{...r,cancellation:{...c,...decided,status:'Rejected'}},text:'Cancellation rejected'}
+  if(!Number.isFinite(deduction)||deduction<0||deduction>r.paid)throw Error('The deduction must be between zero and the amount paid.')
+  const refund=Math.round((r.paid-deduction)*100)/100,cancellation={...c,...decided,status:'Approved' as const,deduction,refund}
+  if(refund)return {r:{...r,cancellation},text:'Cancellation approved · refund due '+rupees(refund)}
+  return {r:{...r,status:'Cancelled',cancellation:{...cancellation,status:'Refunded' as const}},text:'Cancellation approved · nothing to refund',unit:'Available',lead:released(d,r.leadId)}
+ })
+}
+export function recordRefund(scope:TenantScope,id:string,reference:string){
+ manager('record a refund')
+ return change(scope,id,(r,_u,_e,d)=>{
+  const c=r.cancellation
+  if(c?.status!=='Approved')throw Error('There is no approved refund to record.')
+  if(!reference.trim())throw Error('Enter the refund reference.')
+  return {r:{...r,status:'Cancelled',cancellation:{...c,status:'Refunded',reference:reference.trim(),refundedAt:now()}},text:'Refund of '+rupees(c.refund)+' recorded · cancelled',unit:'Available',lead:released(d,r.leadId)}
+ })
+}
+/** By hand a unit can only be opened or blocked. Reserved, Booked and Sold come from a reservation. */
+export function manualStatusError(current:UnitStatus|undefined,next:UnitStatus){
+ const byHand=(s:UnitStatus)=>s==='Available'||s==='Blocked'
+ return current===next||byHand(next)&&(current===undefined||byHand(current))?'':'Reserved, Booked and Sold are set by Bookings. Here a unit can only be Available or Blocked.'
+}
+export function reofferVisit(scope:TenantScope,id:string,slots:string[]){
+ const {workspace}=read(scope)
+ return transact(scope,(e,d)=>{
+  const current=e.visits.find(v=>v.id===id)
+  if(!current||!['Link ready','Confirmed'].includes(current.status))throw Error('This visit can no longer be changed.')
+  const wanted=[...new Set(slots.filter(Boolean))]
+  if(!wanted.some(s=>slotAvailable(e,current.agent,s,id)))throw Error('Offer at least one free time in the agent’s working hours.')
+  const visit:Visit={...current,slots:wanted,slot:'',status:'Link ready'}
+  const ops=(d.extra.ops??{}) as OpsData,tasks=taskSeed(d,workspace).filter(task=>task.id!=='estate-visit-'+id)
+  return {e:{...e,visits:put(e.visits,visit)},value:visit,data:leadEvent({...d,extra:{...d.extra,ops:{...ops,tasks}}},visit.leadId,'Offered new site visit times')}
  })
 }
 
