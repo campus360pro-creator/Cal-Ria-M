@@ -10,10 +10,12 @@ const RULES: Record<string, Rule> = {
  education: {final: 'Admitted', paidFee: true},
  health: {final: 'Treatment started', stages: ['Visited'], approval: true},
  interiors: {final: 'Signed', stages: ['Proposal'], acceptedQuote: true},
+ // Booking and Deal Closed follow the property booking, not a hand move. The stages after them are Lost and On Hold.
+ real: {final: 'Deal Closed'},
 }
 
 export type RuledLead = {id: string; stage: string; reached?: string[]; approval?: {by: string; date: string}; activity: {text: string}[]}
-export type Evidence = {qualification?: string; paidFee: boolean; acceptedQuote: boolean; approvedNow: boolean}
+export type Evidence = {qualification?: string; paidFee: boolean; acceptedQuote: boolean; approvedNow: boolean; booked?: boolean; closed?: boolean}
 
 export const isRuled = (industry: string) => industry in RULES
 export const needsApproval = (industry: string) => Boolean(RULES[industry]?.approval)
@@ -40,7 +42,13 @@ export function reachedStages(lead: RuledLead, stages: string[]) {
 /** Plain-language list of what is still missing before `target`. Empty means the move is allowed. */
 export function missingFor(industry: string, lead: RuledLead, target: string, stages: string[], evidence: Evidence): string[] {
  const rule = RULES[industry]
- if (!rule || target === lead.stage || target !== finalStage(industry, stages)) return []
+ if (!rule || target === lead.stage) return []
+ if (industry === 'real') {
+  if (target === 'Booking' && !evidence.booked) return ['Confirm a property booking for this record first (Deals, then Bookings).']
+  if (target === 'Deal Closed' && !evidence.closed) return ['Close the property booking after full payment (Deals, then Bookings).']
+  return []
+ }
+ if (target !== finalStage(industry, stages)) return []
  const reached = reachedStages(lead, stages), missing: string[] = []
  for (const stage of rule.stages ?? []) if (stages.includes(stage) && !reached.has(stage)) missing.push(`Move the record to “${stage}” first.`)
  if (rule.qualification && evidence.qualification !== 'Qualified') missing.push('Save the qualification as “Qualified” (answer the questions under “What they need” on the record).')

@@ -10,6 +10,7 @@ import {Select,SelectItem} from '@/components/base/select/select'
 import {Switch} from '@/components/base/switch/switch'
 import {useLead,useLiveLeads} from '../api/leads'
 import {useLiveQuote} from '../api/quotations'
+import {LiveCostSheet} from '../real-estate/cost-sheet-live'
 import {useLiveViews} from '../api/saved-views'
 import {downloadCsv} from '../crm'
 import {costDraft,estate} from '../real-estate/model'
@@ -66,6 +67,7 @@ export function Quotations({route='',openLead}:{route?:string;openLead:(id:strin
  if(ctx.error)return <Empty text={ctx.error.message}/>
  if(route.startsWith('cost-')&&workspace.industry==='real'){
   const [lead,unit]=route.slice(5).split(':')
+  if(live)return <LiveCostSheet key={route} leadId={lead} unitId={unit}/>
   try{return <QuoteComposer key={route} initialLead={lead} initialDraft={costDraft(estate(ctx.data),ctx.data,lead,unit)}/>}
   catch(error){return <Empty text={error instanceof Error?error.message:'Cost sheet unavailable'} action={()=>navigate('estate','match~'+lead)} label="Back to property matching"/>}
  }
