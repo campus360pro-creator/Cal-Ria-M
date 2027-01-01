@@ -15,7 +15,7 @@ async function signIn(page:Page){
  await page.goto('/')
  await post(page.request,'/auth/login',{email,password})
  // A unit of its own, so the figures below are exactly what this test created.
- const unit=await post(page.request,'/business-units',{industry:'real',name:tag+' insights test'}) as {id:string}
+ const unit=await post(page.request,'/business-units',{industry:'general',name:tag+' insights test'}) as {id:string}
  const me=await (await page.request.get('/api/v1/me')).json() as {org:{id:string}}
  await page.evaluate(([org,id])=>localStorage.setItem('cal-ria-live-unit:'+org,id),[me.org.id,unit.id])
  return `/business-units/${unit.id}`
@@ -31,14 +31,14 @@ test('dashboard feed, analytics and business memory show this unit\'s records',a
  const lead=(name:string,valuePaise:number)=>post(page.request,`${unit}/leads`,{contact:{name,phone:'9'+String(100000000+Math.floor(Math.random()*899999999))},valuePaise}) as Promise<{id:string;rowVersion:number}>
  const won=await lead(`Won ${tag}`,500_000_00),open=await lead(`Open ${tag}`,200_000_00)
  await post(page.request,`${unit}/leads/${open.id}/notes`,{body:`Asked about parking ${tag}`})
- await post(page.request,`${unit}/leads/${won.id}/stage`,{stageId:stages['Deal Closed'],outcome:'Booked',nextAction:'Send agreement'},{'if-match':String(won.rowVersion)})
+ await post(page.request,`${unit}/leads/${won.id}/stage`,{stageId:stages['Won'],outcome:'Booked',nextAction:'Send agreement'},{'if-match':String(won.rowVersion)})
  await post(page.request,`${unit}/voice/knowledge`,{title:`Parking policy ${tag}`,text:'Two covered parking slots come with every 3 BHK flat.'})
 
  await page.goto('/#dashboard');await page.reload()
  const feed=page.getByRole('region',{name:'Recent activity'}).or(page.locator('section',{has:page.getByRole('heading',{name:'Recent activity'})}))
  await expect(feed.getByText(`Open ${tag}`).first()).toBeVisible()
  await expect(feed.getByText(`Note: Asked about parking ${tag}`)).toBeVisible()
- await expect(feed.getByText(/Moved to Deal Closed/)).toBeVisible()
+ await expect(feed.getByText(/Moved to Won/)).toBeVisible()
 
  await page.goto('/#analytics')
  await expect(page.getByText('Not connected to your workspace yet')).toHaveCount(0)

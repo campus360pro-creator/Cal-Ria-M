@@ -14,6 +14,8 @@ import {useLiveOps} from './api/ops'
 import {useRecentActivity} from './api/insights'
 import {useLive} from './api/session'
 import {Avatar} from './dashboard'
+import dynamic from 'next/dynamic'
+const LiveEstateOverview=dynamic(()=>import('./real-estate/overview-live').then(m=>m.LiveEstateOverview))
 
 const WEEK=7*86400000
 const compact=new Intl.NumberFormat('en-IN',{notation:'compact',maximumFractionDigits:1,style:'currency',currency:'INR'})
@@ -73,6 +75,8 @@ export function Home({go,openLead,create,onAI}:{go:(page:string,id?:string)=>voi
    <div><p className="hm-date">{new Intl.DateTimeFormat('en-IN',{weekday:'long',day:'numeric',month:'long'}).format(new Date())}</p><h1>Overview</h1></div>
    <div className="hm-filters"><label className="hm-owner"><span className="sr-only">Team filter</span><select aria-label="Team filter" value={owner} onChange={e=>setOwner(e.target.value)}><option value="">All team</option>{people.map(o=><option key={o}>{o}</option>)}</select></label><div className="hm-range" role="group" aria-label="Date range">{([7,30,90] as const).map(r=><button key={r} type="button" aria-pressed={range===r} onClick={()=>setRange(r)}>{r} days</button>)}</div></div>
   </header>
+
+  {live&&w.industry==='real'&&<LiveEstateOverview/>}
 
   <section className="hm-hero" aria-label="Today">
    <div className="hm-hero-main">

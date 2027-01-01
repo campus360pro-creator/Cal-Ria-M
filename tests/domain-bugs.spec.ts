@@ -258,7 +258,10 @@ test('the rules themselves',()=>{
  expect(missingFor('loans',lead('Sanctioned',{reached:loans.slice(0,5)}),'Disbursed',loans,none)).toEqual([])
  // A sample record that has since been moved keeps only what was recorded.
  expect(missingFor('loans',lead('New enquiry',{id:'lending-0',reached:['New enquiry']}),'Disbursed',loans,none)).toHaveLength(4)
- expect(missingFor('real',lead('New Lead'),'Deal Closed',['New Lead','Deal Closed'],none)).toEqual([])
+ // Real estate closes only through a closed property booking.
+ expect(missingFor('real',lead('New Lead'),'Deal Closed',['New Lead','Deal Closed'],none)).toHaveLength(1)
+ expect(missingFor('real',lead('Negotiation'),'Deal Closed',['Negotiation','Deal Closed'],{...none,booked:true,closed:true})).toEqual([])
+ expect(missingFor('real',lead('Negotiation'),'Booking',['Negotiation','Booking'],none)).toHaveLength(1)
  // A renamed final stage is still guarded.
  expect(missingFor('education',lead('New enquiry'),'Enrolled',['New enquiry','Enrolled'],none)).toHaveLength(1)
 })

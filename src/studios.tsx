@@ -272,6 +272,8 @@ function Automation() {
   const flow = workflows.find(w => w.id === selected);
   const node = flow?.nodes.find(n => n.id === nodeId);
   const notify = useCRM(s => s.notify);
+  // Real estate keeps its follow-up rules with the other workflows instead of as a second menu item.
+  const propertyRules = useCRM(s => s.workspaces.find(w => w.id === s.workspaceId)?.industry === "real" && !["Viewer", "Agent"].includes(s.role));
   function update(next: Workflow, configuration = false) {
     setWorkflows(workflows.map(w => w.id === next.id ? configuration ? { ...next, published: false, enabled: false } : next : w));
     setValidation("");
@@ -301,7 +303,7 @@ function Automation() {
     setTab("Execution history"); notify("Local workflow simulation recorded");
   }
   return <div className="studio">
-    <StudioHeader title="Automation studio" details="Configure event-driven workflows, test branches and review execution traces." action={<button className="button primary" onClick={() => setCreating(true)}><Plus size={16}/> New workflow</button>}/>
+    <StudioHeader title="Automation studio" details="Configure event-driven workflows, test branches and review execution traces." action={<div className="page-actions">{propertyRules && <button className="button" onClick={() => { window.location.hash = "estate/automation"; }}>Property rules <ArrowRight size={15}/></button>}<button className="button primary" onClick={() => setCreating(true)}><Plus size={16}/> New workflow</button></div>}/>
     <section className="panel studio-section"><div className="studio-toolbar"><label className="studio-inline">Workflow<select value={selected} onChange={e => { setSelected(e.target.value); setNodeId(""); setValidation(""); }}>{workflows.map(w => <option value={w.id} key={w.id}>{w.name}</option>)}</select></label><div className="studio-actions">{flow && <><span className="badge">{flow.published ? flow.enabled ? "Published · Enabled" : "Published · Paused" : "Draft"}</span>{flow.published ? <button className="button" onClick={() => update({ ...flow, enabled: !flow.enabled })}>{flow.enabled ? "Pause" : "Enable"}</button> : <button className="button primary" onClick={() => { if (check()) { update({ ...flow, published: true, enabled: true }); notify("Local workflow published"); } }}>Publish locally</button>}</>}</div></div>
       <StudioTabs tabs={["Editor", "Execution history"]} value={tab} onChange={setTab}/>
       {validation && <p className="studio-feedback" role="status">{validation}</p>}

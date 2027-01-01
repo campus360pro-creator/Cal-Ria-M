@@ -9,7 +9,8 @@ import {Dropdown,DropdownItem,DropdownPopover,DropdownTrigger} from '@/component
 import {Select,SelectItem} from '@/components/base/select/select'
 import {dateLabel,owners} from '../crm'
 import {day} from '../operations-data'
-import {estate,reserve} from '../real-estate/model'
+import {estate,isLapsed,reserve} from '../real-estate/model'
+import {useReserve} from '../api/real-estate'
 import {Dialog} from '../records'
 import type {Quote} from './contracts'
 import {getPack} from './industry'
@@ -27,13 +28,14 @@ export const formatDate=(value:string)=>value?dateLabel(value):'—'
 
 export function QuoteDetail({quote,openLead}:{quote:Quote;openLead:(id:string)=>void}){
  const {scope,workspace,role,notify,b,data,act,live}=useQuoteDesk(),feedback=useFeedback()
+ const reserveLive=useReserve()
  const [activity,setActivity]=useState(false)
  const [editing,setEditing]=useState(false),[modal,setModal]=useState(''),[message,setMessage]=useState(''),[compare,setCompare]=useState(false),[comparison,setComparison]=useState<[number,number]>([Math.max(1,current(quote).number-1),current(quote).number]),[selected,setSelected]=useState(''),[voice,setVoice]=useState(false)
  const v=current(quote),d=v.draft
  const pkg=d.packages.find(p=>p.id===(selected||quote.responsePackage))??d.packages[0]
  const compareVersions=comparison.map(number=>quote.versions.find(v=>v.number===number)??quote.versions[0])
  const compareTotals=compareVersions.map(v=>calculate(v.draft,v.draft.packages[0]).total)
- const propertyReservation=d.property&&!live?estate(data).reservations.find(r=>r.quoteId===quote.id&&r.status!=='Cancelled'&&(r.status!=='Reserved'||r.expiry>=day())):undefined
+ const propertyReservation=d.property&&!live?estate(data).reservations.find(r=>r.quoteId===quote.id&&r.status!=='Cancelled'&&!isLapsed(r)):undefined
  const reviewer=canReviewQuotation(role,d,b.approvalRules)
  const approvalNeedsNote=!!b.approvalRules?.explainBelowCost&&hasBelowCost(d)
  const pending=quote.state==='Pending approval',readOnly=role==='Viewer'
@@ -44,8 +46,8 @@ export function QuoteDetail({quote,openLead}:{quote:Quote;openLead:(id:string)=>
  if(editing)return <QuoteComposer key={v.number} quote={quote} close={()=>setEditing(false)}/>
  const status=quote.archivedAt?'Archived':statusOf(quote)
  const editLabel=quote.state==='Draft'?'Edit draft':'Create revised draft'
- const openReservation=()=>propertyReservation?navigate('estate','reservations~'+propertyReservation.id):setModal('reservation')
- const canReserve=!live&&quote.state==='Accepted'&&!!d.property&&workspace.industry==='real'&&(!!propertyReservation||!readOnly)
+ const openReservation=()=>live?void feedback.run(async()=>{await reserveLive(quote.id);navigate('estate','reservations')}):propertyReservation?navigate('estate','reservations~'+propertyReservation.id):setModal('reservation')
+ const canReserve=quote.state==='Accepted'&&!!d.property&&workspace.industry==='real'&&(!!propertyReservation||!readOnly)
  const canHandover=!live&&quote.state==='Accepted'&&!quote.projectId&&!d.property&&!readOnly
  const canSubmit=!quote.archivedAt&&quote.state==='Draft'&&valid&&!readOnly
  const primary=canSubmit?{label:'Request approval',run:()=>void action('submit')}

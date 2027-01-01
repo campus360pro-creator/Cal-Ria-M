@@ -1,5 +1,6 @@
 "use client";
 import { AppearancePanel } from './appearance';
+import dynamic from "next/dynamic";
 
 
 import { Palette,
@@ -144,13 +145,15 @@ function serverParts(changes: Partial<Config>): SyncPart[] {
   return parts;
 }
 
+const LiveMoneyRules = dynamic(() => import("./real-estate/deals-live").then(m => m.LiveMoneyRules));
+
 function SettingsContent({ page }: { page: string }) {
   const { workspaceId, workspaces, db, patch, notify, changeIndustry, role, setRole, theme, toggleTheme } = useCRM();
   const live = useLive();
   const client = useQueryClient();
   const workspace = workspaces.find(item => item.id === workspaceId);
   const data = db[workspaceId];
-  const tabs = page === "platform" ? platformTabs : page === "admin" ? (live ? liveAdminTabs : adminTabs) : live ? liveSettingTabs : settingTabs;
+  const tabs = page === "platform" ? platformTabs : page === "admin" ? (live ? liveAdminTabs : adminTabs) : live ? (workspace?.industry === "real" ? [...liveSettingTabs, { label: "Booking rules", icon: Wallet }] : liveSettingTabs) : settingTabs;
   const [active, setActive] = useState(tabs[0].label);
   const [editField, setEditField] = useState("");
   const [editTemplate, setEditTemplate] = useState("");
@@ -194,6 +197,9 @@ function SettingsContent({ page }: { page: string }) {
 
   let content: ReactNode;
   switch (active) {
+    case "Booking rules":
+      content = <LiveMoneyRules role={role} />;
+      break;
     case "Appearance":
       content = <AppearancePanel />;
       break;

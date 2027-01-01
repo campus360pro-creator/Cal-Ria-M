@@ -61,7 +61,10 @@ function blockers(data:WorkspaceData,workspace:Workspace,lead:Lead,target:string
  const ops={...seedOperations(data.leads,owners,workspace.industry),...(data.extra.ops as OpsData|undefined)}
  const bookings=ops.bookings.filter(x=>x.customer===lead.id&&x.status!=='Cancelled')
  const paid=(id:string)=>ops.payments.filter(p=>p.booking===id&&p.status==='Paid').reduce((sum,p)=>sum+Number(p.amount),0)
+ const held=workspace.industry==='real'?estate(data).reservations.filter(r=>r.leadId===lead.id):[]
  return missingFor(workspace.industry,lead,target,data.stages,{
+  booked:held.some(r=>r.status==='Booked'||r.status==='Closed'),
+  closed:held.some(r=>r.status==='Closed'),
   qualification:b.qualifications.find(q=>q.leadId===lead.id)?.status,
   // The whole fee, on every admission of this record that has not been cancelled.
   paidFee:!!bookings.length&&bookings.every(x=>Number(x.amount)>0&&paid(x.id)>=Number(x.amount)),
@@ -153,9 +156,9 @@ export function LeadEditor({record,onClose,onSave}:{record?:Lead;onClose:()=>voi
     const existing=record&&one?.raw
     if(record&&!existing){setError('Still loading this record. Try again in a moment.');return}
     try{
-     const created=existing?await actions.update(existing,liveLeads,v,tagList):await actions.create(liveLeads,v,tagList)
+     const created=existing?await actions.update(existing,liveLeads,v,tagList):await actions.create(liveLeads,v,tagList,duplicateConfirmed)
      notify(`${t.lead} ${record?'updated':'created'}`);onSave(existing?existing.id:(created as {id:string}).id)
-    }catch(e){setError(errorText(e))}
+    }catch(e){if(e instanceof ApiError&&e.code==='conflict')setDuplicateConfirmed(true);setError(errorText(e))}
     return
    }
    const time=new Date().toISOString()
