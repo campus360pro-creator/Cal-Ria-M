@@ -3,6 +3,7 @@ import {useQuery,useQueryClient} from '@tanstack/react-query'
 import {api,ApiError,keys,type Req,type Res} from './client'
 import {allPages,useCursorPages,type Params} from './paging'
 import {useLive} from './session'
+import {downloadFromApi} from './shell'
 
 export type PropertyProject = Res<'propertyProjectList'>['items'][number]
 export type PropertyUnit = Res<'propertyUnitList'>['items'][number]
@@ -38,6 +39,7 @@ export function useLiveInventory(projectId:string, params:Params){
   importUnits:(rows:UnitBody[]) => run(()=>api<{imported:number}>('POST',`${base}/projects/${projectId}/units/import`,{body:{units:rows}})),
   history:(id:string) => api<{items:UnitHistory[]}>('GET',`${base}/units/${id}/history`),
   allUnits:() => allPages<PropertyUnit>(`${base}/units`,{...params,projectId},10000),
+  exportUnits:() => downloadFromApi(`${base}/units/export`),
  }
 }
 export type LiveInventoryApi = NonNullable<ReturnType<typeof useLiveInventory>>
@@ -70,7 +72,7 @@ export function useLiveSales(leadId:string, search=''){
   createVisit:(body:VisitBody) => run(()=>api<Res<'siteVisitCreate'>>('POST',`${base}/visits`,{body})),
   offerTimes:(visitId:string, slots:VisitBody['slots']) => run(()=>api<Res<'siteVisitOffer'>>('POST',`${base}/visits/${visitId}/offer`,{body:{slots}})),
   confirmVisit:(visitId:string, slotId:string) => run(()=>api<SiteVisit>('POST',`${base}/visits/${visitId}/confirm`,{body:{slotId}})),
-  closeVisit:(visitId:string, outcome:'completed'|'no_show'|'cancelled', feedback:string) => run(()=>api<SiteVisit>('POST',`${base}/visits/${visitId}/close`,{body:{outcome,feedback:feedback||null}})),
+  closeVisit:(visitId:string, outcome:'completed'|'no_show'|'cancelled', feedback:string, followUpOn?:string) => run(()=>api<SiteVisit>('POST',`${base}/visits/${visitId}/close`,{body:{outcome,feedback:feedback||null,followUpOn:followUpOn||undefined}})),
  }
 }
 export type LiveSales = NonNullable<ReturnType<typeof useLiveSales>>
@@ -147,7 +149,7 @@ export function useBookingFile(reservationId:string){
  const file = useQuery({queryKey:key,enabled:Boolean(live),retry:false,queryFn:()=>api<BookingFile>('GET',`${base}/file`)})
  const reservation = useQuery({queryKey:[...key,'reservation'],enabled:Boolean(live),retry:false,queryFn:async()=>(await allPages<Reservation>(`/v1/business-units/${unit}/real-estate/reservations`,{},1000)).find(r=>r.id===reservationId)??null})
  if(!live) return null
- const send = async(method:'POST'|'PUT', tail:string, body?:unknown) => {
+ const send = async(method:'POST'|'PUT'|'PATCH', tail:string, body?:unknown) => {
   try{return await api<BookingFile>(method,`${base}/file/${tail}`,{ifMatch:file.data!.rowVersion,body})}
   finally{await client.invalidateQueries({queryKey:keys.unit(org,unit)})}
  }
@@ -167,7 +169,8 @@ export function useMilestones(projectId:string){
  const run = async <T,>(fn:()=>Promise<T>) => {try{return await fn()}finally{await client.invalidateQueries({queryKey:keys.unit(org,unit)})}}
  return {
   list,
-  add:(name:string) => run(()=>api<Milestone>('POST',`${base}/projects/${projectId}/milestones`,{body:{name}})),
+  add:(name:string, plannedOn:string) => run(()=>api<Milestone>('POST',`${base}/projects/${projectId}/milestones`,{body:{name,plannedOn:plannedOn||null}})),
+  update:(id:string, body:Req<'milestoneUpdate'>) => run(()=>api<Milestone>('PATCH',`${base}/milestones/${id}`,{body})),
   complete:(id:string, completedOn:string) => run(()=>api<Milestone>('POST',`${base}/milestones/${id}/complete`,{body:{completedOn}})),
  }
 }
@@ -187,7 +190,20 @@ export function useEstateReports(want:{overview?:boolean;team?:boolean;manages?:
  const run = async <T,>(fn:()=>Promise<T>) => {try{return await fn()}finally{await client.invalidateQueries({queryKey:keys.unit(org,unit)})}}
  return {
   overview, commissions, reminders,
+  approve:(id:string) => run(()=>api<Commission>('POST',`${base}/commissions/${id}/approve`)),
   pay:(id:string, body:Req<'commissionPay'>) => run(()=>api<Commission>('POST',`${base}/commissions/${id}/pay`,{body})),
   remind:() => run(()=>api<Res<'reminderRun'>>('POST',`${base}/reminders/run`)),
  }
+}
+
+export type EstateReport = Res<'realEstateReport'>
+/** Activity for a date range, and records whose status disagrees with their reservations (managers only). */
+export function usePropertyReport(range:{from:string;to:string;projectId:string}, manages:boolean){
+ const live = useLive()
+ const org = live?.session.org.id??'', unit = live?.unit.id??''
+ const base = `/v1/business-units/${unit}/real-estate`, key = [...keys.unit(org,unit),'real-estate']
+ const report = useQuery({queryKey:[...key,'report',range],enabled:Boolean(live)&&range.from<=range.to,retry:false,queryFn:()=>api<EstateReport>('GET',`${base}/reports`,{query:{...range,projectId:range.projectId||undefined}})})
+ const checks = useQuery({queryKey:[...key,'data-checks'],enabled:Boolean(live)&&manages,retry:false,queryFn:()=>api<Res<'realEstateDataChecks'>>('GET',`${base}/data-checks`)})
+ const projects = useQuery({queryKey:[...key,'report-projects'],enabled:Boolean(live),retry:false,queryFn:()=>allPages<PropertyProject>(`${base}/projects`,{})})
+ return live?{report,checks,projects}:null
 }

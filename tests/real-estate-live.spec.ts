@@ -291,6 +291,7 @@ test('a booked unit goes from KYC to handover and after-sales in the booking fil
  await page.goto('/#estate/team')
  const row=page.getByRole('row',{name:/Home Connect/})
  await expect(row).toContainText('₹20,000')
+ await row.getByRole('button',{name:'Approve'}).click()
  await row.getByRole('button',{name:'Record payout'}).click()
  await page.getByLabel('Payment reference').fill('UTR-1')
  await page.getByRole('dialog').getByRole('button',{name:'Record payout'}).click()
@@ -487,5 +488,76 @@ test('duplicate warning, customer reschedule and cancel, receipt and reminder wo
  await page.getByLabel(/Booking hold reminder/).fill('Call {customer} about {property} before {when}')
  await page.getByRole('button',{name:'Save wording'}).click()
  await expect(page.getByText('Booking hold reminder: Call {customer} about {property}')).toBeVisible()
+ expect(errors).toEqual([])
+})
+
+test('weights, availability, milestones, approvals, reports and export are saved on the server',async({page})=>{
+ test.setTimeout(150_000)
+ const errors:string[]=[]
+ page.on('pageerror',error=>errors.push(error.message))
+ const email=`estate-gaps-${Date.now()}@example.test`
+ expect((await page.request.post('/api/v1/auth/signup',{headers,data:{name:'Estate Owner',email,password:'a long test passphrase'}})).status()).toBe(201)
+ expect((await page.request.post('/api/v1/orgs',{headers,data:{name:'Gap Test',industry:'real'}})).ok()).toBe(true)
+ const unit=(await (await page.request.get('/api/v1/business-units')).json()).items[0].id as string
+ const root=`/api/v1/business-units/${unit}`,api=`${root}/real-estate`
+ const project=await (await page.request.post(`${api}/projects`,{headers,data:{name:'Palm Grove',location:'Kokapet'}})).json()
+ expect((await page.request.post(`${api}/units`,{headers,data:{projectId:project.id,name:'11',area:900,basePricePaise:500000000}})).status()).toBe(201)
+ const lead=await (await page.request.post(`${root}/leads`,{headers,data:{contact:{name:'Sita Devi',phone:'9876501266'}}})).json()
+
+ // A company's own matching weights, and the explanation they produce.
+ await page.goto('/#settings')
+ await page.getByRole('button',{name:'Booking rules'}).click()
+ await page.getByRole('button',{name:'Edit rules'}).click()
+ const weights=page.getByRole('group',{name:/Property matching weights/})
+ await weights.getByLabel('Budget').fill('60')
+ await weights.getByLabel('Location').fill('40')
+ await page.getByRole('button',{name:'Save rules'}).click()
+ await expect(page.getByText(/Matching weights: Budget 60, Location 40/)).toBeVisible()
+ await page.goto(`/#estate/match~${lead.id}`)
+ await page.getByLabel('Preferred localities').fill('Gachibowli')
+ await page.getByLabel('Budget to INR').fill('6000000')
+ await page.getByRole('button',{name:'Save requirements'}).click()
+ await page.getByText('Why',{exact:true}).click()
+ await expect(page.getByText(/Meets .*\(60 points\)/)).toBeVisible()
+ await expect(page.getByText(/Misses .*\(40 points\)/)).toBeVisible()
+
+ // Agent availability.
+ await page.goto('/#estate/team')
+ await page.getByRole('button',{name:'Set'}).click()
+ await page.getByLabel('Mon').check()
+ await page.getByLabel('From').fill('10:00')
+ await page.getByLabel('Until').fill('17:00')
+ await page.getByLabel('Most visits in a day').fill('3')
+ await page.getByRole('button',{name:'Save availability'}).click()
+ await expect(page.getByRole('dialog')).toHaveCount(0)
+ await page.reload()
+ await expect(page.getByText('Mon, 10:00–17:00, up to 3 a day')).toBeVisible()
+
+ // A milestone past its planned date shows as delayed.
+ await page.goto(`/#estate/inventory~${project.id}`)
+ await page.getByLabel('Milestone name').fill('Slab')
+ await page.getByLabel('Planned date').fill('2020-01-01')
+ await page.getByRole('button',{name:'Add milestone'}).click()
+ await expect(page.getByRole('status').filter({hasText:'Delayed'})).toBeVisible()
+ await page.getByLabel('Progress %').fill('40')
+ const saved=page.waitForResponse(r=>r.request().method()==='PATCH'&&r.url().includes('/milestones/')&&r.ok())
+ await page.getByLabel('Progress %').blur()
+ await saved
+ await page.reload()
+ await expect(page.getByText('40% done · planned 2020-01-01')).toBeVisible()
+
+ // Server export, reports and data checks.
+ await page.goto('/#estate/inventory')
+ const download=page.waitForEvent('download')
+ await page.getByRole('button',{name:'Export all units'}).click()
+ expect((await download).suggestedFilename()).toMatch(/\.csv$/)
+ await page.goto('/#estate/reservations')
+ await page.locator('#main-content').getByRole('button',{name:'Reports'}).click()
+ await expect(page.getByText('New enquiries: 1')).toBeVisible()
+ await expect(page.getByText('No disagreements found.')).toBeVisible()
+ await page.getByLabel('Project').selectOption(project.id)
+ await expect(page.getByText(/available \/ reserved.*1 \/ 0 \/ 0 \/ 0 \/ 0/)).toBeVisible()
+ await page.setViewportSize({width:390,height:844})
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
  expect(errors).toEqual([])
 })

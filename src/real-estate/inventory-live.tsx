@@ -126,13 +126,13 @@ function ImportDialog({live,onClose}:{live:LiveInventoryApi;onClose:()=>void}){
 
 function Milestones({projectId,canManage}:{projectId:string;canManage:boolean}){
  const milestones = useMilestones(projectId), feedback = useFeedback()
- const [name,setName] = useState(''),[dates,setDates] = useState<Record<string,string>>({})
+ const [name,setName] = useState(''),[planned,setPlanned] = useState(''),[dates,setDates] = useState<Record<string,string>>({})
  const items = milestones.list.data?.items??[], today = new Date().toLocaleDateString('en-CA')
  const run = (fn:()=>Promise<unknown>) => void feedback.run(async()=>{try{await fn()}catch(e){throw Error(e instanceof ApiError?e.display:'Something went wrong. Try again.')}})
  return <Section title="Construction progress" sub="Completing a milestone makes the instalments linked to it due. Leave empty for a ready-to-move project.">
   {items.length?<ul>{items.map(m=><li key={m.id} className="op-actions"><strong>{m.name}</strong>{m.completedOn?<span>Completed {m.completedOn}</span>:<>
-   <span>Pending</span>{canManage&&<><input type="date" aria-label={`Completion date of ${m.name}`} max={today} value={dates[m.id]??today} onChange={e=>setDates({...dates,[m.id]:e.target.value})}/><button type="button" className="button" onClick={()=>run(()=>milestones.complete(m.id,dates[m.id]??today))}>Mark complete</button></>}</>}</li>)}</ul>:<p className="muted">No milestones.</p>}
-  {canManage&&<form className="op-actions" onSubmit={e=>{e.preventDefault();run(async()=>{await milestones.add(name.trim());setName('')})}}><input aria-label="Milestone name" placeholder="Milestone name" value={name} required maxLength={200} onChange={e=>setName(e.target.value)}/><button type="submit" className="button">Add milestone</button></form>}
+   <span>{m.progress}% done{m.plannedOn?` · planned ${m.plannedOn}`:''}</span>{m.delayed&&<strong role="status">Delayed</strong>}{canManage&&<><label>Planned<input type="date" value={m.plannedOn??''} onChange={e=>run(()=>milestones.update(m.id,{plannedOn:e.target.value||null}))}/></label><label>Progress %<input key={m.progress} type="number" min="0" max="99" step="1" defaultValue={m.progress} onBlur={e=>{const progress=Math.min(99,Math.max(0,Math.round(Number(e.target.value))));if(progress!==m.progress)run(()=>milestones.update(m.id,{progress}))}}/></label><input type="date" aria-label={`Completion date of ${m.name}`} max={today} value={dates[m.id]??today} onChange={e=>setDates({...dates,[m.id]:e.target.value})}/><button type="button" className="button" onClick={()=>run(()=>milestones.complete(m.id,dates[m.id]??today))}>Mark complete</button></>}</>}</li>)}</ul>:<p className="muted">No milestones.</p>}
+  {canManage&&<form className="op-actions" onSubmit={e=>{e.preventDefault();run(async()=>{await milestones.add(name.trim(),planned);setName('');setPlanned('')})}}><input aria-label="Milestone name" placeholder="Milestone name" value={name} required maxLength={200} onChange={e=>setName(e.target.value)}/><input type="date" aria-label="Planned date" value={planned} onChange={e=>setPlanned(e.target.value)}/><button type="submit" className="button">Add milestone</button></form>}
   <Feedback error={feedback.error}/>
  </Section>
 }
@@ -166,7 +166,10 @@ export function LiveInventoryPage({projectId,role}:{projectId:string;role:string
     <button type="button" className="button" onClick={exportUnits}><Download size={15}/> Export CSV</button>
     {canEdit&&<button type="button" className="button" onClick={()=>setUpload(true)}><Upload size={15}/> Import units</button>}
     {canEdit&&<button type="button" className="button primary" onClick={()=>setUnitDialog('new')}><Plus size={15}/> Add unit</button>}
-   </>:canManage&&<button type="button" className="button primary" onClick={()=>setProjectDialog('new')}><Plus size={15}/> New project</button>}
+   </>:<>
+    {canEdit&&<button type="button" className="button" onClick={()=>void feedback.run(async()=>{await live.exportUnits()})}><Download size={15}/> Export all units</button>}
+    {canManage&&<button type="button" className="button primary" onClick={()=>setProjectDialog('new')}><Plus size={15}/> New project</button>}
+   </>}
   </>}/>
   <Feedback error={feedback.error}/>
   <div className="business-toolbar panel">

@@ -1,7 +1,8 @@
 # Qualified count and closing-stage rules (sample workspaces)
 
-Code: `src/report-figures.ts` (qualified) and `src/domain-rules.ts` (closing stage). Signed-in records are not checked
-in the browser: the backend has to enforce the same rules.
+Code: `src/report-figures.ts` (qualified) and `src/domain-rules.ts` (closing stage, sample workspaces). Signed-in records are
+checked by the backend (`packages/domain/src/leads/stage-rules.ts`), with the same requirements for the closing stage.
+The backend also keeps Loans stages in order and takes Documents pending from the stage history.
 
 ## Qualified
 

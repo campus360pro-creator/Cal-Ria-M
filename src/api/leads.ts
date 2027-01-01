@@ -124,8 +124,8 @@ export function useLeadActions(){
   remove:(ids:string[]) => run(()=>api<Res<'leadBulkDelete'>>('POST',`${base()}/leads/delete`,{body:{leadIds:ids}})),
   /** People of this unit with the same phone or email, for the new-lead form's duplicate warning. */
   duplicates:async(v:LeadInput) => (v.phone||v.email)?(await api<Res<'leadDuplicateCheck'>>('POST',`${base()}/leads/duplicate-check`,{body:{...(v.phone?{phone:v.phone}:{}),...(v.email?{email:v.email}:{})}})).items:[],
-  move:(l:LiveLeads,pool:LeadPool,ids:string[],stage:string,outcome:string,nextAction:string,suggested:boolean) => run(()=>Promise.all(ids.map(id=>
-   api('POST',`${base()}/leads/${id}/stage`,{ifMatch:pool.byId.get(id)?.rowVersion,body:{stageId:l.stageId(stage),outcome,nextAction,mode:suggested?'suggested':'manual'}})))),
+  move:(l:LiveLeads,pool:LeadPool,ids:string[],stage:string,outcome:string,nextAction:string,suggested:boolean,approved=false) => run(()=>Promise.all(ids.map(id=>
+   api('POST',`${base()}/leads/${id}/stage`,{ifMatch:pool.byId.get(id)?.rowVersion,body:{stageId:l.stageId(stage),outcome,nextAction,mode:suggested?'suggested':'manual',...(approved?{approved}:{})}})))),
   /** Schedules a follow-up task for the lead (due date, owner defaults to the signed-in member). */
   followUp:(leadId:string,title:string,dueDate:string) => run(()=>api<Res<'taskCreate'>>('POST',`${base()}/tasks`,{body:{title,dueDate,type:'follow_up',leadId}})),
   note:(id:string,body:string) => run(()=>api('POST',`${base()}/leads/${id}/notes`,{body:{body}})),

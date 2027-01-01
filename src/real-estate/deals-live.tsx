@@ -33,6 +33,8 @@ function Ask({title,label,send,onClose,children}:{title:string;label:string;send
 type Rate = NonNullable<MoneyRules['commission']>['agent']
 const rate = (r:Rate) => !r?'not set':r.kind==='percent'?`${r.value/100}% of price`:rupees(r.value)
 
+const WEIGHTS = [['budget','Budget',35],['location','Location',25],['type','Property type',20],['bhk','BHK',4],['area','Area',4],['facing','Facing',4],['amenities','Amenities',4],['possession','Possession',4]] as const
+
 const RULES:[string,(r:MoneyRules)=>string|null][] = [
  ['Minimum booking amount',r=>r.minBookingAmountPaise===null?null:rupees(r.minBookingAmountPaise)],
  ['Unit hold duration',r=>r.holdHours===null?null:`${r.holdHours} hours`],
@@ -44,6 +46,7 @@ const RULES:[string,(r:MoneyRules)=>string|null][] = [
  ['Instalment reminder',r=>`${r.paymentReminderDays??3} days ahead${r.paymentReminderDays===null?' (standard)':''}`],
  ['Closing before full payment',r=>r.closeBeforeFullPayment===null?null:r.closeBeforeFullPayment?'Allowed':'Not allowed'],
  ['Least paid to close early',r=>r.closeBeforeFullPayment!==true?'Not applicable':r.closeMinPaidBps===null?'No minimum':`${r.closeMinPaidBps/100}% of the price`],
+ ['Matching weights',r=>r.matchWeights?WEIGHTS.map(([k,l])=>`${l} ${r.matchWeights![k]}`).join(', '):'Standard'],
  ['Commission',r=>r.commission===null?null:`Agent ${rate(r.commission.agent)}, channel partner ${rate(r.commission.partner)}, earned when the ${r.commission.payableOn==='booked'?'booking is confirmed':'deal is closed'}`],
 ]
 
@@ -77,6 +80,8 @@ function RulesDialog({live,rules,onClose}:{live:LiveDeals;rules:MoneyRules;onClo
    paymentReminderText:rules.paymentReminderText,
    closeBeforeFullPayment:value(f,'close')?value(f,'close')==='yes':null,
    closeMinPaidBps:value(f,'closeMin')?paise(value(f,'closeMin')):null,
+   // All blank keeps the standard weights.
+   matchWeights:WEIGHTS.some(([k])=>value(f,'weight_'+k))?Object.fromEntries(WEIGHTS.map(([k,,standard])=>[k,value(f,'weight_'+k)?Number(value(f,'weight_'+k)):standard])) as NonNullable<MoneyRules['matchWeights']>:null,
    commission:value(f,'payableOn')?{payableOn:value(f,'payableOn') as 'booked'|'closed',agent:readRate(f,'agent'),partner:readRate(f,'partner')}:null,
    rowVersion:rules.rowVersion,
   })
@@ -105,6 +110,10 @@ function RulesDialog({live,rules,onClose}:{live:LiveDeals;rules:MoneyRules;onClo
   </fieldset>
   <label>Close a deal before full payment<select name="close" defaultValue={rules.closeBeforeFullPayment===null?'':rules.closeBeforeFullPayment?'yes':'no'}><option value="">Not decided</option><option value="no">Not allowed</option><option value="yes">Allowed</option></select></label>
   <label>Least % paid to close early<input name="closeMin" type="number" min="0.01" max="100" step="0.01" placeholder="No minimum" defaultValue={num(rules.closeMinPaidBps,100)}/></label>
+  <fieldset><legend>Property matching weights (leave blank for the standard)</legend>
+   <p className="muted">Points each requirement is worth. 0 ignores it.</p>
+   {WEIGHTS.map(([k,label,standard])=><label key={k}>{label}<input name={'weight_'+k} type="number" min="0" max="100" step="1" placeholder={String(standard)} defaultValue={rules.matchWeights?.[k]??''}/></label>)}
+  </fieldset>
   <label>Commission is earned<select name="payableOn" defaultValue={rules.commission?.payableOn??''}><option value="">Not decided</option><option value="booked">When the booking is confirmed</option><option value="closed">When the deal is closed</option></select></label>
   {(['agent','partner'] as const).map(who=>{const now = rules.commission?.[who], name = who==='agent'?'Agent':'Channel partner'; return <fieldset key={who}><legend>{name} commission</legend>
    <label>{name} rate type<select name={who+'Kind'} defaultValue={now?.kind??'percent'}><option value="percent">Percentage of the price</option><option value="flat">Flat amount INR</option></select></label>
@@ -237,7 +246,7 @@ export function LiveBookingsPage({role,openLead}:{role:string;openLead:(id:strin
  const r = list.items.find(x=>x.id===step?.id), close = () => setStep(undefined)
  const undecided = rules?RULES.filter(([,read])=>read(rules)===null).map(([label])=>label):[]
  return <div className="business-page">
-  <Heading title="Bookings" description="Unit holds, booking payments, cancellations and refunds. Money is recorded here, not moved." actions={<button type="button" className="button" onClick={()=>navigate('quotes','accepted')}>Accepted cost sheets</button>}/>
+  <Heading title="Bookings" description="Unit holds, booking payments, cancellations and refunds. Money is recorded here, not moved." actions={<><button type="button" className="button" onClick={()=>navigate('estate','reservations~reports')}>Reports</button><button type="button" className="button" onClick={()=>navigate('quotes','accepted')}>Accepted cost sheets</button></>}/>
   {undecided.length>0&&<p className="business-warning" role="note">Not decided yet: {undecided.join(', ')}. Steps that need these are blocked.</p>}
   <MoneyRulesSection live={live} owns={owns}/>
   <div className="business-toolbar panel"><select aria-label="Filter by status" value={status} onChange={e=>setStatus(e.target.value)}><option value="">All statuses</option>{Object.entries(STATUS).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>
@@ -251,11 +260,12 @@ export function LiveBookingsPage({role,openLead}:{role:string;openLead:(id:strin
   {r&&step?.step==='transfer'&&<TransferDialog live={live} r={r} onClose={close}/>}
   {r&&step?.step==='commission'&&<CommissionDialog live={live} r={r} onClose={close}/>}
   {r&&step?.step==='schedule'&&<Schedule live={live} r={r} onClose={close}/>}
-  {r&&step?.step==='pay'&&<Ask title="Record payment received" label="Record payment" onClose={close} send={f=>live.pay(r,{amountPaise:paise(value(f,'amount')),paidOn:value(f,'paidOn'),method:value(f,'method') as 'upi',reference:value(f,'reference')||null})}>
+  {r&&step?.step==='pay'&&<Ask title="Record payment received" label="Record payment" onClose={close} send={f=>live.pay(r,{amountPaise:paise(value(f,'amount')),paidOn:value(f,'paidOn'),method:value(f,'method') as 'upi',reference:value(f,'reference')||null,allowDuplicate:f.get('second')==='on'||undefined})}>
    <label>Amount INR<input name="amount" type="number" min="0.01" step="0.01" max={(r.pricePaise-r.paidPaise)/100} required/></label>
    <label>Received on<input name="paidOn" type="date" defaultValue={today()} max={today()} required/></label>
    <label>Method<select name="method">{METHODS.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
    <label>Reference<input name="reference" maxLength={200}/></label>
+   <label><input type="checkbox" name="second"/> This is a second payment of the same amount, date and method</label>
   </Ask>}
   {r&&step?.step==='cancellation'&&<Ask title="Request cancellation" label="Send for approval" onClose={close} send={f=>live.requestCancel(r,value(f,'reason'))}><label>Reason<textarea name="reason" required maxLength={2000}/></label></Ask>}
   {r&&step?.step==='decide'&&<Ask title="Review cancellation" label="Save decision" onClose={close} send={f=>{
@@ -277,14 +287,19 @@ export function LiveBookingsPage({role,openLead}:{role:string;openLead:(id:strin
  </div>
 }
 
+const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
+const clock = (m:number|null) => m===null?'':`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`
+const minutes = (v:string) => Number(v.slice(0,2))*60+Number(v.slice(3,5))
+const availability = (a:{workDays:number[]|null;dayStartMinute:number|null;dayEndMinute:number|null;maxVisitsPerDay:number|null}) => [a.workDays?.map(i=>DAYS[i]).join(' '),a.dayStartMinute===null?'':`${clock(a.dayStartMinute)}–${clock(a.dayEndMinute)}`,a.maxVisitsPerDay?`up to ${a.maxVisitsPerDay} a day`:''].filter(Boolean).join(', ')||'Any time'
+
 export function LiveAgentsPage({role}:{role:string}){
- const [from,setFrom] = useState('')
+ const [from,setFrom] = useState(''),[hours,setHours] = useState('')
  const live = useLiveDeals(), feedback = useFeedback()
  if(!live) return null
  const owns = /owner|admin/i.test(role), manages = /owner|admin|manager/i.test(role)
  const items = live.agents.data?.items??[], rules = live.rules.data
  const run = (fn:()=>Promise<unknown>) => void feedback.run(()=>tell(fn))
- const source = items.find(a=>a.userId===from)
+ const source = items.find(a=>a.userId===from), timed = items.find(a=>a.userId===hours)
  return <div className="business-page">
   <Heading title="Agents & team" description="Choose who takes new enquiries and hand leads over. Add people under Team settings."/>
   <Section title="New enquiry assignment" sub="Used when an enquiry is saved without an owner.">
@@ -295,14 +310,25 @@ export function LiveAgentsPage({role}:{role:string}){
   </Section>
   <Feedback error={feedback.error}/>
   <Section title="Team">
-   {live.agents.error?<Empty text={message(live.agents.error)}/>:live.agents.isPending?<p className="muted">Loading team…</p>:<div className="table-wrap"><table><thead><tr><th>Member</th><th>Role</th><th>Takes new enquiries</th><th>Localities</th><th>Open enquiries</th><th>Upcoming visits</th><th>Actions</th></tr></thead><tbody>{items.map(a=>
+   {live.agents.error?<Empty text={message(live.agents.error)}/>:live.agents.isPending?<p className="muted">Loading team…</p>:<div className="table-wrap"><table><thead><tr><th>Member</th><th>Role</th><th>Takes new enquiries</th><th>Localities</th><th>Open enquiries</th><th>Upcoming visits</th><th>Visit availability</th><th>Actions</th></tr></thead><tbody>{items.map(a=>
     <tr key={a.userId}><td>{a.name}<small> · {a.email}</small></td><td>{a.roleKey}</td>
      <td><input type="checkbox" aria-label={`${a.name} takes new enquiries`} key={a.rowVersion} defaultChecked={a.takesEnquiries} disabled={!owns} onChange={e=>run(()=>live.saveAgent(a.userId,{takesEnquiries:e.target.checked,localities:a.localities,rowVersion:a.rowVersion}))}/></td>
      <td><input aria-label={`${a.name} localities`} key={a.rowVersion} defaultValue={a.localities.join(', ')} disabled={!owns} placeholder="Comma separated" onBlur={e=>{const localities=e.target.value.split(',').map(x=>x.trim()).filter(Boolean);if(localities.join()!==a.localities.join())run(()=>live.saveAgent(a.userId,{takesEnquiries:a.takesEnquiries,localities,rowVersion:a.rowVersion}))}}/></td>
      <td>{a.openLeads}</td><td>{a.upcomingVisits}</td>
+     <td><small>{availability(a)}</small>{' '}{owns&&<button type="button" className="text-link" onClick={()=>setHours(a.userId)}>Set</button>}</td>
      <td>{manages&&a.openLeads>0&&items.length>1&&<button type="button" className="button" onClick={()=>setFrom(a.userId)}>Reassign</button>}</td></tr>)}</tbody></table></div>}
   </Section>
   <Payouts owns={owns}/>
+  {timed&&<Ask title={`When ${timed.name} takes visits`} label="Save availability" onClose={()=>setHours('')} send={f=>{
+    const days = f.getAll('day').map(Number), start = value(f,'start'), end = value(f,'end')
+    return live.saveAgent(timed.userId,{takesEnquiries:timed.takesEnquiries,localities:timed.localities,rowVersion:timed.rowVersion,workDays:days.length?days:null,dayStartMinute:start?minutes(start):null,dayEndMinute:end?minutes(end):null,maxVisitsPerDay:value(f,'most')?Number(value(f,'most')):null})
+   }}>
+   <p className="muted">Leave everything empty for no limit.</p>
+   <fieldset><legend>Days</legend>{DAYS.map((label,i)=><label key={label}><input type="checkbox" name="day" value={i} defaultChecked={timed.workDays?.includes(i)}/> {label}</label>)}</fieldset>
+   <label>From<input name="start" type="time" defaultValue={clock(timed.dayStartMinute)}/></label>
+   <label>Until<input name="end" type="time" defaultValue={clock(timed.dayEndMinute)}/></label>
+   <label>Most visits in a day<input name="most" type="number" min="1" max="50" step="1" defaultValue={timed.maxVisitsPerDay??''}/></label>
+  </Ask>}
   {source&&<Ask title={`Reassign ${source.name}'s open enquiries`} label="Reassign" onClose={()=>setFrom('')} send={f=>live.reassign(source.userId,value(f,'to'))}>
    <p>{source.openLeads} open enquiries move. Site visits keep their agent.</p>
    <label>Move to<select name="to" required>{items.filter(a=>a.userId!==source.userId).map(a=><option key={a.userId} value={a.userId}>{a.name}</option>)}</select></label>
@@ -312,15 +338,16 @@ export function LiveAgentsPage({role}:{role:string}){
 
 function Payouts({owns}:{owns:boolean}){
  const reports = useEstateReports({team:true})
- const [paying,setPaying] = useState<Commission>()
+ const [paying,setPaying] = useState<Commission>(), feedback = useFeedback()
  const rows = reports.commissions.data?.items??[]
  return <>
-  <Section title="Commissions" sub="Record one from a confirmed booking. Payouts are recorded here; no money is moved.">
+  <Section title="Commissions" sub="Record one from a confirmed booking, approve it, then record the payout. No money is moved.">
+   <Feedback error={feedback.error}/>
    {reports.commissions.error?<Empty text={message(reports.commissions.error)}/>:reports.commissions.isPending?<p className="muted">Loading commissions…</p>:!rows.length?<p className="muted">No commissions recorded.</p>
     :<div className="table-wrap"><table><thead><tr><th>Payee</th><th>Property</th><th>Customer</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead><tbody>{rows.map(c=><tr key={c.id}>
      <td>{c.payeeName}<small> · {c.payeeKind==='agent'?'Agent':'Channel partner'}</small></td><td>{c.propertyName}</td><td>{c.leadName}</td><td>{rupees(c.amountPaise)}</td>
-     <td>{c.status==='due'?'Due':c.status==='paid'?`Paid ${c.paidOn} · ${c.reference}`:'Void: sale cancelled'}</td>
-     <td>{owns&&c.status==='due'&&<button type="button" className="button" onClick={()=>setPaying(c)}>Record payout</button>}</td></tr>)}</tbody></table></div>}
+     <td>{c.status==='due'?'Waiting for approval':c.status==='approved'?`Approved by ${c.approvedBy??'a former member'}, not paid`:c.status==='paid'?`Paid ${c.paidOn} · ${c.reference}`:'Void: sale cancelled'}</td>
+     <td>{owns&&c.status==='due'&&<button type="button" className="button" onClick={()=>void feedback.run(()=>tell(()=>reports.approve(c.id)))}>Approve</button>}{owns&&c.status==='approved'&&<button type="button" className="button" onClick={()=>setPaying(c)}>Record payout</button>}</td></tr>)}</tbody></table></div>}
   </Section>
   {paying&&<Ask title={`Payout to ${paying.payeeName}`} label="Record payout" onClose={()=>setPaying(undefined)} send={f=>reports.pay(paying.id,{paidOn:value(f,'paidOn'),reference:value(f,'reference')})}>
    <p>{rupees(paying.amountPaise)} for {paying.propertyName}.</p>
