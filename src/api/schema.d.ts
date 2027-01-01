@@ -3319,7 +3319,7 @@ export interface paths {
         put?: never;
         /**
          * Prepare a test call in the browser
-         * @description Freezes the setup and knowledge for this call and returns what the browser sends the voice engine first. No customer record is involved. Billing by the engine starts when the call connects. Up to 20 in 10 minutes per member. 503 when the engine is not configured.
+         * @description Freezes the setup and knowledge for this call. No customer record is involved. Billing by the engine starts when the call connects. Up to 20 in 10 minutes per member. 503 when the engine is not configured.
          */
         post: operations["voiceTestCallStart"];
         delete?: never;
@@ -3328,20 +3328,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/business-units/{unitId}/voice/test-calls/{callId}/orgs/crm/workspaces/crm/apps/agent/url": {
+    "/v1/business-units/{unitId}/voice/test-calls/{callId}/connect": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Single-use address of the voice session
-         * @description Called by Sarvam's browser SDK, which fixes the end of this path. Only for the member who prepared the call, once, within 5 minutes; otherwise 409. The engine's API key stays on the server.
+         * @description An address at Google with a token for one session, which also fixes the instructions of the agent. Only for the member who prepared the call, once, within 5 minutes; otherwise 409. The API key and the instructions stay on the server.
          */
-        get: operations["voiceTestCallConnect"];
+        post: operations["voiceTestCallConnect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/voice/test-calls/{callId}/phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Check a phone number given during a call
+         * @description Says whether the number is a real-looking one and whether the workspace already has it. Says nothing about whose it is. Only for the member who made the call.
+         */
+        post: operations["voiceTestCallPhone"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4869,6 +4889,10 @@ export interface operations {
                             city: string | null;
                             /** @enum {string} */
                             verificationStatus: "unverified" | "verified" | "failed";
+                            doNotDisturb: boolean;
+                            /** @enum {string} */
+                            consent: "unknown" | "given" | "refused";
+                            consentAt: string | null;
                             ownerUserId: string | null;
                             accountId: string | null;
                             relation: string | null;
@@ -4916,6 +4940,9 @@ export interface operations {
             content: {
                 "application/json": {
                     name: string;
+                    doNotDisturb?: boolean;
+                    /** @enum {string} */
+                    consent?: "unknown" | "given" | "refused";
                     email?: string | null;
                     phone?: string | null;
                     alternatePhone?: string | null;
@@ -4948,6 +4975,10 @@ export interface operations {
                         city: string | null;
                         /** @enum {string} */
                         verificationStatus: "unverified" | "verified" | "failed";
+                        doNotDisturb: boolean;
+                        /** @enum {string} */
+                        consent: "unknown" | "given" | "refused";
+                        consentAt: string | null;
                         ownerUserId: string | null;
                         accountId: string | null;
                         relation: string | null;
@@ -5007,6 +5038,10 @@ export interface operations {
                         city: string | null;
                         /** @enum {string} */
                         verificationStatus: "unverified" | "verified" | "failed";
+                        doNotDisturb: boolean;
+                        /** @enum {string} */
+                        consent: "unknown" | "given" | "refused";
+                        consentAt: string | null;
                         ownerUserId: string | null;
                         accountId: string | null;
                         relation: string | null;
@@ -5092,6 +5127,9 @@ export interface operations {
             content: {
                 "application/json": {
                     name?: string;
+                    doNotDisturb?: boolean;
+                    /** @enum {string} */
+                    consent?: "unknown" | "given" | "refused";
                     email?: string | null;
                     phone?: string | null;
                     alternatePhone?: string | null;
@@ -5124,6 +5162,10 @@ export interface operations {
                         city: string | null;
                         /** @enum {string} */
                         verificationStatus: "unverified" | "verified" | "failed";
+                        doNotDisturb: boolean;
+                        /** @enum {string} */
+                        consent: "unknown" | "given" | "refused";
+                        consentAt: string | null;
                         ownerUserId: string | null;
                         accountId: string | null;
                         relation: string | null;
@@ -5572,6 +5614,9 @@ export interface operations {
                                 name: string;
                                 email: string | null;
                                 phone: string | null;
+                                doNotDisturb: boolean;
+                                /** @enum {string} */
+                                consent: "unknown" | "given" | "refused";
                             };
                             accountId: string | null;
                             /** Format: uuid */
@@ -5678,6 +5723,9 @@ export interface operations {
                             name: string;
                             email: string | null;
                             phone: string | null;
+                            doNotDisturb: boolean;
+                            /** @enum {string} */
+                            consent: "unknown" | "given" | "refused";
                         };
                         accountId: string | null;
                         /** Format: uuid */
@@ -5805,6 +5853,9 @@ export interface operations {
                             name: string;
                             email: string | null;
                             phone: string | null;
+                            doNotDisturb: boolean;
+                            /** @enum {string} */
+                            consent: "unknown" | "given" | "refused";
                         };
                         accountId: string | null;
                         /** Format: uuid */
@@ -5984,6 +6035,9 @@ export interface operations {
                             name: string;
                             email: string | null;
                             phone: string | null;
+                            doNotDisturb: boolean;
+                            /** @enum {string} */
+                            consent: "unknown" | "given" | "refused";
                         };
                         accountId: string | null;
                         /** Format: uuid */
@@ -6079,6 +6133,9 @@ export interface operations {
                             name: string;
                             email: string | null;
                             phone: string | null;
+                            doNotDisturb: boolean;
+                            /** @enum {string} */
+                            consent: "unknown" | "given" | "refused";
                         };
                         accountId: string | null;
                         /** Format: uuid */
@@ -6273,6 +6330,9 @@ export interface operations {
                             name: string;
                             email: string | null;
                             phone: string | null;
+                            doNotDisturb: boolean;
+                            /** @enum {string} */
+                            consent: "unknown" | "given" | "refused";
                         };
                         accountId: string | null;
                         /** Format: uuid */
@@ -18833,7 +18893,7 @@ export interface operations {
                             maxMinutes: number;
                         };
                         /** @enum {string} */
-                        engine: "ready" | "no_key" | "no_agent";
+                        engine: "ready" | "no_key";
                         readerReady: boolean;
                         knowledgeChars: number;
                         knowledgeLimit: number;
@@ -19141,6 +19201,38 @@ export interface operations {
                             metrics: {
                                 replyMs: number[];
                                 interruptions: number;
+                                emotions?: {
+                                    atMs: number;
+                                    /** @enum {string} */
+                                    emotion: "happy" | "excited" | "calm" | "neutral" | "interested" | "confused" | "hesitant" | "sad" | "disappointed" | "frustrated" | "angry" | "anxious" | "impatient" | "sarcastic" | "appreciative" | "unclear";
+                                    /** @enum {string} */
+                                    sentiment: "positive" | "neutral" | "negative" | "mixed";
+                                    /** @enum {string} */
+                                    intensity: "low" | "medium" | "high";
+                                    confidence: number;
+                                    /** @enum {string} */
+                                    interest: "low" | "medium" | "high" | "unknown";
+                                    /** @enum {string} */
+                                    cue: "words" | "voice" | "both";
+                                    reason: string;
+                                    previous: ("happy" | "excited" | "calm" | "neutral" | "interested" | "confused" | "hesitant" | "sad" | "disappointed" | "frustrated" | "angry" | "anxious" | "impatient" | "sarcastic" | "appreciative" | "unclear") | null;
+                                    changed: boolean;
+                                }[];
+                                usage?: {
+                                    textIn: number;
+                                    audioIn: number;
+                                    cachedTextIn: number;
+                                    cachedAudioIn: number;
+                                    textOut: number;
+                                    audioOut: number;
+                                };
+                                phones?: {
+                                    atMs: number;
+                                    number: string;
+                                    /** @enum {string} */
+                                    result: "ok" | "invalid" | "already_saved";
+                                    doNotDisturb: boolean;
+                                }[];
                             } | null;
                             review: {
                                 summary: string;
@@ -19152,6 +19244,10 @@ export interface operations {
                                 }[];
                                 unanswered: string[];
                                 unsupported: string[];
+                                objections?: string[];
+                                /** @enum {string} */
+                                frustration?: "none" | "handled" | "not_handled";
+                                outcome?: string;
                             } | null;
                             transcript: {
                                 /** @enum {string} */
@@ -19219,6 +19315,38 @@ export interface operations {
                             metrics: {
                                 replyMs: number[];
                                 interruptions: number;
+                                emotions?: {
+                                    atMs: number;
+                                    /** @enum {string} */
+                                    emotion: "happy" | "excited" | "calm" | "neutral" | "interested" | "confused" | "hesitant" | "sad" | "disappointed" | "frustrated" | "angry" | "anxious" | "impatient" | "sarcastic" | "appreciative" | "unclear";
+                                    /** @enum {string} */
+                                    sentiment: "positive" | "neutral" | "negative" | "mixed";
+                                    /** @enum {string} */
+                                    intensity: "low" | "medium" | "high";
+                                    confidence: number;
+                                    /** @enum {string} */
+                                    interest: "low" | "medium" | "high" | "unknown";
+                                    /** @enum {string} */
+                                    cue: "words" | "voice" | "both";
+                                    reason: string;
+                                    previous: ("happy" | "excited" | "calm" | "neutral" | "interested" | "confused" | "hesitant" | "sad" | "disappointed" | "frustrated" | "angry" | "anxious" | "impatient" | "sarcastic" | "appreciative" | "unclear") | null;
+                                    changed: boolean;
+                                }[];
+                                usage?: {
+                                    textIn: number;
+                                    audioIn: number;
+                                    cachedTextIn: number;
+                                    cachedAudioIn: number;
+                                    textOut: number;
+                                    audioOut: number;
+                                };
+                                phones?: {
+                                    atMs: number;
+                                    number: string;
+                                    /** @enum {string} */
+                                    result: "ok" | "invalid" | "already_saved";
+                                    doNotDisturb: boolean;
+                                }[];
                             } | null;
                             review: {
                                 summary: string;
@@ -19230,6 +19358,10 @@ export interface operations {
                                 }[];
                                 unanswered: string[];
                                 unsupported: string[];
+                                objections?: string[];
+                                /** @enum {string} */
+                                frustration?: "none" | "handled" | "not_handled";
+                                outcome?: string;
                             } | null;
                             transcript: {
                                 /** @enum {string} */
@@ -19237,14 +19369,6 @@ export interface operations {
                                 text: string;
                                 atMs: number;
                             }[];
-                        };
-                        start: {
-                            greeting: string;
-                            /** @enum {string} */
-                            language: "Telugu" | "Hindi" | "English";
-                            variables: {
-                                [key: string]: string;
-                            };
                         };
                         maxMinutes: number;
                     };
@@ -19286,7 +19410,54 @@ export interface operations {
                     "application/json": {
                         /** Format: uri */
                         url: string;
-                        reference_id: string;
+                        model: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    voiceTestCallPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                callId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    number: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        result: "ok" | "invalid" | "already_saved";
+                        number: string | null;
+                        doNotDisturb: boolean;
                     };
                 };
             };
@@ -19331,6 +19502,38 @@ export interface operations {
                     metrics: {
                         replyMs: number[];
                         interruptions: number;
+                        emotions?: {
+                            atMs: number;
+                            /** @enum {string} */
+                            emotion: "happy" | "excited" | "calm" | "neutral" | "interested" | "confused" | "hesitant" | "sad" | "disappointed" | "frustrated" | "angry" | "anxious" | "impatient" | "sarcastic" | "appreciative" | "unclear";
+                            /** @enum {string} */
+                            sentiment: "positive" | "neutral" | "negative" | "mixed";
+                            /** @enum {string} */
+                            intensity: "low" | "medium" | "high";
+                            confidence: number;
+                            /** @enum {string} */
+                            interest: "low" | "medium" | "high" | "unknown";
+                            /** @enum {string} */
+                            cue: "words" | "voice" | "both";
+                            reason: string;
+                            previous: ("happy" | "excited" | "calm" | "neutral" | "interested" | "confused" | "hesitant" | "sad" | "disappointed" | "frustrated" | "angry" | "anxious" | "impatient" | "sarcastic" | "appreciative" | "unclear") | null;
+                            changed: boolean;
+                        }[];
+                        usage?: {
+                            textIn: number;
+                            audioIn: number;
+                            cachedTextIn: number;
+                            cachedAudioIn: number;
+                            textOut: number;
+                            audioOut: number;
+                        };
+                        phones?: {
+                            atMs: number;
+                            number: string;
+                            /** @enum {string} */
+                            result: "ok" | "invalid" | "already_saved";
+                            doNotDisturb: boolean;
+                        }[];
                     };
                 };
             };
@@ -19357,6 +19560,38 @@ export interface operations {
                         metrics: {
                             replyMs: number[];
                             interruptions: number;
+                            emotions?: {
+                                atMs: number;
+                                /** @enum {string} */
+                                emotion: "happy" | "excited" | "calm" | "neutral" | "interested" | "confused" | "hesitant" | "sad" | "disappointed" | "frustrated" | "angry" | "anxious" | "impatient" | "sarcastic" | "appreciative" | "unclear";
+                                /** @enum {string} */
+                                sentiment: "positive" | "neutral" | "negative" | "mixed";
+                                /** @enum {string} */
+                                intensity: "low" | "medium" | "high";
+                                confidence: number;
+                                /** @enum {string} */
+                                interest: "low" | "medium" | "high" | "unknown";
+                                /** @enum {string} */
+                                cue: "words" | "voice" | "both";
+                                reason: string;
+                                previous: ("happy" | "excited" | "calm" | "neutral" | "interested" | "confused" | "hesitant" | "sad" | "disappointed" | "frustrated" | "angry" | "anxious" | "impatient" | "sarcastic" | "appreciative" | "unclear") | null;
+                                changed: boolean;
+                            }[];
+                            usage?: {
+                                textIn: number;
+                                audioIn: number;
+                                cachedTextIn: number;
+                                cachedAudioIn: number;
+                                textOut: number;
+                                audioOut: number;
+                            };
+                            phones?: {
+                                atMs: number;
+                                number: string;
+                                /** @enum {string} */
+                                result: "ok" | "invalid" | "already_saved";
+                                doNotDisturb: boolean;
+                            }[];
                         } | null;
                         review: {
                             summary: string;
@@ -19368,6 +19603,10 @@ export interface operations {
                             }[];
                             unanswered: string[];
                             unsupported: string[];
+                            objections?: string[];
+                            /** @enum {string} */
+                            frustration?: "none" | "handled" | "not_handled";
+                            outcome?: string;
                         } | null;
                         transcript: {
                             /** @enum {string} */
@@ -19553,6 +19792,38 @@ export interface operations {
                         metrics: {
                             replyMs: number[];
                             interruptions: number;
+                            emotions?: {
+                                atMs: number;
+                                /** @enum {string} */
+                                emotion: "happy" | "excited" | "calm" | "neutral" | "interested" | "confused" | "hesitant" | "sad" | "disappointed" | "frustrated" | "angry" | "anxious" | "impatient" | "sarcastic" | "appreciative" | "unclear";
+                                /** @enum {string} */
+                                sentiment: "positive" | "neutral" | "negative" | "mixed";
+                                /** @enum {string} */
+                                intensity: "low" | "medium" | "high";
+                                confidence: number;
+                                /** @enum {string} */
+                                interest: "low" | "medium" | "high" | "unknown";
+                                /** @enum {string} */
+                                cue: "words" | "voice" | "both";
+                                reason: string;
+                                previous: ("happy" | "excited" | "calm" | "neutral" | "interested" | "confused" | "hesitant" | "sad" | "disappointed" | "frustrated" | "angry" | "anxious" | "impatient" | "sarcastic" | "appreciative" | "unclear") | null;
+                                changed: boolean;
+                            }[];
+                            usage?: {
+                                textIn: number;
+                                audioIn: number;
+                                cachedTextIn: number;
+                                cachedAudioIn: number;
+                                textOut: number;
+                                audioOut: number;
+                            };
+                            phones?: {
+                                atMs: number;
+                                number: string;
+                                /** @enum {string} */
+                                result: "ok" | "invalid" | "already_saved";
+                                doNotDisturb: boolean;
+                            }[];
                         } | null;
                         review: {
                             summary: string;
@@ -19564,6 +19835,10 @@ export interface operations {
                             }[];
                             unanswered: string[];
                             unsupported: string[];
+                            objections?: string[];
+                            /** @enum {string} */
+                            frustration?: "none" | "handled" | "not_handled";
+                            outcome?: string;
                         } | null;
                         transcript: {
                             /** @enum {string} */

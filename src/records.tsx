@@ -370,6 +370,7 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
  const kindLabel:Record<Entry['kind'],string>={note:'Note',call:'Call',followup:'Follow-up',quote:'Quote',visit:'Visit',doc:'Document',update:'Update'}
  /** Live records have no calling yet: dial on this device and keep what was said as a note. */
  const call=()=>{
+  if(record.noContact){notify('This person asked not to be contacted. Do not call or message them.');return}
   if(!liveLeads){navigate('telecalling','call-'+id);return}
   if(!record.phone){notify('Add a phone number to this record first');return}
   window.location.href='tel:'+record.phone.replace(/[^+0-9]/g,'');setTab('Timeline');setNote(text=>text||'Call: ')
@@ -385,7 +386,7 @@ export function RecordDetail({id,onClose,onEdit,onAI,onFavourite,favourite}:{id:
   <button className="text-link detail-back" onClick={onClose}><ArrowLeft size={15}/> Back to {plural(t.lead.toLowerCase())}</button>
   <header className="customer-header">
    <BoardAvatar initials={initials} size="lg" color="blue"/>
-   <div className="customer-identity"><h1>{record.name}</h1><p>{[record.company||t.lead,record.stage].join(' · ')}</p><div className="customer-contact">{record.email&&<a href={'mailto:'+record.email}>{record.email}</a>}{record.phone&&<a href={'tel:'+record.phone}>{record.phone}</a>}</div></div>
+   <div className="customer-identity"><h1>{record.name}</h1><p>{[record.company||t.lead,record.stage].join(' · ')}</p><div className="customer-contact">{record.noContact&&<strong role="note">Do not disturb</strong>}{record.email&&!record.noContact&&<a href={'mailto:'+record.email}>{record.email}</a>}{record.phone&&record.noContact&&<span>{record.phone}</span>}{record.phone&&!record.noContact&&<a href={'tel:'+record.phone}>{record.phone}</a>}</div></div>
    <div className="page-actions">
     <Button variant="secondary" leadingIcon={RiPhoneLine} disabled={role==='Viewer'} onClick={call}>Call</Button>
     <Button variant="secondary" iconOnly leadingIcon={RiStarLine} aria-label={favourite?'Remove favourite':'Add favourite'} aria-pressed={favourite} onClick={onFavourite}/>

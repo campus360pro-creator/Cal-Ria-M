@@ -7,6 +7,7 @@ import {Input} from '@/components/base/input/input'
 import {Switch} from '@/components/base/switch/switch'
 import type {KnowledgeInput,Voice,VoiceKnowledge} from '../api/voice'
 import {Empty,Feedback,Section,useFeedback} from './ui'
+import {PropertyContext} from './voice-context'
 
 const FILES='.pdf,.docx,.xlsx,.csv,.txt,.md,.png,.jpg,.jpeg,.webp',MAX_BYTES=10*1024*1024
 const number=(n:number)=>n.toLocaleString('en-IN')
@@ -45,13 +46,14 @@ export function KnowledgeTab({voice,draft,setDraft,notify}:{voice:Voice;draft:Kn
  </div></Section>
  return <div className="flex flex-col gap-4">
   <Feedback error={feedback.error} busy={false}/>
-  {voice.canEdit&&<Section title="Add knowledge" sub="PDF, Word, Excel, CSV, text files or photos. You check the text before the agent uses it."><div className="business-form">
+  {voice.canEdit&&<Section title="Add context" sub="Property sites, your projects, PDF, Word, Excel, CSV, text files or photos. You check the text before the agent uses it."><div className="business-form">
    <input ref={picker} type="file" accept={FILES} className="sr-only" aria-label="Knowledge file" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void read(file)}}/>
    <div className="flex flex-wrap gap-2"><Button leadingIcon={RiUploadCloud2Line} disabled={feedback.busy} onClick={()=>picker.current?.click()}>Upload a file</Button><Button variant="secondary" leadingIcon={RiAddLine} disabled={feedback.busy} onClick={()=>setDraft(blankKnowledge())}>Write it yourself</Button></div>
    {reading&&<p role="status">Reading {reading}…</p>}
+   <PropertyContext voice={voice} setDraft={setDraft}/>
    <p className="muted">Leave out customers’ personal details. Photos and scanned pages are read by an AI service; the files themselves are not kept.</p>
   </div></Section>}
-  <Section title="What the agent knows" sub={`${number(used)} of ${number(limit)} characters in use. Only sources that are switched on are used.`}>
+  <Section title="What the agent knows now" sub={`${number(used)} of ${number(limit)} characters in use. Only sources that are switched on are used.`}>
    {!voice.knowledge.length?<Empty text="Nothing yet. Start with prices, timings, delivery and the questions people ask most."/>:
    <ul className="call-list">{voice.knowledge.map(k=><li key={k.id}><div><strong>{k.title}</strong><small>{[k.fileName,`${number(k.text.length)} characters`].filter(Boolean).join(' · ')}</small></div>
     {voice.canEdit?<Switch isSelected={k.inUse} isDisabled={feedback.busy} aria-label={`Use ${k.title}`} onChange={on=>void toggle(k,on)}>{k.inUse?'In use':'Off'}</Switch>:<Chip color={k.inUse?'lime':'neutral'}>{k.inUse?'In use':'Off'}</Chip>}

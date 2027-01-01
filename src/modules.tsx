@@ -97,7 +97,7 @@ function fieldSetup(collection: string, owners: string[], data: OpsData): Field[
   const date = (label: string) => required("date", label, "date");
   const amount = (label: string) => required("amount", label, "number");
   switch (collection) {
-    case "contacts": return [{ key: "email", label: "Email", kind: "email" }, prop("phone", "Phone"), prop("company", "Company", (data.companies || []).map(item => item.title)), owner, prop("relation", "Relationship"), { key: "notes", label: "Notes", kind: "textarea" }];
+    case "contacts": return [{ key: "email", label: "Email", kind: "email" }, prop("phone", "Phone"), prop("dnd", "Do not disturb", ["No", "Yes"]), prop("consent", "Consent to contact", ["Not asked", "Agreed", "Refused"]), prop("company", "Company", (data.companies || []).map(item => item.title)), owner, prop("relation", "Relationship"), { key: "notes", label: "Notes", kind: "textarea" }];
     case "companies": return [prop("sector", "Sector"), prop("city", "City"), owner, status(["Active", "Prospect", "Archived"]), prop("website", "Website"), { key: "notes", label: "Notes", kind: "textarea" }];
     case "tasks": return [prop("kind", "Type", ["Follow-up", "Appointment", "Task"]), date("Due date"), owner, prop("priority", "Priority", ["Normal", "High", "Low"]), status(["Open", "Done"]), prop("reminder", "Reminder", ["On due date", "30 minutes before", "1 day before", "None"]), prop("recurrence", "Recurrence", ["Once", "Daily", "Weekly", "Monthly"]), { key: "notes", label: "Notes", kind: "textarea" }];
     case "catalog": return [prop("category", "Category", ["Product", "Service", "Package"]), amount("Price (₹)"), status(["Available", "Limited", "Unavailable"]), { key: "attributes", label: "Custom attributes", kind: "textarea" }];
@@ -223,6 +223,8 @@ function Calendar({ rows, view, create, move, onRange }: { rows: LocalRecord[]; 
   </div>;
 }
 
+const mayNot = (row: LocalRecord) => row.dnd === "Yes" || row.consent === "Refused";
+
 function Detail({ collection, row, data, people, owners, customFields, close, edit, openLead }: {
   collection: string; row: LocalRecord; data: OpsData; people: Person[]; owners: string[]; customFields: Field[];
   close: () => void; edit?: () => void; openLead: (id: string) => void;
@@ -239,7 +241,8 @@ function Detail({ collection, row, data, people, owners, customFields, close, ed
     <div className="op-print-region">
       {printable && <p className="op-muted">Local preview · {collection === "payments" ? "Simulated payment receipt" : row.title}</p>}
       {customer && <button className="op-inline" onClick={() => { close(); openLead(customer.id); }}>{customer.name}<ArrowRight size={14}/></button>}
-      {collection==="contacts"&&<button className="op-button" onClick={()=>{close();window.location.hash=customer?"telecalling/call-"+customer.id:"telecalling"}}><Phone size={14}/> {customer?"Simulate customer call":"Open calling workspace"}</button>}
+      {collection==="contacts"&&mayNot(row)&&<p className="business-warning" role="note">This person asked not to be contacted. Do not call or message them.</p>}
+      {collection==="contacts"&&!mayNot(row)&&<button className="op-button" onClick={()=>{close();window.location.hash=customer?"telecalling/call-"+customer.id:"telecalling"}}><Phone size={14}/> {customer?"Simulate customer call":"Open calling workspace"}</button>}
       <dl className="op-detail-fields">{[...fieldSetup(collection, owners, data), ...(collection === "contacts" ? customFields : [])].map(field => <div key={field.key}><dt>{field.label}</dt><dd>{field.key === "date" ? formatDay(row.date) : field.key === "amount" ? rupees(Number(row.amount)) : row[field.key] || "—"}</dd></div>)}
       {collection === "payments" && <div><dt>Booking</dt><dd>{data.bookings.find(item => item.id === row.booking)?.title || "—"}</dd></div>}</dl>
       {collection === "quotes" && <>

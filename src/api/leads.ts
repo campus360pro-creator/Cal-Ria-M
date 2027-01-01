@@ -20,7 +20,7 @@ export const LEAD_SORTS:Record<string,string> = {created:'createdAt',value:'valu
 /** An API lead in the shape the existing lead screens render. Demo-only scores have no backend yet and stay neutral. */
 function toLead(a:ApiLead, sourceName:Map<string,string>, ownerName:(id:string|null)=>string):Lead{
  return {
-  id:a.id, name:a.contact.name, company:a.title??'', email:a.contact.email??'', phone:a.contact.phone??'',
+  id:a.id, name:a.contact.name, company:a.title??'', email:a.contact.email??'', phone:a.contact.phone??'', noContact:a.contact.doNotDisturb||a.contact.consent==='refused',
   stage:a.stage.name, owner:ownerName(a.ownerUserId), source:(a.sourceId&&sourceName.get(a.sourceId))||'—',
   value:a.valuePaise/100, intent:0, risk:0, verified:false, created:a.createdAt, tags:a.tags,
   custom:a.nextAction?{'next-action':a.nextAction}:{}, activity:[],
