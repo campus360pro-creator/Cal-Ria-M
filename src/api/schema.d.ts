@@ -144,6 +144,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/invitations/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What an invitation link is for
+         * @description Public. Takes the token from the emailed link and returns the invited address, the workspace, the role and whether the person creates an account, signs in or chooses a password. 404 for an unknown link; 409 once it is used, withdrawn or expired. 20 tries per address per 15 minutes (429).
+         */
+        post: operations["invitationOpen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join the workspace from an invitation link
+         * @description Public. Creates the account (`name` and `password`), or checks the password of an existing account with a verified email (400 when wrong), or sets a new password for an address that was never verified; then adds the membership with the invited role, sets the cookie and returns the session. 404, 409 and 429 as for invitationOpen, plus 5 tries per invitation per 15 minutes. Audits member.invite_accept.
+         */
+        post: operations["invitationAccept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email a password reset link
+         * @description Public. Always answers ok, whether or not the address has an account. The link works once and expires in 60 minutes; a newer one replaces it. 3 requests per address and 10 per network address per hour (429).
+         */
+        post: operations["forgotPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a new password from a reset link
+         * @description Public. Saves the password, marks the email verified and ends every session of the user. 400 validation_failed for a used, replaced or expired link; 429 after 20 link tries per address in 15 minutes. Audits auth.password_reset.
+         */
+        post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm an email address from its link
+         * @description Public. 400 validation_failed for a used, replaced or expired link; 429 after 20 link tries per address in 15 minutes. Audits auth.email_verified.
+         */
+        post: operations["verifyEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/verify-email/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email a new verification link to yourself
+         * @description Does nothing when the address is already verified. The link works once and expires in 24 hours. 503 provider_unavailable when the email cannot be sent; 429 after 3 per hour.
+         */
+        post: operations["verificationSend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/logout-all": {
         parameters: {
             query?: never;
@@ -603,7 +723,7 @@ export interface paths {
         put?: never;
         /**
          * Move a lead to another stage (stage dialog)
-         * @description The stage must belong to the lead's pipeline (400) and differ from the current one (400). Records outcome, next action and mode in the stage history, sets the next action, status from the stage category, wonAt/lostAt, and resets the time in stage. If-Match as for updates. Audits lead.stage.
+         * @description The stage must belong to the lead's pipeline (400) and differ from the current one (400). Records outcome, next action and mode in the stage history, sets the next action, status from the stage category, wonAt/lostAt, and resets the time in stage. If-Match as for updates. Audits lead.stage. Business types with stage rules refuse (409, the message lists what is missing) a final stage without its requirements, and Loans also its required stages out of order. Hospital needs approved: true from an Owner or Admin (403 for others) to start treatment.
          */
         post: operations["leadMoveStage"];
         delete?: never;
@@ -862,6 +982,70 @@ export interface paths {
          * @description Only the fields sent change. You cannot change your own role or status (403). The last active Owner cannot be demoted or suspended (409 conflict); only an Owner can grant or take away the Owner role (403). roleId and teamId must belong to the workspace (400). Suspending takes effect on the member's next request. Audits member.update.
          */
         patch: operations["memberUpdate"];
+        trace?: never;
+    };
+    "/v1/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Invitations not yet accepted or withdrawn
+         * @description Newest first, at most 200. `status` is expired once the link has run out; it can still be resent or withdrawn. Never returns the link.
+         */
+        get: operations["invitationList"];
+        put?: never;
+        /**
+         * Invite a person to the workspace by email
+         * @description Emails a single-use link valid for 7 days. 409 conflict when the address is already a member or has a pending invitation; 400 for a role or team of another workspace; 403 for a role with more access than yours, and unless you have access to every business unit. 30 invitations per workspace per hour (429). `emailSent` false means the invitation was saved but the email failed. Audits member.invite.
+         */
+        post: operations["invitationCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invitations/{invitationId}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a fresh invitation link
+         * @description A new link and a new 7-day expiry; the earlier link stops working. 404 once accepted or withdrawn, 403 as for inviting, 429 after 3 per invitation per hour. Audits member.invite_resend.
+         */
+        post: operations["invitationResend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invitations/{invitationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Withdraw an invitation
+         * @description The link stops working at once. 404 once accepted or withdrawn. Audits member.invite_revoke.
+         */
+        delete: operations["invitationRevoke"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/roles": {
@@ -2004,6 +2188,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/business-units/{unitId}/real-estate/units/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the inventory as CSV
+         * @description Every unit that is not archived, as `text/csv` with formula-safe cells. Audits property_unit.export; 10 per member and hour (429).
+         */
+        get: operations["propertyUnitExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/business-units/{unitId}/real-estate/projects/{projectId}/units/import": {
         parameters: {
             query?: never;
@@ -2672,6 +2876,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/business-units/{unitId}/real-estate/commissions/{commissionId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a commission for payout
+         * @description Owner and Admin only. Only a due commission. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        post: operations["commissionApprove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sales activity and agent performance for a date range
+         * @description Dates are in the unit’s time zone. Follows the caller’s data scope; inventory counts are today’s, for the whole unit. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        get: operations["realEstateReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/data-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Records whose status does not agree with their reservations
+         * @description Reads only; changes nothing. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        get: operations["realEstateDataChecks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/business-units/{unitId}/real-estate/commissions/{commissionId}/pay": {
         parameters: {
             query?: never;
@@ -3110,6 +3374,46 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/reservations/{reservationId}/file/issues/{issueId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set priority, assignee, due date or progress of a snag or request
+         * @description An open item only. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        patch: operations["bookingIssueUpdate"];
+        trace?: never;
+    };
+    "/v1/business-units/{unitId}/real-estate/milestones/{milestoneId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set the planned date or progress of a milestone
+         * @description 409 once complete. 404 for a record the caller cannot see or a unit that is not Real estate.
+         */
+        patch: operations["milestoneUpdate"];
         trace?: never;
     };
     "/v1/business-units/{unitId}/real-estate/projects/{projectId}/milestones": {
@@ -3990,6 +4294,277 @@ export interface operations {
         };
     };
     logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    invitationOpen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        email: string;
+                        organisation: string;
+                        role: string;
+                        /** @enum {string} */
+                        account: "create" | "sign_in" | "set_password";
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    invitationAccept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    name?: string;
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        user: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            email: string;
+                            emailVerified: boolean;
+                        };
+                        org: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            slug: string;
+                            timezone: string;
+                        } | null;
+                        role: {
+                            key: string;
+                            name: string;
+                        } | null;
+                        permissions: {
+                            [key: string]: "none" | "view" | "edit" | "manage";
+                        };
+                        /** @enum {string} */
+                        dataScope: "own" | "team" | "all";
+                        orgs: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            slug: string;
+                            role: string;
+                        }[];
+                        /** Format: date-time */
+                        expiresAt: string;
+                        token: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    forgotPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    verifyEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    verificationSend: {
         parameters: {
             query?: never;
             header?: never;
@@ -6113,6 +6688,7 @@ export interface operations {
                      * @enum {string}
                      */
                     mode?: "manual" | "suggested";
+                    approved?: boolean;
                 };
             };
         };
@@ -7119,6 +7695,216 @@ export interface operations {
                         allBusinessUnits: boolean;
                         /** Format: date-time */
                         joinedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    invitationList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            email: string;
+                            role: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            };
+                            teamId: string | null;
+                            invitedBy: string | null;
+                            /** @enum {string} */
+                            status: "pending" | "expired";
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            lastSentAt: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    invitationCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    email: string;
+                    /** Format: uuid */
+                    roleId: string;
+                    teamId?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        invitation: {
+                            /** Format: uuid */
+                            id: string;
+                            email: string;
+                            role: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            };
+                            teamId: string | null;
+                            invitedBy: string | null;
+                            /** @enum {string} */
+                            status: "pending" | "expired";
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            lastSentAt: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                        };
+                        emailSent: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    invitationResend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        invitation: {
+                            /** Format: uuid */
+                            id: string;
+                            email: string;
+                            role: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            };
+                            teamId: string | null;
+                            invitedBy: string | null;
+                            /** @enum {string} */
+                            status: "pending" | "expired";
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            lastSentAt: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                        };
+                        emailSent: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    invitationRevoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
                     };
                 };
             };
@@ -13766,6 +14552,42 @@ export interface operations {
             };
         };
     };
+    propertyUnitExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     propertyUnitImport: {
         parameters: {
             query?: never;
@@ -14249,6 +15071,11 @@ export interface operations {
                             score: number;
                             reasons: string[];
                             differences: string[];
+                            checks: {
+                                label: string;
+                                weight: number;
+                                met: boolean;
+                            }[];
                             shortlisted: boolean;
                         }[];
                     };
@@ -14677,6 +15504,8 @@ export interface operations {
                     /** @enum {string} */
                     outcome: "completed" | "no_show" | "cancelled";
                     feedback?: string | null;
+                    /** Format: date */
+                    followUpOn?: string;
                 };
             };
         };
@@ -14986,6 +15815,10 @@ export interface operations {
                             localities: string[];
                             openLeads: number;
                             upcomingVisits: number;
+                            workDays: number[] | null;
+                            dayStartMinute: number | null;
+                            dayEndMinute: number | null;
+                            maxVisitsPerDay: number | null;
                             rowVersion: number;
                         }[];
                     };
@@ -15021,6 +15854,10 @@ export interface operations {
                 "application/json": {
                     takesEnquiries: boolean;
                     localities: string[];
+                    workDays?: number[] | null;
+                    dayStartMinute?: number | null;
+                    dayEndMinute?: number | null;
+                    maxVisitsPerDay?: number | null;
                     rowVersion: number;
                 };
             };
@@ -15151,6 +15988,16 @@ export interface operations {
                         paymentReminderText: string | null;
                         closeBeforeFullPayment: boolean | null;
                         closeMinPaidBps: number | null;
+                        matchWeights: {
+                            budget: number;
+                            location: number;
+                            type: number;
+                            bhk: number;
+                            area: number;
+                            facing: number;
+                            amenities: number;
+                            possession: number;
+                        } | null;
                         rowVersion: number;
                     };
                 };
@@ -15217,6 +16064,16 @@ export interface operations {
                     paymentReminderText: string | null;
                     closeBeforeFullPayment: boolean | null;
                     closeMinPaidBps: number | null;
+                    matchWeights?: {
+                        budget: number;
+                        location: number;
+                        type: number;
+                        bhk: number;
+                        area: number;
+                        facing: number;
+                        amenities: number;
+                        possession: number;
+                    } | null;
                     rowVersion: number;
                 };
             };
@@ -15264,6 +16121,16 @@ export interface operations {
                         paymentReminderText: string | null;
                         closeBeforeFullPayment: boolean | null;
                         closeMinPaidBps: number | null;
+                        matchWeights: {
+                            budget: number;
+                            location: number;
+                            type: number;
+                            bhk: number;
+                            area: number;
+                            facing: number;
+                            amenities: number;
+                            possession: number;
+                        } | null;
                         rowVersion: number;
                     };
                 };
@@ -15534,6 +16401,7 @@ export interface operations {
                     /** @enum {string} */
                     method: "bank_transfer" | "upi" | "cash" | "card" | "cheque";
                     reference?: string | null;
+                    allowDuplicate?: boolean;
                 };
             };
         };
@@ -16460,7 +17328,9 @@ export interface operations {
                             payeeName: string;
                             amountPaise: number;
                             /** @enum {string} */
-                            status: "due" | "paid" | "void";
+                            status: "due" | "approved" | "paid" | "void";
+                            approvedBy: string | null;
+                            approvedAt: string | null;
                             paidOn: string | null;
                             reference: string | null;
                             /** Format: date-time */
@@ -16524,11 +17394,186 @@ export interface operations {
                         payeeName: string;
                         amountPaise: number;
                         /** @enum {string} */
-                        status: "due" | "paid" | "void";
+                        status: "due" | "approved" | "paid" | "void";
+                        approvedBy: string | null;
+                        approvedAt: string | null;
                         paidOn: string | null;
                         reference: string | null;
                         /** Format: date-time */
                         createdAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    commissionApprove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                commissionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        reservationId: string;
+                        propertyName: string;
+                        leadName: string;
+                        /** @enum {string} */
+                        payeeKind: "agent" | "partner";
+                        payeeName: string;
+                        amountPaise: number;
+                        /** @enum {string} */
+                        status: "due" | "approved" | "paid" | "void";
+                        approvedBy: string | null;
+                        approvedAt: string | null;
+                        paidOn: string | null;
+                        reference: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    realEstateReport: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                projectId?: string;
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        from: string;
+                        /** Format: date */
+                        to: string;
+                        enquiries: number;
+                        visits: {
+                            arranged: number;
+                            completed: number;
+                            missed: number;
+                            cancelled: number;
+                        };
+                        holds: number;
+                        bookingsValuePaise: number;
+                        sales: number;
+                        cancellations: number;
+                        collectedPaise: number;
+                        refundedPaise: number;
+                        commissionsPaidPaise: number;
+                        inventory: {
+                            available: number;
+                            reserved: number;
+                            booked: number;
+                            sold: number;
+                            blocked: number;
+                        };
+                        agents: {
+                            /** Format: uuid */
+                            userId: string;
+                            name: string;
+                            enquiries: number;
+                            visitsCompleted: number;
+                            holds: number;
+                            sales: number;
+                            collectedPaise: number;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    realEstateDataChecks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            kind: string;
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                            problem: string;
+                        }[];
                     };
                 };
             };
@@ -16585,7 +17630,9 @@ export interface operations {
                         payeeName: string;
                         amountPaise: number;
                         /** @enum {string} */
-                        status: "due" | "paid" | "void";
+                        status: "due" | "approved" | "paid" | "void";
+                        approvedBy: string | null;
+                        approvedAt: string | null;
                         paidOn: string | null;
                         reference: string | null;
                         /** Format: date-time */
@@ -16998,12 +18045,16 @@ export interface operations {
                             done: boolean;
                         }[];
                         handedOverOn: string | null;
+                        acceptedBy: string | null;
+                        acceptanceNote: string | null;
                         warrantyUntil: string | null;
                         milestones: {
                             /** Format: uuid */
                             id: string;
                             name: string;
                             completedOn: string | null;
+                            plannedOn: string | null;
+                            progress: number;
                         }[];
                         documents: {
                             /** Format: uuid */
@@ -17024,7 +18075,12 @@ export interface operations {
                             kind: "snag" | "service";
                             description: string;
                             /** @enum {string} */
-                            status: "open" | "resolved";
+                            status: "open" | "in_progress" | "resolved";
+                            /** @enum {string} */
+                            priority: "low" | "medium" | "high" | "urgent";
+                            category: ("warranty" | "maintenance" | "other") | null;
+                            assigneeUserId: string | null;
+                            dueOn: string | null;
                             resolution: string | null;
                             underWarranty: boolean;
                             /** Format: date-time */
@@ -17108,12 +18164,16 @@ export interface operations {
                             done: boolean;
                         }[];
                         handedOverOn: string | null;
+                        acceptedBy: string | null;
+                        acceptanceNote: string | null;
                         warrantyUntil: string | null;
                         milestones: {
                             /** Format: uuid */
                             id: string;
                             name: string;
                             completedOn: string | null;
+                            plannedOn: string | null;
+                            progress: number;
                         }[];
                         documents: {
                             /** Format: uuid */
@@ -17134,7 +18194,12 @@ export interface operations {
                             kind: "snag" | "service";
                             description: string;
                             /** @enum {string} */
-                            status: "open" | "resolved";
+                            status: "open" | "in_progress" | "resolved";
+                            /** @enum {string} */
+                            priority: "low" | "medium" | "high" | "urgent";
+                            category: ("warranty" | "maintenance" | "other") | null;
+                            assigneeUserId: string | null;
+                            dueOn: string | null;
                             resolution: string | null;
                             underWarranty: boolean;
                             /** Format: date-time */
@@ -17219,12 +18284,16 @@ export interface operations {
                             done: boolean;
                         }[];
                         handedOverOn: string | null;
+                        acceptedBy: string | null;
+                        acceptanceNote: string | null;
                         warrantyUntil: string | null;
                         milestones: {
                             /** Format: uuid */
                             id: string;
                             name: string;
                             completedOn: string | null;
+                            plannedOn: string | null;
+                            progress: number;
                         }[];
                         documents: {
                             /** Format: uuid */
@@ -17245,7 +18314,12 @@ export interface operations {
                             kind: "snag" | "service";
                             description: string;
                             /** @enum {string} */
-                            status: "open" | "resolved";
+                            status: "open" | "in_progress" | "resolved";
+                            /** @enum {string} */
+                            priority: "low" | "medium" | "high" | "urgent";
+                            category: ("warranty" | "maintenance" | "other") | null;
+                            assigneeUserId: string | null;
+                            dueOn: string | null;
                             resolution: string | null;
                             underWarranty: boolean;
                             /** Format: date-time */
@@ -17328,12 +18402,16 @@ export interface operations {
                             done: boolean;
                         }[];
                         handedOverOn: string | null;
+                        acceptedBy: string | null;
+                        acceptanceNote: string | null;
                         warrantyUntil: string | null;
                         milestones: {
                             /** Format: uuid */
                             id: string;
                             name: string;
                             completedOn: string | null;
+                            plannedOn: string | null;
+                            progress: number;
                         }[];
                         documents: {
                             /** Format: uuid */
@@ -17354,7 +18432,12 @@ export interface operations {
                             kind: "snag" | "service";
                             description: string;
                             /** @enum {string} */
-                            status: "open" | "resolved";
+                            status: "open" | "in_progress" | "resolved";
+                            /** @enum {string} */
+                            priority: "low" | "medium" | "high" | "urgent";
+                            category: ("warranty" | "maintenance" | "other") | null;
+                            assigneeUserId: string | null;
+                            dueOn: string | null;
                             resolution: string | null;
                             underWarranty: boolean;
                             /** Format: date-time */
@@ -17470,12 +18553,16 @@ export interface operations {
                             done: boolean;
                         }[];
                         handedOverOn: string | null;
+                        acceptedBy: string | null;
+                        acceptanceNote: string | null;
                         warrantyUntil: string | null;
                         milestones: {
                             /** Format: uuid */
                             id: string;
                             name: string;
                             completedOn: string | null;
+                            plannedOn: string | null;
+                            progress: number;
                         }[];
                         documents: {
                             /** Format: uuid */
@@ -17496,7 +18583,12 @@ export interface operations {
                             kind: "snag" | "service";
                             description: string;
                             /** @enum {string} */
-                            status: "open" | "resolved";
+                            status: "open" | "in_progress" | "resolved";
+                            /** @enum {string} */
+                            priority: "low" | "medium" | "high" | "urgent";
+                            category: ("warranty" | "maintenance" | "other") | null;
+                            assigneeUserId: string | null;
+                            dueOn: string | null;
                             resolution: string | null;
                             underWarranty: boolean;
                             /** Format: date-time */
@@ -17579,12 +18671,16 @@ export interface operations {
                             done: boolean;
                         }[];
                         handedOverOn: string | null;
+                        acceptedBy: string | null;
+                        acceptanceNote: string | null;
                         warrantyUntil: string | null;
                         milestones: {
                             /** Format: uuid */
                             id: string;
                             name: string;
                             completedOn: string | null;
+                            plannedOn: string | null;
+                            progress: number;
                         }[];
                         documents: {
                             /** Format: uuid */
@@ -17605,7 +18701,12 @@ export interface operations {
                             kind: "snag" | "service";
                             description: string;
                             /** @enum {string} */
-                            status: "open" | "resolved";
+                            status: "open" | "in_progress" | "resolved";
+                            /** @enum {string} */
+                            priority: "low" | "medium" | "high" | "urgent";
+                            category: ("warranty" | "maintenance" | "other") | null;
+                            assigneeUserId: string | null;
+                            dueOn: string | null;
                             resolution: string | null;
                             underWarranty: boolean;
                             /** Format: date-time */
@@ -17690,12 +18791,16 @@ export interface operations {
                             done: boolean;
                         }[];
                         handedOverOn: string | null;
+                        acceptedBy: string | null;
+                        acceptanceNote: string | null;
                         warrantyUntil: string | null;
                         milestones: {
                             /** Format: uuid */
                             id: string;
                             name: string;
                             completedOn: string | null;
+                            plannedOn: string | null;
+                            progress: number;
                         }[];
                         documents: {
                             /** Format: uuid */
@@ -17716,7 +18821,12 @@ export interface operations {
                             kind: "snag" | "service";
                             description: string;
                             /** @enum {string} */
-                            status: "open" | "resolved";
+                            status: "open" | "in_progress" | "resolved";
+                            /** @enum {string} */
+                            priority: "low" | "medium" | "high" | "urgent";
+                            category: ("warranty" | "maintenance" | "other") | null;
+                            assigneeUserId: string | null;
+                            dueOn: string | null;
                             resolution: string | null;
                             underWarranty: boolean;
                             /** Format: date-time */
@@ -17802,12 +18912,16 @@ export interface operations {
                             done: boolean;
                         }[];
                         handedOverOn: string | null;
+                        acceptedBy: string | null;
+                        acceptanceNote: string | null;
                         warrantyUntil: string | null;
                         milestones: {
                             /** Format: uuid */
                             id: string;
                             name: string;
                             completedOn: string | null;
+                            plannedOn: string | null;
+                            progress: number;
                         }[];
                         documents: {
                             /** Format: uuid */
@@ -17828,7 +18942,12 @@ export interface operations {
                             kind: "snag" | "service";
                             description: string;
                             /** @enum {string} */
-                            status: "open" | "resolved";
+                            status: "open" | "in_progress" | "resolved";
+                            /** @enum {string} */
+                            priority: "low" | "medium" | "high" | "urgent";
+                            category: ("warranty" | "maintenance" | "other") | null;
+                            assigneeUserId: string | null;
+                            dueOn: string | null;
                             resolution: string | null;
                             underWarranty: boolean;
                             /** Format: date-time */
@@ -17911,12 +19030,16 @@ export interface operations {
                             done: boolean;
                         }[];
                         handedOverOn: string | null;
+                        acceptedBy: string | null;
+                        acceptanceNote: string | null;
                         warrantyUntil: string | null;
                         milestones: {
                             /** Format: uuid */
                             id: string;
                             name: string;
                             completedOn: string | null;
+                            plannedOn: string | null;
+                            progress: number;
                         }[];
                         documents: {
                             /** Format: uuid */
@@ -17937,7 +19060,12 @@ export interface operations {
                             kind: "snag" | "service";
                             description: string;
                             /** @enum {string} */
-                            status: "open" | "resolved";
+                            status: "open" | "in_progress" | "resolved";
+                            /** @enum {string} */
+                            priority: "low" | "medium" | "high" | "urgent";
+                            category: ("warranty" | "maintenance" | "other") | null;
+                            assigneeUserId: string | null;
+                            dueOn: string | null;
                             resolution: string | null;
                             underWarranty: boolean;
                             /** Format: date-time */
@@ -18019,12 +19147,16 @@ export interface operations {
                             done: boolean;
                         }[];
                         handedOverOn: string | null;
+                        acceptedBy: string | null;
+                        acceptanceNote: string | null;
                         warrantyUntil: string | null;
                         milestones: {
                             /** Format: uuid */
                             id: string;
                             name: string;
                             completedOn: string | null;
+                            plannedOn: string | null;
+                            progress: number;
                         }[];
                         documents: {
                             /** Format: uuid */
@@ -18045,7 +19177,12 @@ export interface operations {
                             kind: "snag" | "service";
                             description: string;
                             /** @enum {string} */
-                            status: "open" | "resolved";
+                            status: "open" | "in_progress" | "resolved";
+                            /** @enum {string} */
+                            priority: "low" | "medium" | "high" | "urgent";
+                            category: ("warranty" | "maintenance" | "other") | null;
+                            assigneeUserId: string | null;
+                            dueOn: string | null;
                             resolution: string | null;
                             underWarranty: boolean;
                             /** Format: date-time */
@@ -18129,12 +19266,16 @@ export interface operations {
                             done: boolean;
                         }[];
                         handedOverOn: string | null;
+                        acceptedBy: string | null;
+                        acceptanceNote: string | null;
                         warrantyUntil: string | null;
                         milestones: {
                             /** Format: uuid */
                             id: string;
                             name: string;
                             completedOn: string | null;
+                            plannedOn: string | null;
+                            progress: number;
                         }[];
                         documents: {
                             /** Format: uuid */
@@ -18155,7 +19296,12 @@ export interface operations {
                             kind: "snag" | "service";
                             description: string;
                             /** @enum {string} */
-                            status: "open" | "resolved";
+                            status: "open" | "in_progress" | "resolved";
+                            /** @enum {string} */
+                            priority: "low" | "medium" | "high" | "urgent";
+                            category: ("warranty" | "maintenance" | "other") | null;
+                            assigneeUserId: string | null;
+                            dueOn: string | null;
                             resolution: string | null;
                             underWarranty: boolean;
                             /** Format: date-time */
@@ -18200,6 +19346,8 @@ export interface operations {
                     /** Format: date */
                     handedOverOn: string;
                     warrantyUntil: string | null;
+                    acceptedBy: string;
+                    acceptanceNote?: string | null;
                 };
             };
         };
@@ -18238,12 +19386,16 @@ export interface operations {
                             done: boolean;
                         }[];
                         handedOverOn: string | null;
+                        acceptedBy: string | null;
+                        acceptanceNote: string | null;
                         warrantyUntil: string | null;
                         milestones: {
                             /** Format: uuid */
                             id: string;
                             name: string;
                             completedOn: string | null;
+                            plannedOn: string | null;
+                            progress: number;
                         }[];
                         documents: {
                             /** Format: uuid */
@@ -18264,7 +19416,12 @@ export interface operations {
                             kind: "snag" | "service";
                             description: string;
                             /** @enum {string} */
-                            status: "open" | "resolved";
+                            status: "open" | "in_progress" | "resolved";
+                            /** @enum {string} */
+                            priority: "low" | "medium" | "high" | "urgent";
+                            category: ("warranty" | "maintenance" | "other") | null;
+                            assigneeUserId: string | null;
+                            dueOn: string | null;
                             resolution: string | null;
                             underWarranty: boolean;
                             /** Format: date-time */
@@ -18309,6 +19466,11 @@ export interface operations {
                     /** @enum {string} */
                     kind: "snag" | "service";
                     description: string;
+                    /** @enum {string} */
+                    priority?: "low" | "medium" | "high" | "urgent";
+                    category?: ("warranty" | "maintenance" | "other") | null;
+                    assigneeUserId?: string | null;
+                    dueOn?: string | null;
                 };
             };
         };
@@ -18347,12 +19509,16 @@ export interface operations {
                             done: boolean;
                         }[];
                         handedOverOn: string | null;
+                        acceptedBy: string | null;
+                        acceptanceNote: string | null;
                         warrantyUntil: string | null;
                         milestones: {
                             /** Format: uuid */
                             id: string;
                             name: string;
                             completedOn: string | null;
+                            plannedOn: string | null;
+                            progress: number;
                         }[];
                         documents: {
                             /** Format: uuid */
@@ -18373,7 +19539,12 @@ export interface operations {
                             kind: "snag" | "service";
                             description: string;
                             /** @enum {string} */
-                            status: "open" | "resolved";
+                            status: "open" | "in_progress" | "resolved";
+                            /** @enum {string} */
+                            priority: "low" | "medium" | "high" | "urgent";
+                            category: ("warranty" | "maintenance" | "other") | null;
+                            assigneeUserId: string | null;
+                            dueOn: string | null;
                             resolution: string | null;
                             underWarranty: boolean;
                             /** Format: date-time */
@@ -18455,12 +19626,16 @@ export interface operations {
                             done: boolean;
                         }[];
                         handedOverOn: string | null;
+                        acceptedBy: string | null;
+                        acceptanceNote: string | null;
                         warrantyUntil: string | null;
                         milestones: {
                             /** Format: uuid */
                             id: string;
                             name: string;
                             completedOn: string | null;
+                            plannedOn: string | null;
+                            progress: number;
                         }[];
                         documents: {
                             /** Format: uuid */
@@ -18481,7 +19656,12 @@ export interface operations {
                             kind: "snag" | "service";
                             description: string;
                             /** @enum {string} */
-                            status: "open" | "resolved";
+                            status: "open" | "in_progress" | "resolved";
+                            /** @enum {string} */
+                            priority: "low" | "medium" | "high" | "urgent";
+                            category: ("warranty" | "maintenance" | "other") | null;
+                            assigneeUserId: string | null;
+                            dueOn: string | null;
                             resolution: string | null;
                             underWarranty: boolean;
                             /** Format: date-time */
@@ -18496,6 +19676,182 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    bookingIssueUpdate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `rowVersion` the client last read, for example `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                unitId: string;
+                reservationId: string;
+                issueId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status?: "open" | "in_progress";
+                    /** @enum {string} */
+                    priority?: "low" | "medium" | "high" | "urgent";
+                    category?: ("warranty" | "maintenance" | "other") | null;
+                    assigneeUserId?: string | null;
+                    dueOn?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reservationId: string;
+                        coApplicants: {
+                            name: string;
+                            relation: string;
+                            phone: string | null;
+                        }[];
+                        kycVerifiedAt: string | null;
+                        agreementNumber: string | null;
+                        agreementSignedOn: string | null;
+                        loanStatus: ("not_needed" | "applied" | "sanctioned" | "disbursed" | "rejected") | null;
+                        loanBank: string | null;
+                        loanAmountPaise: number | null;
+                        loanReference: string | null;
+                        registrationNumber: string | null;
+                        registeredOn: string | null;
+                        registrationOffice: string | null;
+                        stampDutyPaise: number | null;
+                        registrationFeePaise: number | null;
+                        inspectedOn: string | null;
+                        inspectionNote: string | null;
+                        possessionOn: string | null;
+                        checklist: {
+                            item: string;
+                            done: boolean;
+                        }[];
+                        handedOverOn: string | null;
+                        acceptedBy: string | null;
+                        acceptanceNote: string | null;
+                        warrantyUntil: string | null;
+                        milestones: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            completedOn: string | null;
+                            plannedOn: string | null;
+                            progress: number;
+                        }[];
+                        documents: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "kyc" | "agreement" | "loan" | "registration" | "handover" | "other";
+                            name: string;
+                            /** @enum {string} */
+                            status: "pending" | "verified" | "rejected";
+                            note: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        issues: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "snag" | "service";
+                            description: string;
+                            /** @enum {string} */
+                            status: "open" | "in_progress" | "resolved";
+                            /** @enum {string} */
+                            priority: "low" | "medium" | "high" | "urgent";
+                            category: ("warranty" | "maintenance" | "other") | null;
+                            assigneeUserId: string | null;
+                            dueOn: string | null;
+                            resolution: string | null;
+                            underWarranty: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        rowVersion: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    milestoneUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                milestoneId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    plannedOn?: string | null;
+                    progress?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        projectId: string;
+                        name: string;
+                        completedOn: string | null;
+                        plannedOn: string | null;
+                        progress: number;
+                        delayed: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             /** @description Any other error */
             default: {
                 headers: {
@@ -18533,6 +19889,9 @@ export interface operations {
                             projectId: string;
                             name: string;
                             completedOn: string | null;
+                            plannedOn: string | null;
+                            progress: number;
+                            delayed: boolean;
                         }[];
                     };
                 };
@@ -18566,6 +19925,7 @@ export interface operations {
             content: {
                 "application/json": {
                     name: string;
+                    plannedOn?: string | null;
                 };
             };
         };
@@ -18583,6 +19943,9 @@ export interface operations {
                         projectId: string;
                         name: string;
                         completedOn: string | null;
+                        plannedOn: string | null;
+                        progress: number;
+                        delayed: boolean;
                     };
                 };
             };
@@ -18633,6 +19996,9 @@ export interface operations {
                         projectId: string;
                         name: string;
                         completedOn: string | null;
+                        plannedOn: string | null;
+                        progress: number;
+                        delayed: boolean;
                     };
                 };
             };

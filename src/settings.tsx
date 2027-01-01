@@ -17,6 +17,7 @@ import {getPack} from "./business/industry";
 import {extractionService, saveBusinessSettings, saveTemplate} from "./business/model";
 import { Btn, CheckField, Section, Table } from "./settings-ui";
 import { ChangePassword, LiveAuditLog, LiveMembers, LiveNotificationPreferences, LivePermissions, LivePipelines, LiveTeams, LiveWorkspace } from "./settings-live";
+import { EmailVerification } from "./settings-staff";
 import { useLive } from "./api/session";
 import { DEMO } from "./api/mode";
 import { pushUnitSettings, type SyncPart } from "./api/config";
@@ -204,7 +205,7 @@ function SettingsContent({ page }: { page: string }) {
       content = <AppearancePanel />;
       break;
     case "Password":
-      content = <ChangePassword />;
+      content = <><EmailVerification /><ChangePassword /></>;
       break;
     case "Workspace":
       content = live ? <LiveWorkspace /> : <>
@@ -600,7 +601,7 @@ type Review = { stages: string; fieldLabels: string; agents: string; followUp: s
 const authCopy: Record<AuthMode, { title: string; description: string }> = {
   signin: { title: "Sign in to Cal-Ria-M", description: "Open your CRM workspace." },
   signup: { title: "Create your account", description: "Set up a workspace for your business." },
-  forgot: { title: "Reset your password", description: "Use a sample email address to preview the recovery flow." },
+  forgot: { title: "Reset your password", description: "We email you a link to set a new password." },
   reset: { title: "Set a new password", description: "Choose a demonstration password to complete the recovery preview." },
   workspace: { title: "Set up your workspace", description: "Choose an industry and invite the people who will use your CRM." },
   configuration: { title: "Configure your CRM", description: "Start with an industry template or draft a configuration from your business description." },
@@ -754,9 +755,9 @@ export function Auth({ onClose, initial = "signin" }: { onClose: () => void; ini
           if (offline) { if (!DEMO) return setStatus(NO_SERVER); setAccount({ name, email }); return nav("workspace"); }
           void live(() => api("POST", "/v1/auth/signup", { body: { name, email, password } }), () => { setAccount({ name, email }); nav("workspace"); });
         } else if (forgot) {
-          // shortcut: no email provider yet (tracker "Choose transactional email provider"), so no reset link can be sent.
           setAccount(item => ({ ...item, email }));
-          setStatus("Password reset by email is not available yet. Ask the person who runs Cal-Ria-M for you to set a new password.");
+          if (offline) return setStatus(`No email was sent. ${NO_SERVER}`);
+          void live(() => api("POST", "/v1/auth/forgot-password", { body: { email } }), () => setStatus("If that address has an account, a link to set a new password is on its way. It works for 60 minutes."));
         } else if (reset) {
           if (password !== form.get("confirm")) return setStatus("The two passwords must match.");
           nav("signin");

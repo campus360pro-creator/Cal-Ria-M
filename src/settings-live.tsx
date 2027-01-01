@@ -9,6 +9,7 @@ import { usePreferences } from "./api/preferences";
 import { useLive } from "./api/session";
 import { useLivePipeline } from "./api/config";
 import { CheckField } from "./settings-ui";
+import { StaffInvitations } from "./settings-staff";
 import { useCRM } from "./crm";
 import { Btn, Section, Table } from "./settings-ui";
 
@@ -22,14 +23,14 @@ function State({ team }: { team: NonNullable<ReturnType<typeof useWorkspaceTeam>
   return null;
 }
 
-/** Settings → Members for a signed-in workspace: the real directory with role, team and suspend/reactivate. */
+/** Settings → Members for a signed-in workspace: the real directory with role, team and deactivate/reactivate, then invitations. */
 export function LiveMembers() {
   const team = useWorkspaceTeam(), { notify } = useCRM();
   if (!team) return null;
   const blocked = team.forbidden || Boolean(team.error) || team.loading;
   const change = (userId: string, body: Parameters<typeof team.update.mutate>[0]["body"], done: string) =>
     team.update.mutate({ userId, body }, { onSuccess: () => notify(done), onError: e => notify(message(e)) });
-  return <Section title="Team directory" description={`${team.members.length} members of this workspace`}>
+  return <><Section title="Team directory" description={`${team.members.length} members of this workspace`}>
     <State team={team} />
     {!blocked && <Table headers={["Member", "Team", "Role", "Status"]}>{team.members.map(m => {
       const self = m.userId === team.me;
@@ -39,11 +40,10 @@ export function LiveMembers() {
           <option value="">Unassigned</option>{team.teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></td>
         <td><select className="settings-control" aria-label={`Role for ${m.email}`} value={m.role.id} disabled={self} title={self ? "Ask another administrator to change your own role" : undefined} onChange={e => change(m.userId, { roleId: e.target.value }, "Member role updated")}>
           {team.roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></td>
-        <td><span className="settings-status">{m.status === "active" ? "Active" : "Suspended"}</span>{!self && <button type="button" className="settings-text-btn" onClick={() => change(m.userId, { status: m.status === "active" ? "suspended" : "active" }, m.status === "active" ? "Member suspended" : "Member reactivated")}>{m.status === "active" ? "Suspend" : "Reactivate"}</button>}</td>
+        <td><span className="settings-status">{m.status === "active" ? "Active" : "Deactivated"}</span>{!self && <button type="button" className="settings-text-btn" onClick={() => change(m.userId, { status: m.status === "active" ? "suspended" : "active" }, m.status === "active" ? "Member deactivated" : "Member reactivated")}>{m.status === "active" ? "Deactivate" : "Reactivate"}</button>}</td>
       </tr>;
     })}</Table>}
-    <p className="settings-muted">Invitations need an email provider and are not available yet.</p>
-  </Section>;
+  </Section><StaffInvitations /></>;
 }
 
 /** Settings → Teams for a signed-in workspace. The department is free text. */

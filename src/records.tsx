@@ -92,14 +92,14 @@ export function StageMoveDialog({ids,target,onClose,pool}:{ids:string[];target:s
  // Live records are checked by the server; the sample workspaces are checked here.
  const missingFrom=(st:string)=>liveLeads?[]:leads.flatMap(l=>blockers(demo,workspace,l,st,approved).map(text=>leads.length>1?`${l.name}: ${text}`:text))
  const stageNow=mode==='Manual'?target:chosenStage,missing=missingFrom(stageNow)
- const asksApproval=!liveLeads&&needsApproval(workspace.industry)&&stageNow===finalStage(workspace.industry,d.stages)&&leads.some(l=>!l.approval)
+ const asksApproval=needsApproval(workspace.industry)&&stageNow===finalStage(workspace.industry,d.stages)&&leads.some(l=>!l.approval)
  const rules=<>{asksApproval&&<label className="check-label"><input type="checkbox" checked={approved} disabled={!canApprove(role)} onChange={e=>setApproved(e.target.checked)}/>I approve starting treatment{canApprove(role)?'':' (only an Owner or Admin can)'}</label>}
   {missing.length>0&&<div role="alert" className="business-warning"><strong>Not ready for {stageNow}:</strong><ul>{missing.map(text=><li key={text}>{text}</li>)}</ul></div>}</>
  const confirm=(o:string,n:string,st:string)=>{
   if(missingFrom(st).length)return
   if(liveLeads){
    setBusy(true);setError('')
-   actions.move(liveLeads,pool??{leads:d.leads,byId:liveLeads.byId},ids,st,o,n,mode==='Auto').then(()=>{notify(`${leads.length===1?lead.name:leads.length+' records'} moved to ${st}`);onClose()},e=>setError(errorText(e))).finally(()=>setBusy(false))
+   actions.move(liveLeads,pool??{leads:d.leads,byId:liveLeads.byId},ids,st,o,n,mode==='Auto',asksApproval&&approved).then(()=>{notify(`${leads.length===1?lead.name:leads.length+' records'} moved to ${st}`);onClose()},e=>setError(errorText(e))).finally(()=>setBusy(false))
    return
   }
   const when=new Date().toISOString()
@@ -129,7 +129,7 @@ export function StageMoveDialog({ids,target,onClose,pool}:{ids:string[];target:s
 export function LeadEditor({record,onClose,onSave}:{record?:Lead;onClose:()=>void;onSave:(id:string)=>void}) {
  const {d,demo,workspace,t,scope,notify,liveLeads}=useData(),actions=useLeadActions(),one=useLead(liveLeads,record?.id??'')
  // A new enquiry starts at the first stage in the domains with stage rules.
- const startsFirst=!liveLeads&&!record&&isRuled(workspace.industry)
+ const startsFirst=!record&&isRuled(workspace.industry)&&!(liveLeads&&workspace.industry==='real')
  const sourceOptions=liveLeads?liveLeads.sourceNames:sources
  const ownerOptions=liveLeads?liveLeads.ownerNames:owners
  const {register,handleSubmit}=useForm<LeadInput>({defaultValues:record??{stage:d.stages[0],owner:liveLeads?liveLeads.live.session.user.name:owners[0],source:sourceOptions[0]??'',value:0}})

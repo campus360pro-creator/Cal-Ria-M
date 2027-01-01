@@ -225,9 +225,9 @@ function Calendar({ rows, view, create, move, onRange }: { rows: LocalRecord[]; 
 
 const mayNot = (row: LocalRecord) => row.dnd === "Yes" || row.consent === "Refused";
 
-function Detail({ collection, row, data, people, owners, customFields, close, edit, openLead }: {
+function Detail({ collection, row, data, people, owners, customFields, close, edit, openLead, live }: {
   collection: string; row: LocalRecord; data: OpsData; people: Person[]; owners: string[]; customFields: Field[];
-  close: () => void; edit?: () => void; openLead: (id: string) => void;
+  close: () => void; edit?: () => void; openLead: (id: string) => void; live: boolean;
 }) {
   const customer = people.find(person => person.id === (row.customer || row.leadId));
   const contacts = collection === "companies" ? (data.contacts || []).filter(contact => contact.company === row.title) : [];
@@ -236,10 +236,13 @@ function Detail({ collection, row, data, people, owners, customFields, close, ed
   const paid = payments.filter(payment => payment.status === "Paid").reduce((sum, payment) => sum + Number(payment.amount), 0);
   const total = quoteTotal(row);
   const printable = collection === "quotes" || collection === "payments";
-  const title=collection === "payments" ? "Simulated receipt" : row.title;
+  // Signed in, a payment is a saved record: only a received one may be called a receipt.
+  const received = live && row.status === "Paid";
+  const title = collection !== "payments" ? row.title : !live ? "Simulated receipt" : received ? "Payment receipt" : "Payment record (not yet received)";
+  const note = collection !== "payments" ? `Local preview · ${row.title}` : !live ? "Local preview · Simulated payment receipt" : received ? "Recorded by your team. This is not a bank or payment gateway confirmation." : "This payment is still pending. This is not a receipt.";
   const content=<>
     <div className="op-print-region">
-      {printable && <p className="op-muted">Local preview · {collection === "payments" ? "Simulated payment receipt" : row.title}</p>}
+      {printable && <p className="op-muted">{note}</p>}
       {customer && <button className="op-inline" onClick={() => { close(); openLead(customer.id); }}>{customer.name}<ArrowRight size={14}/></button>}
       {collection==="contacts"&&mayNot(row)&&<p className="business-warning" role="note">This person asked not to be contacted. Do not call or message them.</p>}
       {collection==="contacts"&&!mayNot(row)&&<button className="op-button" onClick={()=>{close();window.location.hash=customer?"telecalling/call-"+customer.id:"telecalling"}}><Phone size={14}/> {customer?"Simulate customer call":"Open calling workspace"}</button>}
@@ -264,7 +267,7 @@ function Detail({ collection, row, data, people, owners, customFields, close, ed
       </section>}
       {collection === "contacts" && row.leadId && <section><h3>Communication activity</h3>{!(data.inbox || []).some(item => item.customer === row.leadId) && <p className="op-muted">No conversations linked.</p>}{(data.inbox || []).filter(item => item.customer === row.leadId).flatMap(item => readList<Message>(item.messages).map(message => <p key={item.id + message.id}>{item.channel} · {message.text}</p>))}</section>}
     </div>
-    <div className="op-dialog-actions">{printable && <button className="op-button" onClick={() => window.print()}><Printer size={15}/> Print preview</button>}{edit && <button className="op-button op-primary" onClick={edit}>Edit record</button>}</div>
+    <div className="op-dialog-actions">{printable && <button className="op-button" onClick={() => window.print()}><Printer size={15}/> {received && collection === "payments" ? "Print receipt" : "Print preview"}</button>}{edit && <button className="op-button op-primary" onClick={edit}>Edit record</button>}</div>
   </>;
   return printable?<Dialog title={title} close={close}>{content}</Dialog>:<Drawer isOpen size="lg" onOpenChange={open=>{if(!open)close()}} aria-label={title}><DrawerHeader title={title}/><DrawerBody>{content}</DrawerBody></Drawer>;
 }
@@ -521,7 +524,7 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
   const create = (date = day()) => setEditing(record(uid(), "", { date }));
   return <section className="op-page">
     {(page === "contacts" || page === "companies") && <div className="segmented" role="group" aria-label="Customer type"><button aria-pressed={page === "contacts"} onClick={() => navigate("contacts")}>People</button><button aria-pressed={page === "companies"} onClick={() => navigate("companies")}>Companies</button></div>}
-    <header className="op-title"><div><h1>{title}</h1><p>{descriptions[page]}</p></div><div className="op-actions">
+    <header className="op-title"><div><h1>{title}</h1><p>{live && page === "payments" ? "Record payments received from customers and print a receipt. Your team enters them; no money is collected here." : descriptions[page]}</p></div><div className="op-actions">
       {isReport && <select aria-label="Report period" value={period} onChange={event => { setPeriod(event.target.value); setPart(0); }}>{liveReport ? LIVE_PERIODS.map(([value, label]) => <option key={value} value={value}>{label}</option>) : <><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="">All time</option></>}</select>}
       {(isList || page === "analytics") && <button className="op-button" onClick={() => { const request = live && page !== "analytics" ? live.exportRequest(liveCollection, { query, status: filter, scope, sort }, route === "overdue" ? "true" : undefined) : null; if (request) downloadFromApi(request.path, request.query); else if (liveReport) { if (report.data) downloadCsv("analytics.csv", analyticsRows(report.data, id => unitMembers?.nameOf(id) ?? "Unassigned")); } else if (figures) downloadCsv("analytics.csv", [["Measure", "Value"], ["Leads", String(figures.leads)], ["Qualified", String(figures.qualified)], ["Conversions", String(figures.conversions)]]); else csv(page, sorted); }} disabled={liveReport && !report.data}><ArrowDownToLine size={15}/> Export</button>}
       {page !== "analytics" && !readOnly && <button className="op-button op-primary" onClick={() => create()}><Plus size={16}/> New {itemName.toLowerCase()}</button>}
@@ -563,7 +566,7 @@ function OperationalPage({ page, route, title, itemName, people, owners, data, u
       {live && (livePage.hasPrev || livePage.hasNext) && <div className="op-pagination op-actions"><button className="op-button" disabled={!livePage.hasPrev} onClick={livePage.prev}><ArrowLeft size={14}/> Previous</button><span className="op-muted">Page {livePage.page}</span><button className="op-button" disabled={!livePage.hasNext} onClick={livePage.next}>Next <ArrowRight size={14}/></button></div>}
       {!live && sorted.length > 10 && <div className="op-pagination"><Pagination page={pageIndex+1} totalPages={Math.ceil(sorted.length/10)} onChange={next=>setPart(next-1)}/></div>}
     </div>}
-    {active && !editing && <Detail collection={collection} row={active} data={detailData} people={people} owners={owners} customFields={customFields} close={() => setViewId("")} edit={readOnly ? undefined : () => setEditing(active)} openLead={openLead}/>}
+    {active && !editing && <Detail collection={collection} row={active} data={detailData} people={people} owners={owners} customFields={customFields} close={() => setViewId("")} edit={readOnly ? undefined : () => setEditing(active)} openLead={openLead} live={Boolean(live)}/>}
     {editing && <Editor collection={collection} row={editing} title={(rows.some(row => row.id === editing.id) ? "Edit " : "New ") + itemName.toLowerCase()} data={editorData} people={people} owners={owners} customFields={customFields} save={save} close={() => setEditing(undefined)}/>}
     {target && <Dialog title={"Delete " + itemName.toLowerCase()} close={() => setDeleteId("")}><p>Delete “{target.title}” from this workspace?</p><div className="op-dialog-actions"><button className="op-button" onClick={() => setDeleteId("")}>Cancel</button><button className="op-button op-danger" onClick={remove}>Delete record</button></div></Dialog>}
   </section>;
@@ -612,7 +615,7 @@ export function Modules({ page, route="", openLead }: { page: string; route?: st
   };
   const aliases = (source.extra.settings as { navAliases?: Record<string, string> } | undefined)?.navAliases;
   const title = aliases?.[page] || (page === "catalog" ? template.catalog : page === "bookings" ? template.booking : labels[page]);
-  const bookingNames: Record<string, string> = { Admissions: "Admission", Reservations: "Reservation", Projects: "Project", Contracts: "Contract", Appointments: "Appointment", Placements: "Placement", Orders: "Order" };
+  const bookingNames: Record<string, string> = { Admissions: "Admission", Reservations: "Reservation", Projects: "Project", "Project bookings": "Project booking", Contracts: "Contract", Appointments: "Appointment", Placements: "Placement", Orders: "Order" };
   const itemNames: Record<string, string> = { contacts: "Contact", companies: "Company", tasks: "Task", catalog: "Catalogue item", quotes: "Quotation", bookings: bookingNames[template.booking] || "Booking", payments: "Payment", marketing: "Campaign" };
   const appointmentNames: Record<string, string> = { "Site visits": "Site visit", "Test drives": "Test drive", "Discovery meetings": "Discovery meeting", Interviews: "Interview", Consultations: "Consultation" };
   const itemName = page === "calendar" ? appointmentNames[template.appointment] || "Appointment" : itemNames[page] || "Record";
