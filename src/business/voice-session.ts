@@ -1,15 +1,15 @@
 import type {CallAddress,TestCallResult} from '../api/voice'
 import {fromBase64,HEARS,openMicrophone,openSpeaker,SPEAKS,toBase64} from './voice-audio'
-import {Goodbye} from './voice-goodbye'
+import {Goodbye,FAREWELL} from './voice-goodbye'
 import {asSpoken,LanguageCheck} from './voice-language'
-import {MoodTrack,readingOf,type MoodPoint} from './voice-emotion'
+import {MoodTrack,readingOf} from './voice-emotion'
 import {recordCall} from './voice-recording'
 import {addUsage,noUsage,type UsageMetadata} from './voice-usage'
 import {addLine,AgentVoice,CallerVoice,isVoiced,loudness,ReplyClock,type SpokenLine} from './voice-timing'
 
 export type SessionState='connecting'|'listening'|'speaking'
 type PhoneCheck=NonNullable<TestCallResult['metrics']['phones']>[number]
-type Hooks={checkPhone:(number:string)=>Promise<Omit<PhoneCheck,'atMs'|'number'>&{number:string|null}>;onState:(state:SessionState)=>void;onMood:(mood:MoodPoint)=>void;onLines:(lines:SpokenLine[])=>void;/** `recording` resolves to the audio of both sides, or null when it was not or could not be recorded. */
+type Hooks={checkPhone:(number:string)=>Promise<Omit<PhoneCheck,'atMs'|'number'>&{number:string|null}>;onState:(state:SessionState)=>void;onLines:(lines:SpokenLine[])=>void;/** `recording` resolves to the audio of both sides, or null when it was not or could not be recorded. */
  onEnd:(result:TestCallResult,recording:Promise<Blob|null>)=>void}
 export type VoiceSession={end:()=>void;mute:(muted:boolean)=>void}
 
@@ -24,6 +24,8 @@ const CLOSING_MS=3_000,BREATH_MS=600
 const ANSWER_MS=1_800
 /** A caller who thanked and then says nothing has left. */
 const LEFT_MS=4_000
+/** Silence after the agent's own goodbye ends the call. */
+const PARTED_MS=3_000
 /** After a thank-you the agent may still have a question, such as whether to book: the caller gets longer to answer it. */
 const ASKED_MS=10_000
 const asks=(text='')=>/[?？]\s*["”']?\s*$/.test(text)
@@ -141,6 +143,8 @@ export async function openSession(connect:()=>Promise<CallAddress>,maxMinutes:nu
     clock.forget()
     send({clientContent:{turns:[{role:'user',parts:[{text:LEFT}]}],turnComplete:true}})
    }
+   const last=lines.at(-1)
+   if(last?.speaker==='agent'&&FAREWELL.test(last.text.trim())&&!asks(last.text)&&lines.some(line=>line.speaker==='caller')&&!hangUp&&!muted&&!sending&&!held.length&&now-Math.max(voice.until,caller.lastAt)>=PARTED_MS)return finish('agent')
    if(owedSince&&!hangUp&&!sending&&!held.length&&now-Math.max(owedSince,caller.lastAt)>=OWED_MS){
     owedSince=0
     send({clientContent:{turns:[{role:'user',parts:[{text:ANSWER_NOW}]}],turnComplete:true}})
@@ -214,9 +218,8 @@ export async function openSession(connect:()=>Promise<CallAddress>,maxMinutes:nu
     const reading=readingOf(call.args)
     // A note with nothing said since the last one is about the agent's own prompts, not the caller.
     if(!reading||!unNoted.trim())continue
-    const mood=moods.add(reading,since(),unNoted.trim().split(/\s+/).length)
+    moods.add(reading,since(),unNoted.trim().split(/\s+/).length)
     unNoted=''
-    if(mood)hooks.onMood(mood)
    }
   }
   const {url,model}=await connect()

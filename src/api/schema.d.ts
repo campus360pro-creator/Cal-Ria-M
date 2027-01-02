@@ -3319,7 +3319,7 @@ export interface paths {
         put?: never;
         /**
          * Prepare a test call in the browser
-         * @description Freezes the setup and knowledge for this call. No customer record is involved. Billing by the engine starts when the call connects. Up to 20 in 10 minutes per member. 503 when the engine is not configured.
+         * @description Freezes the setup and knowledge for this call. With `leadId`, the call is linked to that enquiry and its customer, and the agent is given short notes from their earlier calls. Billing by the engine starts when the call connects. Up to 20 in 10 minutes per member. 503 when the engine is not configured.
          */
         post: operations["voiceTestCallStart"];
         delete?: never;
@@ -19194,6 +19194,8 @@ export interface operations {
                             /** @enum {string} */
                             language: "Telugu" | "Hindi" | "English";
                             startedBy: string | null;
+                            leadId: string | null;
+                            customerName: string | null;
                             /** Format: date-time */
                             createdAt: string;
                             durationMs: number | null;
@@ -19248,6 +19250,8 @@ export interface operations {
                                 /** @enum {string} */
                                 frustration?: "none" | "handled" | "not_handled";
                                 outcome?: string;
+                                followUp?: string;
+                                tone?: string;
                             } | null;
                             transcript: {
                                 /** @enum {string} */
@@ -19289,6 +19293,8 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     language: "Telugu" | "Hindi" | "English";
+                    /** Format: uuid */
+                    leadId?: string;
                 };
             };
         };
@@ -19308,6 +19314,8 @@ export interface operations {
                             /** @enum {string} */
                             language: "Telugu" | "Hindi" | "English";
                             startedBy: string | null;
+                            leadId: string | null;
+                            customerName: string | null;
                             /** Format: date-time */
                             createdAt: string;
                             durationMs: number | null;
@@ -19362,6 +19370,8 @@ export interface operations {
                                 /** @enum {string} */
                                 frustration?: "none" | "handled" | "not_handled";
                                 outcome?: string;
+                                followUp?: string;
+                                tone?: string;
                             } | null;
                             transcript: {
                                 /** @enum {string} */
@@ -19553,6 +19563,8 @@ export interface operations {
                         /** @enum {string} */
                         language: "Telugu" | "Hindi" | "English";
                         startedBy: string | null;
+                        leadId: string | null;
+                        customerName: string | null;
                         /** Format: date-time */
                         createdAt: string;
                         durationMs: number | null;
@@ -19607,6 +19619,8 @@ export interface operations {
                             /** @enum {string} */
                             frustration?: "none" | "handled" | "not_handled";
                             outcome?: string;
+                            followUp?: string;
+                            tone?: string;
                         } | null;
                         transcript: {
                             /** @enum {string} */
@@ -19785,6 +19799,8 @@ export interface operations {
                         /** @enum {string} */
                         language: "Telugu" | "Hindi" | "English";
                         startedBy: string | null;
+                        leadId: string | null;
+                        customerName: string | null;
                         /** Format: date-time */
                         createdAt: string;
                         durationMs: number | null;
@@ -19839,6 +19855,8 @@ export interface operations {
                             /** @enum {string} */
                             frustration?: "none" | "handled" | "not_handled";
                             outcome?: string;
+                            followUp?: string;
+                            tone?: string;
                         } | null;
                         transcript: {
                             /** @enum {string} */

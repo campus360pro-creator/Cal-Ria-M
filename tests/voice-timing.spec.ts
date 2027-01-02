@@ -1,5 +1,5 @@
 import {expect,test} from '@playwright/test'
-import {Goodbye} from '../src/business/voice-goodbye'
+import {Goodbye,FAREWELL} from '../src/business/voice-goodbye'
 import {asSpoken,isHindi,LanguageCheck} from '../src/business/voice-language'
 import {journey,MoodTrack,readingOf} from '../src/business/voice-emotion'
 import {addUsage,costUsd,noUsage} from '../src/business/voice-usage'
@@ -93,6 +93,11 @@ test('a bare okay in Telugu letters does not throw away a Telugu answer after an
  expect(check.verdict(true)).toBe('right');check.next()
  check.heard('ఓకే.');check.said('ఈ ఆప్షన్స్ చూడాలనుకుంటున్నారా అండి?')
  expect(check.verdict(true)).toBe('right')
+})
+
+test('the agent\'s own goodbye is known, and ordinary sentences are not',()=>{
+ for(const line of ['Have a great rest of your day, and our team will be in touch soon!','All right, see you tomorrow!','సరేనండి, ఉంటానండి, బాయ్!','जी, फिर मिलते हैं।'])expect(FAREWELL.test(line),line).toBe(true)
+ for(const line of ['We take care of the loan paperwork for free.','Shall I tell you about the sizes?','మీకు ఎంత సైజు కావాలో చెప్తారా?','विज़िट सुबह दस बजे से होती है।'])expect(FAREWELL.test(line),line).toBe(false)
 })
 
 test('a caller who asks for another language may be answered in it',()=>{

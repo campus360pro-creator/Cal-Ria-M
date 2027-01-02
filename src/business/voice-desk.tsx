@@ -5,12 +5,11 @@ import {Button} from '@/components/base/buttons/button'
 import {useVoice,type TestCallResult,type Voice,type VoiceLanguage} from '../api/voice'
 import {Avatar} from '../dashboard'
 import {CheckField} from '../settings-ui'
+import {useLiveLeads} from '../api/leads'
 import {useBusiness} from './model'
 import {Empty,Feedback,Heading,Tabs,useFeedback} from './ui'
 import {blankKnowledge,KnowledgeTab,type KnowledgeDraft} from './voice-knowledge'
 import {TestCalls} from './voice-review'
-import type {MoodPoint} from './voice-emotion'
-import {LiveMood} from './voice-mood'
 import {checkMicrophone,openSession,type SessionState,type VoiceSession} from './voice-session'
 import {LANGUAGES,SetupTab} from './voice-setup'
 import {seconds,type SpokenLine} from './voice-timing'
@@ -32,7 +31,7 @@ export function VoiceDesk({route=''}:{route?:string}){
   <Heading title="Calling agent" description="Teach your AI agent, talk to it here, and improve it before it speaks to customers." actions={!live&&<Button variant="secondary" leadingIcon={RiBookOpenLine} onClick={()=>{setOpened('');setTab(TABS[2])}}>Context</Button>}/>
   {route.startsWith('call-')&&<p className="business-warning" role="note">Calls to customers start once a phone number is connected. Until then you can rehearse with the agent here.</p>}
   {!live&&<Tabs items={TABS} active={tab} onSelect={name=>{setOpened('');setTab(name)}}/>}
-  {tab===TABS[0]&&<TestDesk voice={voice} onLive={setLive} goTo={setTab} onSaved={id=>{setOpened(id);setTab(TABS[1])}}/>}
+  {tab===TABS[0]&&<TestDesk voice={voice} chosen={route.startsWith('call-')?route.slice(5):''} onLive={setLive} goTo={setTab} onSaved={id=>{setOpened(id);setTab(TABS[1])}}/>}
   {tab===TABS[1]&&<TestCalls voice={voice} opened={opened} answer={answer}/>}
   {tab===TABS[2]&&<KnowledgeTab voice={voice} draft={draft} setDraft={setDraft} notify={notify}/>}
   {tab===TABS[3]&&<SetupTab voice={voice} saved={voice.setup.profile} notify={notify}/>}
@@ -45,7 +44,7 @@ function PrivacyNotice(){
   <ul>
    <li><strong>During the call</strong>, your voice goes to Google (Gemini), which runs the agent. This happens whether or not you agree to a recording.</li>
    <li><strong>The recording</strong> holds both voices for the whole call. It is made only if you agree, and kept in this workspace’s private storage.</li>
-   <li><strong>Your mood</strong> is estimated by AI from your words and voice, shown during the call and saved with it.</li>
+   <li><strong>Your mood</strong> is estimated by AI from your words and voice, and noted in the call summary.</li>
    <li><strong>The transcript</strong> is always saved. When the AI review is on, its text goes to Google (Gemini) for the review, with long numbers such as phone numbers hidden.</li>
    <li><strong>Who can open them:</strong> members of this workspace whose role includes the calling agent.</li>
    <li><strong>How long:</strong> until someone deletes them. A manager can delete a recording from the call’s page under Past tests. The transcript stays.</li>
@@ -54,9 +53,10 @@ function PrivacyNotice(){
  </details>
 }
 
-function TestDesk({voice,onLive,goTo,onSaved}:{voice:Voice;onLive:(live:boolean)=>void;goTo:(tab:string)=>void;onSaved:(id:string)=>void}){
- const setup=voice.setup!,{profile}=setup,feedback=useFeedback(),{notify}=useBusiness()
- const [language,setLanguage]=useState<VoiceLanguage>(profile.startLanguage),[phase,setPhase]=useState<SessionState|'idle'|'saving'>('idle'),[lines,setLines]=useState<SpokenLine[]>([]),[muted,setMuted]=useState(false),[secs,setSecs]=useState(0),[mood,setMood]=useState<MoodPoint|null>(null)
+function TestDesk({voice,chosen,onLive,goTo,onSaved}:{voice:Voice;chosen:string;onLive:(live:boolean)=>void;goTo:(tab:string)=>void;onSaved:(id:string)=>void}){
+ const setup=voice.setup!,{profile}=setup,feedback=useFeedback(),{notify}=useBusiness(),live=useLiveLeads()
+ const [leadId,setLeadId]=useState(chosen),leads=(live?.leads??[]).filter(l=>!l.noContact)
+ const [language,setLanguage]=useState<VoiceLanguage>(profile.startLanguage),[phase,setPhase]=useState<SessionState|'idle'|'saving'>('idle'),[lines,setLines]=useState<SpokenLine[]>([]),[muted,setMuted]=useState(false),[secs,setSecs]=useState(0)
  /** Asked again for every call; off until the caller says yes. */
  const [agreed,setAgreed]=useState(false)
  /** A finished call that could not be saved yet. */
@@ -86,12 +86,12 @@ function TestDesk({voice,onLive,goTo,onSaved}:{voice:Voice;onLive:(live:boolean)
   }catch(e){setUnsaved({id,result,recording});idle();throw e}
  }
  const start=()=>feedback.run(async()=>{
-  setLines([]);setMood(null);setSecs(0);setMuted(false);setUnsaved(null)
+  setLines([]);setSecs(0);setMuted(false);setUnsaved(null)
   await checkMicrophone()
   setPhase('connecting');onLive(true)
   try{
-   const started=await voice.startCall(language)
-   const opened=await openSession(()=>voice.connectCall(started.call.id),started.maxMinutes,agreed,{checkPhone:number=>voice.checkPhone(started.call.id,number),onState:setPhase,onLines:setLines,onMood:setMood,onEnd:(result,recording)=>void feedback.run(()=>save(started.call.id,result,agreed?recording:null))})
+   const started=await voice.startCall(language,leads.some(l=>l.id===leadId)?leadId:undefined)
+   const opened=await openSession(()=>voice.connectCall(started.call.id),started.maxMinutes,agreed,{checkPhone:number=>voice.checkPhone(started.call.id,number),onState:setPhase,onLines:setLines,onEnd:(result,recording)=>void feedback.run(()=>save(started.call.id,result,agreed?recording:null))})
    session.current=opened
    if(left.current)opened.end()
   }catch(e){idle();throw e}
@@ -112,6 +112,7 @@ function TestDesk({voice,onLive,goTo,onSaved}:{voice:Voice;onLive:(live:boolean)
    {phase==='idle'?<div className="cd-start">
     {setup.engine!=='ready'&&<p className="business-warning" role="note">The voice service is not connected on the server yet. You can fill in the setup and knowledge now.</p>}
     <div className="cd-lang" role="group" aria-label="Language to start in">{LANGUAGES.map(l=><button type="button" key={l} aria-pressed={language===l} onClick={()=>setLanguage(l)}>{l}</button>)}</div>
+    {leads.length>0&&<label className="business-form">Customer on this call<select value={leadId} onChange={e=>setLeadId(e.target.value)}><option value="">Not chosen</option>{leads.map(l=><option key={l.id} value={l.id}>{[l.name,l.company,l.phone].filter(Boolean).join(' · ')}</option>)}</select><small className="muted">The call is saved on their enquiry, and the agent is reminded of earlier calls.</small></label>}
     <CheckField checked={agreed} onChange={setAgreed}>I agree to this call being recorded</CheckField>
     <p className="muted" role="status">{agreed?'The whole call is recorded, from the first word to the last.':'This call will not be recorded. The written transcript is still saved.'}</p>
     <Button leadingIcon={RiPhoneFill} disabled={!voice.canEdit||setup.engine!=='ready'||feedback.busy} onClick={()=>void start()}>Talk to {profile.agentName}</Button>
@@ -127,7 +128,6 @@ function TestDesk({voice,onLive,goTo,onSaved}:{voice:Voice;onLive:(live:boolean)
   </section>
   <aside className="cd-assist" aria-label="Before you test">
    <header><RiSparkling2Line size={16}/><strong>What it works with</strong></header>
-   {phase!=='idle'&&<LiveMood mood={mood}/>}
    <div className="cd-card"><small>Knowledge</small><p>{sources===1?'1 source':`${sources||'No'} sources`} in use.</p>{phase==='idle'&&<button type="button" className="cd-link" onClick={()=>goTo(TABS[2])}>Add or edit</button>}</div>
    <div className="cd-card"><small>It asks</small><ul>{profile.questions.map(q=><li key={q}>{q}</li>)}</ul>{phase==='idle'&&<button type="button" className="cd-link" onClick={()=>goTo(TABS[3])}>Change setup</button>}</div>
    {replies.length>0&&<div className="cd-card"><small>Average reply so far</small><p>{seconds(replies.reduce((n,x)=>n+x,0)/replies.length)} over {replies.length} replies</p></div>}

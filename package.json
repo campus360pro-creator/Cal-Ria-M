@@ -19,6 +19,7 @@
     "@tanstack/react-table": "^8.21.3",
     "@xyflow/react": "^12.12.1",
     "docx": "^9.16.2",
+    "heic-to": "^1.6.7",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
     "lucide-react": "0.475.0",
