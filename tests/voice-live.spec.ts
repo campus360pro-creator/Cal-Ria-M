@@ -34,8 +34,9 @@ test.afterAll(()=>{server.close()})
 type Message={setup?:{model:string};clientContent?:object;toolResponse?:object;realtimeInput?:{audio?:{data:string}}}
 const GREETING='Hello! I am the AI assistant.'
 /** Follows the service's message types: answers REPLY_AFTER ms after the caller's last sound, and stops when spoken over. */
-async function standIn(page:Page,replyMs:number){
- const seen:{model?:string;socket?:WebSocketRoute;answers:number;cut:number;keptOpen:number;heardAt:number;phone:string}={answers:0,cut:0,keptOpen:0,heardAt:0,phone:''}
+/** `deaf`: the service hears the sound but no words in it, as with noise in the room. */
+async function standIn(page:Page,replyMs:number,deaf=false){
+ const seen:{model?:string;socket?:WebSocketRoute;answers:number;cut:number;keptOpen:number;heardAt:number;phone:string;notes:string}={answers:0,cut:0,keptOpen:0,heardAt:0,phone:'',notes:''}
  await page.routeWebSocket(/BidiGenerateContentConstrained/,ws=>{
   seen.socket=ws
   let lastSound=0,speakingUntil=0,waiting=false
@@ -53,7 +54,7 @@ async function standIn(page:Page,replyMs:number){
   ws.onMessage(raw=>{
    const m=JSON.parse(String(raw)) as Message
    if(m.setup){seen.model=m.setup.model;send({setupComplete:{}});return}
-   if(m.clientContent){say(GREETING,400);send({serverContent:{turnComplete:true}});return}
+   if(m.clientContent){seen.notes+=JSON.stringify(m.clientContent);say(GREETING,400);send({serverContent:{turnComplete:true}});return}
    if(m.toolResponse){if(JSON.stringify(m.toolResponse).includes('check_phone'))seen.phone=JSON.stringify(m.toolResponse);if(JSON.stringify(m.toolResponse).includes('end_call'))seen.keptOpen++;return}
    if(!m.realtimeInput?.audio)return
    const pcm=Buffer.from(m.realtimeInput.audio.data,'base64');let sum=0
@@ -61,7 +62,7 @@ async function standIn(page:Page,replyMs:number){
    if(Math.sqrt(sum/(pcm.length/2))<0.02)return
    lastSound=seen.heardAt=Date.now()
    if(Date.now()<speakingUntil){speakingUntil=0;seen.cut++;send({serverContent:{interrupted:true}})}
-   if(waiting)return
+   if(waiting||deaf)return
    waiting=true
    const answer=()=>{
     const quiet=Date.now()-lastSound
@@ -124,12 +125,10 @@ test('teach the agent, talk to it, see the reply time and fill the gap',async({p
  await expect(page.getByText('Property: Green Acres').first()).toBeVisible()
  await tab(page,'Test call')
  await page.getByRole('button',{name:'Telugu',exact:true}).click()
- await expect(page.getByText('This call will not be recorded.')).toBeVisible()
  await page.getByText('Privacy: what happens to your voice and words').click()
- await expect(page.getByText('It is made only if you agree')).toBeVisible()
+ await expect(page.getByText('Every call is recorded, and the recording is kept')).toBeVisible()
  await shot(page,'consent')
  expect((await new AxeBuilder({page}).analyze()).violations.map(v=>v.id+' '+v.nodes[0].target)).toEqual([])
- await page.getByText('I agree to this call being recorded').click()
  await page.getByRole('button',{name:/^Talk to/}).click()
  await expect(page.getByText('Do you deliver to Warangal?').first()).toBeVisible()
  expect(engine.model).toBe('models/gemini-live-1')
@@ -188,7 +187,7 @@ test('speaking over the agent silences it at once, and a dropped line still keep
  await signIn(page)
  await page.goto('/#telecalling/call-someone')
  await expect(page.getByText('Calls to customers start once a phone number is connected.')).toBeVisible()
- // Nobody agreed to a recording here.
+ // Every call is recorded, a dropped one too.
  let uploads=0
  page.on('request',r=>{if(r.method()==='PUT'&&r.url().endsWith('/recording'))uploads++})
  await page.getByRole('button',{name:/^Talk to/}).click()
@@ -197,8 +196,8 @@ test('speaking over the agent silences it at once, and a dropped line still keep
  await engine.socket?.close({code:1011,reason:'gone'})
  await expect(page.getByText('The connection was lost')).toBeVisible()
  await expect(page.getByText('Interruptions')).toBeVisible()
- await expect(page.getByText('No recording is kept for this call.')).toBeVisible()
- expect(uploads).toBe(0)
+ await expect(page.getByLabel('Recording of this call')).toBeVisible()
+ expect(uploads).toBe(1)
  await expect(page.getByText('Do you deliver to Warangal?').first()).toBeVisible()
 })
 
@@ -206,7 +205,6 @@ test('the agent can hang up unless the caller goes on, and that is not reported 
  test.setTimeout(120_000)
  const engine=await standIn(page,900)
  await signIn(page)
- await page.getByText('I agree to this call being recorded').click()
  await page.getByRole('button',{name:/^Talk to/}).click()
  await expect(page.getByRole('status').filter({hasText:'Listening'})).toBeVisible()
  const hangUp=()=>engine.socket?.send(Buffer.from(JSON.stringify({toolCall:{functionCalls:[{id:'1',name:'end_call',args:{}}]}})))
@@ -222,4 +220,31 @@ test('the agent can hang up unless the caller goes on, and that is not reported 
  hangUp()
  await expect(page.getByText('The agent ended it')).toBeVisible()
  await expect(page.getByLabel('Recording of this call')).toBeVisible()
+ // The list of past calls plays it too.
+ await page.getByRole('button',{name:'Test calls'}).click()
+ await page.getByRole('button',{name:/^Play the recording of/}).click()
+ await expect(page.getByLabel('Recording of this call')).toBeVisible()
+})
+
+test('a muted caller is told so, and the call closes itself if they stay muted',async({page})=>{
+ test.setTimeout(120_000)
+ const engine=await standIn(page,900)
+ await signIn(page)
+ await page.getByRole('button',{name:/^Talk to/}).click()
+ await expect(page.getByRole('status').filter({hasText:'Listening'})).toBeVisible()
+ await page.getByRole('button',{name:'Mute',exact:true}).click()
+ await expect.poll(()=>engine.notes,{timeout:20_000}).toContain('it seems they are on mute')
+ expect(engine.notes).not.toContain('stayed muted')
+ await expect.poll(()=>engine.notes,{timeout:35_000}).toContain('stayed muted')
+ await expect(page.getByText('The agent ended it')).toBeVisible({timeout:20_000})
+})
+
+test('noise with no words in it does not keep the call open: two prompts, then a goodbye',async({page})=>{
+ test.setTimeout(120_000)
+ const engine=await standIn(page,900,true)
+ await signIn(page)
+ await page.getByRole('button',{name:/^Talk to/}).click()
+ await expect(page.getByRole('status').filter({hasText:'Listening'})).toBeVisible()
+ await expect(page.getByText('The agent ended it')).toBeVisible({timeout:70_000})
+ expect(engine.notes.match(/has been silent/g)).toHaveLength(2)
 })

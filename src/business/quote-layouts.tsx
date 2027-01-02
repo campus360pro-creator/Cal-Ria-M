@@ -7,7 +7,7 @@ import {Button} from '@/components/base/buttons/button'
 import {Dropdown,DropdownItem,DropdownPopover,DropdownTrigger} from '@/components/base/dropdown/dropdown'
 import {cx} from '@/utils/cx'
 import {useStoredImage} from '../api/stored-files'
-import {dateLabel,uid} from '../crm'
+import {dmy,uid} from '../crm'
 import type {QuoteDraft,QuoteLine,QuotePackage} from './contracts'
 import {blankLine} from './model'
 import {PaperNumber,PaperText} from './paper-fields'
@@ -20,7 +20,7 @@ import {amountInWords,calculate,lineAmounts} from './quote-pricing'
 import {layoutProps,type DesignKey} from './quote-themes'
 
 const measure=new Intl.NumberFormat('en-IN',{maximumFractionDigits:3})
-const date=(value:string)=>value?dateLabel(value+'T12:00:00'):'—'
+const date=(value:string)=>value?dmy(value):'—'
 
 type PageDesign=Exclude<DesignKey,'offer'>
 type Column='index'|'item'|'name'|'spec'|'details'|'qty'|'gst'|'rate'|'amount'
@@ -53,7 +53,7 @@ export function DesignDocument({brand,number,draft,pkg,edit,design,thumbnail}:Pr
  const validUntil=edit?<><input type="date" className="paper-input paper-date" aria-label="Valid through" value={draft.validUntil} onChange={e=>set({validUntil:e.target.value})}/><span className="paper-print">{date(draft.validUntil)}</span></>:date(draft.validUntil)
  const title=edit?<PaperText label="Quotation title" value={draft.title} onChange={value=>set({title:value})} placeholder="Quotation title" maxLength={200}/>:draft.title
  const requirements=edit?<PaperText label="Customer requirements" value={draft.requirements} onChange={value=>set({requirements:value})} placeholder="Describe the project in a short phrase" maxLength={4000} className={cx('paper-copy',!draft.requirements&&'paper-empty')}/>:draft.requirements&&<p className="paper-copy">{draft.requirements}</p>
- const today=date(day())
+ const today=date(draft.date??day())
  const option=draft.packages.length>1?' · '+pkg.name:''
  const word=(k:string,standard:string)=>edit||wordOf(draft,k,standard)
 

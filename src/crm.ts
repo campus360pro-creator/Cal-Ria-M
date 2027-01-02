@@ -11,6 +11,8 @@ export type WorkspaceData = {leads:Lead[]; extra:Record<string,unknown>; stages:
 export type Template = {name:string;lead:string;deal:string;catalog:string;booking:string;appointment:string;stages:string[];fields:Field[];modules:string[];metrics:[string,string];workflow:string}
 export const uid = () => globalThis.crypto?.randomUUID?.() ?? (Date.now().toString(36) + Math.random().toString(36).slice(2))
 export const money = (value:number) => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(value)
+/** Dates on quotations: always dd/mm/yyyy. */
+export const dmy = (day:string) => day.slice(0,10).split('-').reverse().join('/')
 export const dateLabel = (value:string) => new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:'numeric'}).format(new Date(value))
 const moduleIds = ['dashboard','leads','deals','contacts','companies','tasks','calendar','catalog','quotes','bookings','payments','inbox','marketing','analytics','intelligence','research','agents','voice','automation','knowledge']
 function template(name:string,lead:string,deal:string,catalog:string,booking:string,appointment:string,stages:string[],fieldNames:string[],metrics:[string,string],modules:string[]=moduleIds):Template {

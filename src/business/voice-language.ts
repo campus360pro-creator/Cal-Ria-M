@@ -22,6 +22,12 @@ export function languageOf(text:string):Spoken|null{
  * that way, above all after some Telugu. None of these is a Telugu word.
  */
 const HINDI_IN_TELUGU=new Set(`క్యా హై హైం హూ హూఁ మే మేం మైం ముఝే ముజే మేరా మేరే మేరీ మేరేకో ఆప్ ఆప్కా ఆప్కి ఆప్కే ఆప్కో కా కీ కి కే కో సే లియే కబ్ కౌన్ కౌనసా కౌనసే కైసా కైసే కైసీ కిత్నా కితనా కితనే కహా కహాఁ క్యోం క్యూ నహీ నహి నై ఔర్ బోలో బోల్ బతావో బతాఇయే బతాయే హోనా హోతా హోతీ హోతే రెహతా రహతా రెహతీ సక్తా సక్తీ సక్తి సకతా సకతీ చాహియే చాహతా చాహతీ దేఖ్నా దేఖ్నే దేఖ్ లేనా దేనా కరో కరనా కరూంగా కరూంగీ ఆవూంగా ఆవూంగీ జానా గయా గయీ థా థీ మగర్ లేకిన్ అగర్ బహుత్ బహోత్ యహాం వహాం యహా వహా ఉధర్ ఇధర్ పైసే పైసా వాలా వాలీ నక్కో కుచ్ సబ్ అచ్చి అచ్ఛా అచ్ఛీ బిల్కుల్ గుస్సా డర్ లగ్ రహా రహీ రహే మిలా మిలేగా సైచ్ కల్ వో యే ఇస్ ఉస్ హమ్ హమారా తుమ్ ఉస్కి పలే కట్ దో ఠీక్ హాంజీ దీజియే రఖో జరూరత్ పతా మత్ ఫిర్ అభీ`.split(/\s+/))
+/** Everyday Hindi words in English letters, as the speech service sometimes writes them. None is an English or Telugu word. */
+const HINDI_IN_ENGLISH=new Set('hai hain kya kyaa kitna kitne kitni mujhe mujhko mereko mera meri chahiye chahie nahi nahin nai kaha kahan batao bataiye bataye bolo boliye kaise kaisa kaisi kyun kyu aur wala wali karo karna karenge hoga hogi milega milta aap aapka aapke apna yahan wahan paisa accha acha theek thik abhi kuch sakta sakte dekhna lena dena'.split(' '))
+const isRomanHindi=(words:string[])=>{
+ const hindi=words.filter(word=>HINDI_IN_ENGLISH.has(word.toLowerCase())).length
+ return hindi>=2&&hindi*3>=words.length
+}
 const wordsOf=(text:string)=>text.split(/[\s,.!?;:।|"'-]+/).filter(Boolean)
 const TELUGU=/[\u0C00-\u0C7F]/,DEVANAGARI=/[\u0900-\u097F]/
 
@@ -57,7 +63,7 @@ export const asSpoken=(text:string)=>isHindi(text)?inHindiLetters(text):text
 /** The caller may just have said a name. */
 const spokenBy=(text:string):Spoken|null=>{
  const words=wordsOf(text)
- if(isHindi(text))return 'Hindi'
+ if(isHindi(text)||isRomanHindi(words))return 'Hindi'
  // "అండి" is how Telugu is politely spoken, so even two or three words with it are clearly Telugu.
  if(words.some(word=>word.endsWith('ండి')))return 'Telugu'
  const language=languageOf(text)

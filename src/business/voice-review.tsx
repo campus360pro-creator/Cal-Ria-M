@@ -1,5 +1,5 @@
 'use client'
-import {useState} from 'react'
+import {Fragment,useState} from 'react'
 import {RiAddLine,RiArrowLeftLine} from '@remixicon/react'
 import {Chip,type ChipColor} from '@/components/base/badges/chip'
 import {Button} from '@/components/base/buttons/button'
@@ -67,9 +67,9 @@ export function CallReview({voice,call,back,answer}:{voice:Voice;call:TestCall;b
 
 /** Test calls, newest first. */
 export function TestCalls({voice,answer,opened}:{voice:Voice;answer:(question:string)=>void;opened:string}){
- const [open,setOpen]=useState(opened)
+ const [open,setOpen]=useState(opened),[playing,setPlaying]=useState('')
  const call=voice.calls.find(c=>c.id===open)
  if(call)return <CallReview key={call.id} voice={voice} call={call} back={()=>setOpen('')} answer={answer}/>
  const done=voice.calls.filter(c=>c.status==='completed')
- return <Section title="Test calls" sub="The latest 50. These are rehearsals, not calls to customers.">{!done.length?<Empty text="No test calls yet."/>:<ul className="call-list">{done.map(c=>{const t=replySummary(c.metrics?.replyMs??[]);return <li key={c.id}><div><strong>{c.customerName?`${c.customerName}: `:''}{c.review?.summary||`${c.language} test call`}</strong><small>{[when(c.createdAt),c.language,clock(c.durationMs??0),t&&`usual reply ${seconds(t.typical)}`,c.startedBy].filter(Boolean).join(' · ')}</small></div>{!!c.review?.unanswered.length&&<Chip color="orange">{c.review.unanswered.length===1?'1 gap':`${c.review.unanswered.length} gaps`}</Chip>}<Button size="small" variant="secondary" aria-label={`Open the test call of ${when(c.createdAt)}`} onClick={()=>setOpen(c.id)}>Open</Button></li>})}</ul>}</Section>
+ return <Section title="Test calls" sub="The latest 50. These are rehearsals, not calls to customers.">{!done.length?<Empty text="No test calls yet."/>:<ul className="call-list">{done.map(c=>{const t=replySummary(c.metrics?.replyMs??[]);return <Fragment key={c.id}><li><div><strong>{c.customerName?`${c.customerName}: `:''}{c.review?.summary||`${c.language} test call`}</strong><small>{[when(c.createdAt),c.language,clock(c.durationMs??0),t&&`usual reply ${seconds(t.typical)}`,c.startedBy].filter(Boolean).join(' · ')}</small></div>{!!c.review?.unanswered.length&&<Chip color="orange">{c.review.unanswered.length===1?'1 gap':`${c.review.unanswered.length} gaps`}</Chip>}<Button size="small" variant="secondary" aria-label={`Open the test call of ${when(c.createdAt)}`} onClick={()=>setOpen(c.id)}>Open</Button>{c.metrics?.recorded&&<Button size="small" variant="secondary" aria-expanded={playing===c.id} aria-label={`Play the recording of ${when(c.createdAt)}`} onClick={()=>setPlaying(playing===c.id?'':c.id)}>{playing===c.id?'Hide recording':'Recording'}</Button>}</li>{playing===c.id&&<li><div className="w-full"><Recording voice={voice} call={c}/></div></li>}</Fragment>})}</ul>}</Section>
 }

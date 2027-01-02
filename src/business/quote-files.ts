@@ -1,4 +1,6 @@
 import {amountInWords,calculate,lineAmounts} from './quote-pricing'
+import {dmy} from '../crm'
+import {day} from '../operations-data'
 import {designOf,onAccent} from './quote-themes'
 import {wordOf} from './quote-wording'
 import {exportDesignPDF} from './quote-layout-pdf'
@@ -20,7 +22,8 @@ function content({draft,pkg,brand,number}:ExportDocument){
    ...headerLines(template),
    draft.customer&&wordOf(draft,'preparedFor','Prepared for')+': '+draft.customer,
    draft.customerDetails,
-   draft.validUntil&&wordOf(draft,'validThrough','Valid through')+': '+draft.validUntil,
+   wordOf(draft,'dateLabel','Date')+': '+dmy(draft.date??day()),
+   draft.validUntil&&wordOf(draft,'validThrough','Valid through')+': '+dmy(draft.validUntil),
    draft.property&&[draft.property.projectName,'Unit '+draft.property.unitName,draft.property.area+' '+draft.property.measure,draft.property.configuration].filter(Boolean).join(' / '),
    draft.requirements
   ].filter((value):value is string=>!!value),

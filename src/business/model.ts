@@ -15,6 +15,9 @@ export const baseTemplate:QuoteTemplate={id:'standard',name:'Business proposal',
 export function createDraft(lead:Lead|undefined, template:QuoteTemplate=baseTemplate):QuoteDraft {
  return {leadId:lead?.id??'',customer:lead?.name??'',title:'',requirements:'',validUntil:day(30),followUp:day(3),terms:template.terms,notes:'',discount:0,taxInclusive:false,round:false,advance:0,milestones:'',template:{...template},packages:[{id:uid(),name:'Standard',lines:[blankLine()],warranty:''}]}
 }
+/** The heading is just "Quotation": the customer is named once, under it. Earlier drafts carried the name in it too. */
+export const plainTitle=(d:{title:string;customer:string})=>{const m=d.title.match(/^(?:quotation|proposal) for (.+)$/i);return m&&[d.customer.trim().toLowerCase(),'customer'].includes(m[1].trim().toLowerCase())?'Quotation':d.title}
+export const plainDraft=<T extends {title:string;customer:string}>(d:T):T=>plainTitle(d)===d.title?d:{...d,title:plainTitle(d)}
 export function draftIssues(draft:QuoteDraft) {
  const issues:string[]=[]
  if(!draft.title.trim())issues.push('Quotation title')
@@ -26,7 +29,9 @@ export function draftIssues(draft:QuoteDraft) {
    if(!pkg.name.trim())issues.push('Package name')
    if(!pkg.lines.some(l=>!l.optional))issues.push(`${pkg.name}: at least one included line`)
    pkg.lines.forEach((l,i)=>{
-     if(!l.description.trim()||!l.unit.trim()||!Number.isFinite(l.quantity)||l.quantity<=0||l.rate===null||!Number.isFinite(l.rate)||l.rate<0||l.tax===null||!Number.isFinite(l.tax)||l.tax<0||l.tax>100||!Number.isFinite(l.discount)||l.discount<0||l.discount>100)issues.push(`${pkg.name}: verify line ${i+1} description, unit, quantity, rate, discount and tax`)
+     // Says which item and what it lacks, in the words on the screen.
+   const lacks=[!l.description.trim()&&'description',!l.unit.trim()&&'unit',!(Number.isFinite(l.quantity)&&l.quantity>0)&&'quantity',!(l.rate!==null&&Number.isFinite(l.rate)&&l.rate>=0)&&'rate',!(l.tax!==null&&Number.isFinite(l.tax)&&l.tax>=0&&l.tax<=100)&&'GST % (type it beside GST near the total; 0 if none)',!(Number.isFinite(l.discount)&&l.discount>=0&&l.discount<=100)&&'discount'].filter(Boolean)
+   if(lacks.length)issues.push(`${draft.packages.length>1?pkg.name+', ':''}item ${i+1}${l.description.trim()?' ('+l.description.trim()+')':''} needs ${lacks.join(', ')}`)
    })
    if(draft.advance>calculate(draft,pkg).total)issues.push(`${pkg.name}: advance exceeds total`)
  }
@@ -244,7 +249,7 @@ export const quoteAI:QuotationAI={async generate({scope,description,draft}){
  const lines=description.split(/\n|;/).map(s=>s.trim()).filter(Boolean).slice(0,10)
  if(!lines.length)throw Error('Confirm customer requirements before generating.')
  const next=structuredClone(draft)
- next.title ||= 'Proposal for '+(draft.customer||'customer')
+ next.title ||= 'Quotation'
  next.requirements=description
  next.packages[0].lines=lines.map(description=>({...blankLine(),description}))
  return {draft:next,missing:['Confirm quantities and units','Select approved prices or enter reviewed rates and taxes'],simulated:true}

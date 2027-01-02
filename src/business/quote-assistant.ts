@@ -1,5 +1,6 @@
 import type {PriceItem, QuoteDraft, QuoteLine, QuoteTemplate} from './contracts'
-import {blankLine, isUsablePrice} from './model'
+import {dmy} from '../crm'
+import {blankLine, isUsablePrice, plainTitle} from './model'
 
 export interface QuoteAssistantRequest {
  draft: QuoteDraft
@@ -51,7 +52,7 @@ export const simulatedQuoteAssistant: QuoteAssistantProvider = {
    const template = note.match(/^(?:change template to|use template)\s+(.+)$/i)
    if(customer){
     if(next.leadId&&next.customer.toLowerCase()!==customer[1].toLowerCase())throw Error('Select the correct CRM customer before changing the name.')
-    if(next.title==='Quotation'||next.title==='Quotation for '+next.customer)next.title='Quotation for '+customer[1]
+    next.title=plainTitle(next)
     next.customer=customer[1]
     changes.push('Customer: '+next.customer)
    } else if(title){
@@ -76,7 +77,7 @@ export const simulatedQuoteAssistant: QuoteAssistantProvider = {
     const date = new Date(validity[1]+'T00:00Z')
     if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0,10)!==validity[1]) throw Error('Enter a valid date as YYYY-MM-DD.')
     next.validUntil = validity[1]
-    changes.push('Valid through '+next.validUntil)
+    changes.push('Valid through '+dmy(next.validUntil))
    } else if (terms) {
     next.milestones = terms[1]
     changes.push('Payment terms: '+terms[1])

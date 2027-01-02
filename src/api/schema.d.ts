@@ -3564,6 +3564,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/business-units/{unitId}/voice/knowledge/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft knowledge from the business data
+         * @description Price list, saved products, properties and quotation terms of this unit, as text to check and save. No customer details; nothing is stored or sent anywhere.
+         */
+        post: operations["voiceKnowledgeGenerate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/business-units/{unitId}/voice/knowledge/read": {
         parameters: {
             query?: never;
@@ -9156,6 +9176,8 @@ export interface operations {
                                     };
                                     title: string;
                                     requirements: string;
+                                    /** Format: date */
+                                    date?: string;
                                     validUntil: string | "";
                                     followUp: string | "";
                                     terms: string;
@@ -9327,6 +9349,8 @@ export interface operations {
                         };
                         title: string;
                         requirements: string;
+                        /** Format: date */
+                        date?: string;
                         validUntil: string | "";
                         followUp: string | "";
                         terms: string;
@@ -9497,6 +9521,8 @@ export interface operations {
                                 };
                                 title: string;
                                 requirements: string;
+                                /** Format: date */
+                                date?: string;
                                 validUntil: string | "";
                                 followUp: string | "";
                                 terms: string;
@@ -9693,6 +9719,8 @@ export interface operations {
                                 };
                                 title: string;
                                 requirements: string;
+                                /** Format: date */
+                                date?: string;
                                 validUntil: string | "";
                                 followUp: string | "";
                                 terms: string;
@@ -9835,6 +9863,8 @@ export interface operations {
                                 };
                                 title: string;
                                 requirements: string;
+                                /** Format: date */
+                                date?: string;
                                 validUntil: string | "";
                                 followUp: string | "";
                                 terms: string;
@@ -10012,6 +10042,8 @@ export interface operations {
                         };
                         title: string;
                         requirements: string;
+                        /** Format: date */
+                        date?: string;
                         validUntil: string | "";
                         followUp: string | "";
                         terms: string;
@@ -10182,6 +10214,8 @@ export interface operations {
                                 };
                                 title: string;
                                 requirements: string;
+                                /** Format: date */
+                                date?: string;
                                 validUntil: string | "";
                                 followUp: string | "";
                                 terms: string;
@@ -10349,6 +10383,8 @@ export interface operations {
                         };
                         title: string;
                         requirements: string;
+                        /** Format: date */
+                        date?: string;
                         validUntil: string | "";
                         followUp: string | "";
                         terms: string;
@@ -10578,6 +10614,8 @@ export interface operations {
                                 };
                                 title: string;
                                 requirements: string;
+                                /** Format: date */
+                                date?: string;
                                 validUntil: string | "";
                                 followUp: string | "";
                                 terms: string;
@@ -11174,6 +11212,8 @@ export interface operations {
                         };
                         title: string;
                         requirements: string;
+                        /** Format: date */
+                        date?: string;
                         validUntil: string | "";
                         followUp: string | "";
                         terms: string;
@@ -11322,6 +11362,8 @@ export interface operations {
                             };
                             title: string;
                             requirements: string;
+                            /** Format: date */
+                            date?: string;
                             validUntil: string | "";
                             followUp: string | "";
                             terms: string;
@@ -11783,6 +11825,8 @@ export interface operations {
                         };
                         title: string;
                         requirements: string;
+                        /** Format: date */
+                        date?: string;
                         validUntil: string | "";
                         followUp: string | "";
                         terms: string;
@@ -11932,6 +11976,8 @@ export interface operations {
                             };
                             title: string;
                             requirements: string;
+                            /** Format: date */
+                            date?: string;
                             validUntil: string | "";
                             followUp: string | "";
                             terms: string;
@@ -20388,6 +20434,45 @@ export interface operations {
             };
         };
     };
+    voiceKnowledgeGenerate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        text: string;
+                        truncated: boolean;
+                        fromImage: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     voiceKnowledgeRead: {
         parameters: {
             query?: never;
@@ -20601,6 +20686,7 @@ export interface operations {
                                     result: "ok" | "invalid" | "already_saved";
                                     doNotDisturb: boolean;
                                 }[];
+                                recorded?: boolean;
                             } | null;
                             review: {
                                 summary: string;
@@ -20617,6 +20703,8 @@ export interface operations {
                                 frustration?: "none" | "handled" | "not_handled";
                                 outcome?: string;
                                 followUp?: string;
+                                interest?: string;
+                                place?: string;
                                 tone?: string;
                             } | null;
                             transcript: {
@@ -20721,6 +20809,7 @@ export interface operations {
                                     result: "ok" | "invalid" | "already_saved";
                                     doNotDisturb: boolean;
                                 }[];
+                                recorded?: boolean;
                             } | null;
                             review: {
                                 summary: string;
@@ -20737,6 +20826,8 @@ export interface operations {
                                 frustration?: "none" | "handled" | "not_handled";
                                 outcome?: string;
                                 followUp?: string;
+                                interest?: string;
+                                place?: string;
                                 tone?: string;
                             } | null;
                             transcript: {
@@ -20910,6 +21001,7 @@ export interface operations {
                             result: "ok" | "invalid" | "already_saved";
                             doNotDisturb: boolean;
                         }[];
+                        recorded?: boolean;
                     };
                 };
             };
@@ -20970,6 +21062,7 @@ export interface operations {
                                 result: "ok" | "invalid" | "already_saved";
                                 doNotDisturb: boolean;
                             }[];
+                            recorded?: boolean;
                         } | null;
                         review: {
                             summary: string;
@@ -20986,6 +21079,8 @@ export interface operations {
                             frustration?: "none" | "handled" | "not_handled";
                             outcome?: string;
                             followUp?: string;
+                            interest?: string;
+                            place?: string;
                             tone?: string;
                         } | null;
                         transcript: {
@@ -21206,6 +21301,7 @@ export interface operations {
                                 result: "ok" | "invalid" | "already_saved";
                                 doNotDisturb: boolean;
                             }[];
+                            recorded?: boolean;
                         } | null;
                         review: {
                             summary: string;
@@ -21222,6 +21318,8 @@ export interface operations {
                             frustration?: "none" | "handled" | "not_handled";
                             outcome?: string;
                             followUp?: string;
+                            interest?: string;
+                            place?: string;
                             tone?: string;
                         } | null;
                         transcript: {
