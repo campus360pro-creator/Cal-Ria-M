@@ -1,5 +1,5 @@
-/** Plenty for two voices; 15 minutes stays under 4 MB. */
-const BITS_PER_SECOND=32_000
+/** Enough for two voices; the longest call, 55 minutes, stays under 8 MB. */
+const BITS_PER_SECOND=16_000
 
 export type CallRecorder={
  /** Adds audio the agent sent (16-bit PCM), after whatever of its audio is still waiting to play. */

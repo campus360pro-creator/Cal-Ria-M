@@ -10,7 +10,8 @@ import {wordOf} from './quote-wording'
 /** The Simple and Prestige themes as PDF pages, following quote-layouts.tsx. The built-in fonts have no rupee sign. */
 const plain=new Intl.NumberFormat('en-IN',{maximumFractionDigits:3})
 const money=(amount:number)=>(amount<0?'- ':'')+'Rs. '+new Intl.NumberFormat('en-IN',{maximumFractionDigits:2,minimumFractionDigits:Number.isInteger(amount)?0:2}).format(Math.abs(amount))
-const date=(value:Date)=>new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:'numeric'}).format(value)
+const date=(value:Date)=>new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(value)
+const printedOn=(draft:{date?:string})=>draft.date?new Date(draft.date+'T12:00:00'):new Date()
 const quantity=(l:QuoteLine)=>l.length&&l.width?`${plain.format(l.quantity)} x ${l.length} x ${l.width} = ${plain.format(l.quantity*l.length*l.width)} ${l.unit}`:`${plain.format(l.quantity)} ${l.unit}`
 const rate=(l:QuoteLine)=>l.rate===null?'':money(l.rate)
 const amount=(l:QuoteLine)=>l.rate===null?'-':money(lineAmounts(l).amount)
@@ -59,7 +60,7 @@ export async function exportSimplePDF(input:ExportDocument){
  pdf.setFillColor(...tint(t.color,0.24));pdf.setDrawColor('#111111');pdf.setLineWidth(0.3);pdf.rect(M,M,width,18,'FD')
  if(hasLogo)placeLogo(M+2,M+2,26,14)
  const inner=width-(hasLogo?60:8)
- const label=[name,wordOf(draft,'date',`(Dt ${date(new Date())})`)].filter(Boolean).join('  ')
+ const label=[name,wordOf(draft,'date',`(Dt ${date(printedOn(draft))})`)].filter(Boolean).join('  ')
  pdf.setFont(font,'bold');pdf.setFontSize(18*scale)
  const size=Math.min(18,18*inner/Math.max(pdf.getTextWidth(label),1))
  text(label,W/2,M+11.5,{size,bold:true,align:'center'})
@@ -112,7 +113,7 @@ export async function exportPrestigePDF(input:ExportDocument){
  const metaX=split+8
  text(t.header.toUpperCase(),metaX,22,{size:24,bold:true,color:navy})
  pdf.setFillColor(gold);pdf.rect(metaX,25,right-metaX,1.2,'F')
- ;[['Quotation No.',wordOf(draft,'number',number+(draft.packages.length>1?' - '+pkg.name:''))],['Date',wordOf(draft,'date',date(new Date()))],['Valid until',draft.validUntil?date(new Date(draft.validUntil+'T12:00:00')):'']].filter(([,value])=>value).forEach(([label,value],i)=>{
+ ;[['Quotation No.',wordOf(draft,'number',number+(draft.packages.length>1?' - '+pkg.name:''))],['Date',wordOf(draft,'date',date(printedOn(draft)))],['Valid until',draft.validUntil?date(new Date(draft.validUntil+'T12:00:00')):'']].filter(([,value])=>value).forEach(([label,value],i)=>{
   pdf.setFillColor(gold);pdf.circle(metaX+1,32+i*5.6-1.2,0.8,'F')
   text(label,metaX+4,32+i*5.6,{size:9,bold:true});text(value,right,32+i*5.6,{size:9,align:'right'})
  })

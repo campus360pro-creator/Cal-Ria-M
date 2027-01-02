@@ -55,22 +55,36 @@ export class AgentVoice{
  }
 }
 
-/** Louder than this is a person talking into the microphone, not what is left of the agent's voice from the speaker. */
+/** Loud enough to be a person talking in any room. The level asked for never goes above this. */
 const SPEECH=0.03
+/** In a quiet room with little of the agent's voice coming back, speech this soft counts too. */
+const SOFT=0.012
 /** This much of it, with only short gaps, means the caller is speaking over the agent; a cough or a click is shorter. */
 const SPEAKS_OVER_MS=200
 
 /** Listens to the microphone for the caller speaking over the agent. */
 export class CallerVoice{
  private over=0
+ /** The room's steady noise, and what is left of the agent's voice after echo cancelling. */
+ private noise=0
+ private echo=0
+ private falseAlarms=0
  /** When the caller last spoke up. */
  lastAt=0
+ /** How loud a sound must be to count as speaking over the agent, in this room, now. */
+ get needed(){return this.falseAlarms>=2?SPEECH:Math.min(SPEECH,Math.max(SOFT,this.noise*3,this.echo*2.5))}
  /** Adds a piece of microphone sound; true once the caller is speaking over the agent. */
  hears(level:number,ms:number,at:number,agentTalks:boolean){
+  const loud=level>=this.needed
   if(level>=SPEECH)this.lastAt=at
-  this.over=agentTalks?Math.max(0,this.over+(level>=SPEECH?ms:-ms/2)):0
+  // The noise falls at once in a pause and rises slowly, so speech does not count as noise.
+  if(!agentTalks)this.noise=level<this.noise?level:this.noise+(level-this.noise)*0.02
+  else if(!loud)this.echo+=(level-this.echo)*0.1
+  this.over=agentTalks?Math.max(0,this.over+(loud?ms:-ms/2)):0
   return this.over>=SPEAKS_OVER_MS
  }
+ /** The agent was stopped and no words followed. Twice, and only a raised voice stops it for the rest of the call. */
+ falseAlarm(){this.falseAlarms++}
 }
 
 /** Loudness (0–1) of 16-bit little-endian PCM. */

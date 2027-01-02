@@ -52,7 +52,7 @@ export async function exportBskPDF({draft,pkg,brand,number}:ExportDocument){
  decorate()
  y=TOP
  write(word('heading'),{size:17,color:BLUE,align:'center',gap:18})
- write(wordOf(draft,'date','Date: '+offerDate()),{bold:true,align:'right',gap:number==='Draft'?10:2})
+ write(wordOf(draft,'date','Date: '+offerDate(draft.date)),{bold:true,align:'right',gap:number==='Draft'?10:2})
  if(number!=='Draft')write('Quotation no: '+number,{bold:true,align:'right',gap:10})
  if(draft.customer||draft.customerDetails)write([word('to'),draft.customer,draft.customerDetails??''].filter(Boolean).join('\n'),{gap:14})
  if(draft.title)write([word('subjectLabel'),draft.title].filter(Boolean).join(' '),{bold:true,align:'center',underline:true,gap:13})

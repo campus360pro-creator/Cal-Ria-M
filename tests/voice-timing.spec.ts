@@ -3,7 +3,7 @@ import {Goodbye,FAREWELL} from '../src/business/voice-goodbye'
 import {asSpoken,isHindi,LanguageCheck} from '../src/business/voice-language'
 import {journey,MoodTrack,readingOf} from '../src/business/voice-emotion'
 import {addUsage,costUsd,noUsage} from '../src/business/voice-usage'
-import {addLine,AgentVoice,ReplyClock,replySummary} from '../src/business/voice-timing'
+import {addLine,AgentVoice,ReplyClock,replySummary,CallerVoice} from '../src/business/voice-timing'
 
 test('reply time runs from the last sound to the first answer',()=>{
  const clock=new ReplyClock()
@@ -119,4 +119,35 @@ test('Hindi written in Telugu letters is known as Hindi and shown in Hindi lette
  const check=new LanguageCheck()
  check.heard('కబ్ కబ్ ఆ సక్తి హూ ప్లాట్ దేఖ్నే కే లియే?');check.said('మీరు వారంలో ఏ రోజైనా రావచ్చు అండి.')
  expect([check.verdict(),check.caller]).toEqual(['wrong','Hindi'])
+})
+
+test('soft speech stops the agent in a quiet room, but not steady noise, a click or its own echo',()=>{
+ const run=(voice:CallerVoice,level:number,ms:number,agent:boolean)=>{let stopped=false;for(let t=0;t<ms;t+=40)stopped=voice.hears(level,40,t,agent)||stopped;return stopped}
+ const quiet=new CallerVoice()
+ run(quiet,0.002,1000,false)
+ expect(run(quiet,0.018,400,true)).toBe(true)
+ const click=new CallerVoice()
+ expect(run(click,0.2,80,true)).toBe(false)
+ const fan=new CallerVoice()
+ run(fan,0.009,4000,false)
+ expect(run(fan,0.011,2000,true)).toBe(false)
+ expect(run(fan,0.05,400,true)).toBe(true)
+ const echo=new CallerVoice()
+ expect(run(echo,0.01,3000,true)).toBe(false)
+ expect(run(echo,0.02,1000,true)).toBe(false)
+ const fooled=new CallerVoice()
+ fooled.falseAlarm();fooled.falseAlarm()
+ expect(run(fooled,0.018,1000,true)).toBe(false)
+ expect(run(fooled,0.05,400,true)).toBe(true)
+})
+
+test('Hindi typed in English letters is answered in Hindi, not dropped as English',()=>{
+ const check=new LanguageCheck()
+ check.heard('Cost kitna hai wo area ka?')
+ expect(check.caller).toBe('Hindi')
+ check.said('टू बी एच के बासठ लाख से शुरू होता है जी, कार पार्किंग के साथ।')
+ expect(check.verdict(true)).toBe('right')
+ const english=new LanguageCheck()
+ english.heard('What is the price of the plot at Kokapet?')
+ expect(english.caller).toBe('English')
 })

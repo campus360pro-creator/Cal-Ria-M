@@ -41,11 +41,19 @@ const MOOD_TOOL='note_mood',PHONE_TOOL='check_phone'
 /** Now and then the model notes the mood and then says nothing. After this long it is asked for its answer. */
 const OWED_MS=1_500
 const ANSWER_NOW='[You noted the mood but have not answered the caller. Answer what they said now, aloud.]'
-/** After this much silence the agent takes the lead again, a few times at most, so an empty line is not talked to for ever. */
-const SILENT_MS=7_000,MOST_NUDGES=2
-const silentNote=(language:string|null)=>`[The caller has been silent for a while. Say one short, friendly sentence in ${language??'the language of the call'}: ask your last question again in other words, or if there was none, ask one that helps them go on.]`
+/** The one limit for a caller who says nothing, muted or not: after this long the agent says something, and after the second time unanswered it closes the call. */
+const SILENT_MS=10_000,MOST_NUDGES=2
+/** A sound this recent may be the caller starting to speak, so the agent waits; steady noise is not waited for longer than this. */
+const SOUND_MS=1_500,NOISE_MS=4_000
+/** A goodbye that steady noise would otherwise keep open. */
+const LONGEST_CLOSING_MS=12_000
+const mutedNote=(language:string|null)=>`[The caller's microphone is muted, so you cannot hear them. Say one short, friendly sentence in ${language??'the language of the call'}: it seems they are on mute, and ask them to unmute.]`
+const mutedEndNote=(language:string|null)=>`[The caller has stayed muted and you cannot hear them. Close the call now in ${language??'the language of the call'}: one or two short, warm sentences that fit what you were talking about, and say you can talk again another time. Ask nothing.]`
+const silentNote=(language:string|null)=>`[The caller has been silent for a while. Say one short, friendly sentence in ${language??'the language of the call'}: ask something that fits what you were talking about, without repeating yourself, or if nothing was said yet, ask how you can help.]`
 /** How long an answer is held back while its language is checked; its first words usually come with its first sound. */
 const HOLD_MS=350
+/** The caller's words follow within this time when they really did speak over the agent. */
+const WORDS_MS=3_000
 const wrongLanguageNote=(language:string)=>`[The caller spoke ${language}. Your answer was in another language and was not played. Give the same answer again now, entirely in ${language}. Do not mention this.]`
 
 type ServerMessage={
@@ -70,9 +78,14 @@ export async function checkMicrophone(){
 export async function openSession(connect:()=>Promise<CallAddress>,maxMinutes:number,record:boolean,hooks:Hooks):Promise<VoiceSession>{
  const clock=new ReplyClock(),voice=new AgentVoice(),caller=new CallerVoice(),language=new LanguageCheck(),goodbye=new Goodbye()
  let answering=false,judged=false,closingAt=0
+ let mutedAt=0,muteClosing=false
+ /** When the caller last said actual words: noise alone does not count as an answer. */
+ let wordsAt=0
  const moods=new MoodTrack(),usage=noUsage(),phones:PhoneCheck[]=[]
  /** What the caller has said since the last mood note. */
  let unNoted='',heardAgentAt=0,owedSince=0
+ /** When the caller was last taken to speak over the agent, until words arrive. */
+ let stoppedAt=0
  /** Sound of an answer whose language is not known yet. */
  let held:Uint8Array[]=[],heldAt=0,dropping=false
  let lines:SpokenLine[]=[],interruptions=0,connectedAt=0,ended=false,muted=false,watch=0,limit=0,hangUp:{id:string;name:string;at:number;talkedMs:number;talkedAt:number}|null=null,agentTurn=false,sending=false,nudges=0,nudgedAt=0
@@ -98,7 +111,7 @@ export async function openSession(connect:()=>Promise<CallAddress>,maxMinutes:nu
    const now=performance.now()
    const level=loudness(pcm),ms=pcm.length/2/HEARS*1000,speaksOver=caller.hears(level,ms,now,now<voice.until)
    // Stopped here at once, without waiting for the service to notice. What it still sends of this answer is thrown away.
-   if(speaksOver){if(sending)dropping=true;silence()}
+   if(speaksOver){if(now<voice.until)stoppedAt=now;if(sending)dropping=true;silence()}
    // Sound picked up while the agent talks is mostly its own voice from the speaker.
    if(!voice.speaking(now)){
     clock.heard(level,now)
@@ -114,7 +127,7 @@ export async function openSession(connect:()=>Promise<CallAddress>,maxMinutes:nu
    const durationMs=since(),recording=recorder?.stop()??Promise.resolve(null)
    if(recorder)open.pop()
    closeAll()
-   hooks.onEnd({providerId:null,durationMs,endReason,transcript:readable().filter(line=>line.text.trim()),metrics:{replyMs:clock.replies,interruptions,emotions:moods.points,usage,phones}},recording)
+   hooks.onEnd({providerId:null,durationMs,endReason,transcript:readable().filter(line=>line.text.trim()).slice(-2000),metrics:{replyMs:clock.replies.slice(-200),interruptions:Math.min(interruptions,1000),emotions:moods.points.slice(-200),usage,phones}},recording)
   }
   const play=(audio:Uint8Array)=>{
    voice.chunk(isVoiced(loudness(audio)),audio.length/2/SPEAKS*1000,performance.now())
@@ -132,11 +145,12 @@ export async function openSession(connect:()=>Promise<CallAddress>,maxMinutes:nu
   const update=()=>{
    if(ended)return
    const now=performance.now(),speaking=voice.speaking(now)
+   if(stoppedAt&&now-stoppedAt>=WORDS_MS){stoppedAt=0;caller.falseAlarm()}
    if(held.length&&now-heldAt>=HOLD_MS){held.splice(0).forEach(play)}
    if(speaking)clock.spoke(voice.since)
    hooks.onState(speaking?'speaking':'listening')
    if(hangUp&&now>=Math.max(hangUp.at+GOODBYE_MS,voice.until+(goodbye.closing?BREATH_MS:GRACE_MS),hangUp.talkedAt+MID_WORD_MS))finish('agent')
-   if(goodbye.closing&&!sending&&!held.length&&now>=Math.max(closingAt+CLOSING_MS,voice.until+BREATH_MS,caller.lastAt+ANSWER_MS))finish('agent')
+   if(goodbye.closing&&!sending&&!held.length&&now>=Math.max(closingAt+CLOSING_MS,voice.until+BREATH_MS,Math.min(caller.lastAt+ANSWER_MS,closingAt+LONGEST_CLOSING_MS)))finish('agent')
    if(goodbye.leaving&&!goodbye.closing&&!hangUp&&!sending&&now-Math.max(voice.until,caller.lastAt)>=(asks(lines.findLast(line=>line.speaker==='agent')?.text)?ASKED_MS:LEFT_MS)){
     goodbye.closing=true
     closingAt=now
@@ -145,15 +159,25 @@ export async function openSession(connect:()=>Promise<CallAddress>,maxMinutes:nu
    }
    const last=lines.at(-1)
    if(last?.speaker==='agent'&&FAREWELL.test(last.text.trim())&&!asks(last.text)&&lines.some(line=>line.speaker==='caller')&&!hangUp&&!muted&&!sending&&!held.length&&now-Math.max(voice.until,caller.lastAt)>=PARTED_MS)return finish('agent')
+   const prompt=(text:string)=>{clock.forget();send({clientContent:{turns:[{role:'user',parts:[{text}]}],turnComplete:true}})}
+   const free=!hangUp&&!sending&&!held.length&&!speaking&&!goodbye.closing
+   // Muted or simply silent: the same limit, counted from the last thing either side said.
+   const quiet=voice.until||muted?now-Math.max(voice.until,wordsAt,nudgedAt,muted?mutedAt:0):0
+   if(free&&!goodbye.leaving&&!owedSince&&quiet>=SILENT_MS&&(muted||now-caller.lastAt>=SOUND_MS||quiet>=SILENT_MS+NOISE_MS)){
+    if(nudges<MOST_NUDGES){
+     nudges++
+     nudgedAt=now
+     prompt((muted?mutedNote:silentNote)(language.caller))
+    }else{
+     goodbye.closing=true
+     muteClosing=muted
+     closingAt=now
+     prompt(muted?mutedEndNote(language.caller):LEFT)
+    }
+   }
    if(owedSince&&!hangUp&&!sending&&!held.length&&now-Math.max(owedSince,caller.lastAt)>=OWED_MS){
     owedSince=0
     send({clientContent:{turns:[{role:'user',parts:[{text:ANSWER_NOW}]}],turnComplete:true}})
-   }
-   if(!goodbye.leaving&&!hangUp&&!muted&&!sending&&nudges<MOST_NUDGES&&voice.until&&now-Math.max(voice.until,caller.lastAt,nudgedAt)>=SILENT_MS){
-    nudges++
-    nudgedAt=now
-    clock.forget()
-    send({clientContent:{turns:[{role:'user',parts:[{text:silentNote(language.caller)}]}],turnComplete:true}})
    }
   }
   /** The caller's Hindi is shown in Hindi letters, whatever letters the service wrote it in. */
@@ -163,7 +187,7 @@ export async function openSession(connect:()=>Promise<CallAddress>,maxMinutes:nu
    const content=m.serverContent
    // What the caller said can arrive after the answer to it has started.
    said('caller',content?.inputTranscription?.text)
-   if(content?.inputTranscription?.text){language.heard(content.inputTranscription.text);nudges=0;unNoted+=content.inputTranscription.text;if(!judged)goodbye.heard(content.inputTranscription.text)}
+   if(content?.inputTranscription?.text){stoppedAt=0;language.heard(content.inputTranscription.text);if(/\p{L}|\p{N}/u.test(content.inputTranscription.text.replace(/<[^>]*>/g,''))){nudges=0;wordsAt=performance.now()}unNoted+=content.inputTranscription.text;if(!judged)goodbye.heard(content.inputTranscription.text)}
    if(m.usageMetadata)addUsage(usage,m.usageMetadata)
    if(!dropping&&(answering||content?.outputTranscription?.text||content?.modelTurn?.parts?.some(part=>part.inlineData))){
     answering=true
@@ -239,13 +263,21 @@ export async function openSession(connect:()=>Promise<CallAddress>,maxMinutes:nu
     window.clearTimeout(timer)
     connectedAt=performance.now()
     watch=window.setInterval(update,WATCH_MS)
-    limit=window.setTimeout(()=>finish('time_limit'),maxMinutes*60_000)
+    // With no limit set, the call still ends where Google would cut the connection.
+    limit=window.setTimeout(()=>finish('time_limit'),(maxMinutes||55)*60_000)
     send({clientContent:{turns:[{role:'user',parts:[{text:CONNECTED}]}],turnComplete:true}})
     update()
     resolve()
    }
   })
-  return {end:()=>finish('caller'),mute:next=>{muted=next;recorder?.mute(next);if(next)send({realtimeInput:{audioStreamEnd:true}})}}
+  return {end:()=>finish('caller'),mute:next=>{
+   muted=next
+   recorder?.mute(next)
+   nudges=0;nudgedAt=0;wordsAt=performance.now()
+   if(next){mutedAt=wordsAt;send({realtimeInput:{audioStreamEnd:true}});return}
+   // Back before the goodbye finished: the call goes on.
+   if(muteClosing)goodbye.closing=muteClosing=false
+  }}
  }catch(e){
   ended=true
   closeAll()

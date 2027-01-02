@@ -27,6 +27,14 @@ async function asJpeg(file:File){
  }catch{throw Error('This iPhone photo could not be opened. Save it as JPG and try again.')}
 }
 
+/** The unit's saved calls, newest first, for screens that only count them. Null in demo mode. */
+export function useCallLog(){
+ const live=useLive()
+ const level=live?.session.permissions.voice??'none'
+ const calls=useQuery({queryKey:[...keys.unit(live?.session.org.id??'',live?.unit.id??''),'voice','calls'],enabled:Boolean(live)&&LEVELS.indexOf(level)>=LEVELS.indexOf('view'),queryFn:()=>api<Res<'voiceTestCallList'>>('GET',`/v1/business-units/${live!.unit.id}/voice/test-calls`,{query:{limit:50}}),refetchOnMount:'always'})
+ return live?calls.data?.items??[]:null
+}
+
 /** The calling agent of the signed-in business unit. Null in demo mode. */
 export function useVoice(){
  const live = useLive(), client = useQueryClient()
@@ -51,6 +59,8 @@ export function useVoice(){
    const photo = PHOTO.test(file.name)
    return api<Res<'voiceKnowledgeRead'>>('POST',`${voice}/knowledge/read`,{body:{fileName:photo?file.name.replace(PHOTO,'.jpg'):file.name,data:await asBase64(photo?await smallPhoto(file):file)}})
   },
+  /** What the unit's own records say it sells, for a person to check before it is saved. */
+  generateKnowledge:() => api<Res<'voiceKnowledgeGenerate'>>('POST',`${voice}/knowledge/generate`),
   addKnowledge:(body:KnowledgeInput) => run(api<VoiceKnowledge>('POST',`${voice}/knowledge`,{body})),
   updateKnowledge:(k:VoiceKnowledge,body:KnowledgeInput) => run(api<VoiceKnowledge>('PUT',`${voice}/knowledge/${k.id}`,{ifMatch:k.rowVersion,body})),
   removeKnowledge:(id:string) => run(api('DELETE',`${voice}/knowledge/${id}`)),

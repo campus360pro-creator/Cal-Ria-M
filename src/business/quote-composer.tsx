@@ -12,7 +12,7 @@ import {ScrollFade,useScrollFade} from '@/components/foundations/scroll-fade/scr
 import type {Lead} from '../crm'
 import {day} from '../operations-data'
 import type {PriceItem,Quote,QuoteDraft,QuoteLine,QuoteTemplate} from './contracts'
-import {blankLine,calculate,canApprove,createDraft,current,draftIssues,isUsablePrice,saveQuoteDefaults} from './model'
+import {blankLine,calculate,canApprove,createDraft,current,draftIssues,isUsablePrice,plainDraft,plainTitle,saveQuoteDefaults} from './model'
 import type {QuoteProposal} from './quote-assistant'
 import {QuoteCanvas} from './quote-canvas'
 import {QuoteCapture} from './quote-capture'
@@ -70,13 +70,13 @@ export function QuoteComposer({initialLead,lead,initialDraft,quote,close,entry}:
  useEffect(()=>()=>{openedOnNewQuote=false},[])
  const asksFirst=!quote&&!initialDraft&&entry==='assistant'&&!reloaded
  const session=useQuoteDraft('quotation-recovery:'+JSON.stringify([scope.workspaceId,quote?.id,previous?.number,initialLead,initialDraft?.property?.unitId]),()=>{
-  if(previous)return structuredClone(previous.draft)
+  if(previous)return plainDraft(structuredClone(previous.draft))
   if(initialDraft)return initialDraft
   const base=profile?profileDraft(profile,workspace.org,original):createDraft(original,templateFor(templateId,defaultBrand))
   // The business's own theme, else Classic.
   const ruled=!profile&&b.quoteRules?withDemoRules(base,b.quoteRules):base
   return withoutEmptySections({...ruled,...(!profile&&{terms:'',milestones:''}),template:withTheme(ruled.template,(profile?.configured?profile.theme:!profile?b.quoteRules?.theme:undefined)??'classic'),customerDetails:detailsOf(original),
-   title:original?'Quotation for '+original.name:'Quotation',requirements:qualification?Object.values(qualification.answers).filter(Boolean).join(' · '):''})
+   title:'Quotation',requirements:qualification?Object.values(qualification.answers).filter(Boolean).join(' · '):''})
  },readOnly,asksFirst)
  const {draft,update:setDraft}=session
  const isNew=!previous&&!initialDraft
@@ -121,7 +121,7 @@ export function QuoteComposer({initialLead,lead,initialDraft,quote,close,entry}:
   // Live: their qualification answers arrive a moment later and fill the requirement only if it is still empty.
   if(live&&id)live.requirementsOf(id).then(text=>{if(text)setDraft(d=>d.leadId===id&&!d.requirements?{...d,requirements:text}:d)}).catch(()=>{})
   const answers=b.qualifications.find(q=>q.leadId===id)?.answers
-  setDraft(d=>({...d,leadId:id,customer:lead?.name??'',customerDetails:detailsOf(lead),title:d.title==='Quotation'||d.title==='Quotation for '+d.customer?(lead?'Quotation for '+lead.name:'Quotation'):d.title,requirements:!d.requirements&&answers?Object.values(answers).filter(Boolean).join(' · '):d.requirements}))
+  setDraft(d=>({...d,leadId:id,customer:lead?.name??'',customerDetails:detailsOf(lead),title:plainTitle(d),requirements:!d.requirements&&answers?Object.values(answers).filter(Boolean).join(' · '):d.requirements}))
  }
  const save=(submit:boolean)=>feedback.run(async()=>{
   let q=await desk.save(savedQuote??quote,draft,reason.trim()||(previous?'Revised quotation':'Created quotation'))

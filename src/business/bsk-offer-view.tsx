@@ -50,7 +50,7 @@ export function BskDocument({brand,number:quoteNumber,draft,pkg,edit,thumbnail}:
   </header>
   <div className="bsk-body">
    <h2 className="bsk-kind">{word('heading','Heading')}</h2>
-   <p className="bsk-meta"><strong><Word draft={draft} edit={edit} k="date" standard={'Date: '+offerDate()} label="Date"/></strong></p>
+   <p className="bsk-meta"><strong><Word draft={draft} edit={edit} k="date" standard={'Date: '+offerDate(draft.date)} label="Date"/></strong></p>
    {quoteNumber!=='Draft'&&<p className="bsk-meta"><strong>Quotation no: {quoteNumber}</strong></p>}
    {(edit||draft.customer||draft.customerDetails)&&<div className="bsk-to">{(draft.customer||draft.customerDetails)&&<div>{word('to','To')}</div>}
     {edit?<PaperText label="Customer name" value={draft.customer} onChange={customer=>set({customer})} placeholder="Customer name" maxLength={200}/>:draft.customer&&<p>{draft.customer}</p>}

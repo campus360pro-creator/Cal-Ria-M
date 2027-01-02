@@ -6,7 +6,8 @@ import {RiAddLine,RiMoreLine} from '@remixicon/react'
 import {Button} from '@/components/base/buttons/button'
 import {Dropdown,DropdownItem,DropdownPopover,DropdownTrigger} from '@/components/base/dropdown/dropdown'
 import {cx} from '@/utils/cx'
-import {dateLabel,uid} from '../crm'
+import {dmy,uid} from '../crm'
+import {day} from '../operations-data'
 import {blankLine} from './model'
 import {PaperNumber,PaperText} from './paper-fields'
 import {useStoredImage} from '../api/stored-files'
@@ -59,7 +60,8 @@ function StandardDocument({brand,number,draft,pkg,edit}:PreviewProps){
   <div className="paper-title"><h2>{edit?<PaperText label="Quotation title" value={draft.title} onChange={title=>set({title})} placeholder="Quotation title" maxLength={200}/>:draft.title}</h2>{draft.packages.length>1&&<span>{pkg.name}</span>}</div>
   <dl className="paper-meta">
    {(edit||draft.customer)&&<div><dt><Word draft={draft} edit={edit} k="preparedFor" standard="Prepared for" label="Customer label"/></dt><dd>{edit?<PaperText label="Customer name" value={draft.customer} onChange={customer=>set({customer})} placeholder="Customer name" maxLength={200}/>:draft.customer}</dd></div>}
-   {(edit||draft.validUntil)&&<div><dt><Word draft={draft} edit={edit} k="validThrough" standard="Valid through" label="Date label"/></dt><dd>{edit?<><input type="date" className="paper-input paper-date" aria-label="Valid through" value={draft.validUntil} onChange={e=>set({validUntil:e.target.value})}/><span className="paper-print">{draft.validUntil&&dateLabel(draft.validUntil+'T12:00:00')}</span></>:dateLabel(draft.validUntil+'T12:00:00')}</dd></div>}
+   <div><dt><Word draft={draft} edit={edit} k="dateLabel" standard="Date" label="Quotation date label"/></dt><dd>{dmy(draft.date??day())}</dd></div>
+   {(edit||draft.validUntil)&&<div><dt><Word draft={draft} edit={edit} k="validThrough" standard="Valid through" label="Date label"/></dt><dd>{edit?<><input type="date" className="paper-input paper-date" aria-label="Valid through" value={draft.validUntil} onChange={e=>set({validUntil:e.target.value})}/><span className="paper-print">{draft.validUntil&&dmy(draft.validUntil)}</span></>:dmy(draft.validUntil)}</dd></div>}
   </dl>
   {draft.property&&<section className="paper-property-summary">
    {draft.property.image&&<Image unoptimized src={draft.property.image} alt={draft.property.projectName} width={640} height={320}/>}

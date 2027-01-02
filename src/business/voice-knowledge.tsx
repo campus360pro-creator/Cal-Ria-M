@@ -1,6 +1,6 @@
 'use client'
 import {useRef,useState} from 'react'
-import {RiImageAddLine,RiAddLine,RiUploadCloud2Line} from '@remixicon/react'
+import {RiImageAddLine,RiAddLine,RiSparkling2Line,RiUploadCloud2Line} from '@remixicon/react'
 import {Chip} from '@/components/base/badges/chip'
 import {Button} from '@/components/base/buttons/button'
 import {Input} from '@/components/base/input/input'
@@ -10,6 +10,8 @@ import {Empty,Feedback,Section,useFeedback} from './ui'
 import {PropertyContext} from './voice-context'
 
 const FILES='.pdf,.docx,.xlsx,.csv,.txt,.md,.png,.jpg,.jpeg,.webp,.heic,.heif',MAX_BYTES=10*1024*1024,PHOTOS='.png,.jpg,.jpeg,.webp,.heic,.heif',MAX_PHOTOS=8
+/** The title of the source written from the business's own records. */
+const FROM_DATA='From your business data'
 const number=(n:number)=>n.toLocaleString('en-IN')
 /** A source being written: a new one, an existing one, or the text just read from a file. */
 export type KnowledgeDraft=KnowledgeInput&{source?:VoiceKnowledge;hint?:string}
@@ -43,6 +45,12 @@ export function KnowledgeTab({voice,draft,setDraft,notify}:{voice:Voice;draft:Kn
    setDraft({title:first.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').slice(0,160),text:all.slice(0,limit),fileName:first.slice(0,200),inUse:true,hint})
   }finally{setReading('')}
  })
+ /** Writing again replaces the earlier draft from the data, not adds a second one. */
+ const generate=()=>feedback.run(async()=>{
+  const r=await voice.generateKnowledge()
+  const source=voice.knowledge.find(k=>k.title===FROM_DATA)
+  setDraft({title:FROM_DATA,text:r.text,fileName:null,inUse:true,source,hint:['Written from your price list, products and properties. Check it, change what you like, then save.',source&&'Saving replaces what was generated before.',r.truncated&&`Only the first ${number(limit)} characters fit.`].filter(Boolean).join(' ')})
+ })
  const save=()=>feedback.run(async()=>{
   if(!draft)return
   const body={title:draft.title,text:draft.text,fileName:draft.fileName,inUse:draft.inUse}
@@ -64,7 +72,7 @@ export function KnowledgeTab({voice,draft,setDraft,notify}:{voice:Voice;draft:Kn
   {voice.canEdit&&<Section title="Add context" sub="Property sites, your projects, PDF, Word, Excel, CSV, text files or photos, including iPhone HEIC. You check the text before the agent uses it."><div className="business-form">
    <input ref={picker} type="file" accept={FILES} className="sr-only" aria-label="Knowledge file" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void read(file)}}/>
    <input ref={camera} type="file" multiple accept={PHOTOS} className="sr-only" aria-label="Knowledge photos" onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value='';if(files.length)void readPhotos(files)}}/>
-   <div className="flex flex-wrap gap-2"><Button leadingIcon={RiUploadCloud2Line} disabled={feedback.busy} onClick={()=>picker.current?.click()}>Upload a file</Button><Button variant="secondary" leadingIcon={RiImageAddLine} disabled={feedback.busy} onClick={()=>camera.current?.click()}>Add photos</Button><Button variant="secondary" leadingIcon={RiAddLine} disabled={feedback.busy} onClick={()=>setDraft(blankKnowledge())}>Write it yourself</Button></div>
+   <div className="flex flex-wrap gap-2"><Button leadingIcon={RiSparkling2Line} disabled={feedback.busy} onClick={()=>void generate()}>Generate</Button><Button variant="secondary" leadingIcon={RiUploadCloud2Line} disabled={feedback.busy} onClick={()=>picker.current?.click()}>Upload a file</Button><Button variant="secondary" leadingIcon={RiImageAddLine} disabled={feedback.busy} onClick={()=>camera.current?.click()}>Add photos</Button><Button variant="secondary" leadingIcon={RiAddLine} disabled={feedback.busy} onClick={()=>setDraft(blankKnowledge())}>Write it yourself</Button></div>
    {reading&&<p role="status">Reading {reading}…</p>}
    <PropertyContext voice={voice} setDraft={setDraft}/>
    <p className="muted">Leave out customers’ personal details. Photos and scanned pages are read by an AI service; the files themselves are not kept.</p>

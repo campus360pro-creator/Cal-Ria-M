@@ -11,6 +11,7 @@ import {api} from './api/client'
 import type {Res} from './api/client'
 import {useLiveLeads} from './api/leads'
 import {useLiveOps} from './api/ops'
+import {useCallLog} from './api/voice'
 import {useRecentActivity} from './api/insights'
 import {useLive} from './api/session'
 import {Avatar} from './dashboard'
@@ -31,9 +32,9 @@ export function Spark({values}:{values:number[]}){
 export function Home({go,openLead,create,onAI}:{go:(page:string,id?:string)=>void;openLead:(id:string)=>void;create:()=>void;onAI:()=>void}){
  const {workspaceId,workspaces,db,role}=useCRM()
  const w=workspaces.find(x=>x.id===workspaceId)!,local=db[workspaceId],t=templates[w.industry]
- // Signed in: leads, stages, team and tasks come from the API. Calls have no API yet, so none are shown.
+ // Signed in: leads, stages, team, tasks and calls come from the API.
  // shortcut: figures cover the newest 100 leads and 100 open tasks; use a server summary when units outgrow that.
- const live=useLive(),liveLeads=useLiveLeads(),ops=useLiveOps(),feed=useRecentActivity()
+ const live=useLive(),liveLeads=useLiveLeads(),ops=useLiveOps(),feed=useRecentActivity(),callLog=useCallLog()
  const liveTasks=useQuery({queryKey:[...(ops?.unitKey??[]),'tasks','home'],enabled:Boolean(ops),queryFn:()=>api<Res<'taskList'>>('GET',ops!.path('tasks'),{query:{status:'open',limit:100}})})
  const d=useMemo(()=>liveLeads?{...local,leads:liveLeads.leads,stages:liveLeads.stages.length?liveLeads.stages:local.stages}:local,[liveLeads,local])
  const people=liveLeads?liveLeads.ownerNames:owners
@@ -47,7 +48,13 @@ export function Home({go,openLead,create,onAI}:{go:(page:string,id?:string)=>voi
   const open=all.filter(l=>l.stage!==last),won=all.filter(l=>l.stage===last)
   const weeks=(f:(l:typeof d.leads[number])=>number)=>Array.from({length:8},(_,i)=>{const s=now-(8-i)*WEEK,e=s+WEEK;return all.filter(l=>{const x=+new Date(l.created);return x>=s&&x<e}).reduce((n,l)=>n+f(l),0)})
   const b=business(local,w),tasks=taskRows??taskSeed(local,w)
-  const called=new Set(b.calls.map(c=>c.leadId))
+  // shortcut: counts the newest 50 saved calls; use a server total when a unit makes more than that in the range.
+  const calls:{leadId:string;date:string}[]=callLog?callLog.filter(c=>c.status==='completed').map(c=>({leadId:c.leadId??'',date:c.createdAt})):b.calls
+  const mine=owner?calls.filter(c=>all.some(l=>l.id===c.leadId)):calls
+  const callsIn=mine.filter(c=>+new Date(c.date)>=cut).length
+  const callWeeks=Array.from({length:8},(_,i)=>{const s=now-(8-i)*WEEK;return mine.filter(c=>{const x=+new Date(c.date);return x>=s&&x<s+WEEK}).length})
+  const called=new Set(calls.map(c=>c.leadId))
+  const toCall=open.filter(l=>!called.has(l.id)).length
   // Same period rule as Analytics, so the two counts agree.
   const qualified=qualifiedLeads(all.filter(l=>l.created.slice(0,10)>=day(-range)&&l.created.slice(0,10)<=day()),d.stages,b.qualifications,w.industry).length
   const callNext=[...open].sort((x,y)=>Number(called.has(x.id))-Number(called.has(y.id))||y.intent-x.intent).slice(0,5)
@@ -59,14 +66,14 @@ export function Home({go,openLead,create,onAI}:{go:(page:string,id?:string)=>voi
   const activity:{id:string;text:string;date:string;lead:{id:string;name:string}}[]=feed?feed.map(a=>({id:a.id,text:a.body?`${a.subject}: ${a.body}`:a.subject,date:a.occurredAt,lead:{id:a.leadId,name:a.leadName}})):all.flatMap(l=>l.activity.slice(0,2).map(a=>({...a,lead:l}))).sort((x,y)=>y.date.localeCompare(x.date)).slice(0,6)
   const team=people.map(o=>({name:o,count:d.leads.filter(l=>l.owner===o).length,won:won.filter(l=>l.owner===o).reduce((n,l)=>n+l.value,0)})).sort((x,y)=>y.won-x.won)
   const delta=prev.length?Math.round((inRange.length-prev.length)/prev.length*100):0
-  return {qualified,agendaToday,todayCount:todayAll.length,last,inRange,open,won,weeks,callNext,today,overdue,activity,team,delta,calls:b.calls.filter(c=>+new Date(c.date)>=cut).length,called}
- },[d,local,people,taskRows,feed,w,range,owner])
+  return {qualified,agendaToday,todayCount:todayAll.length,last,inRange,open,won,weeks,callNext,today,overdue,activity,team,delta,calls:callsIn,callWeeks,toCall,called}
+ },[d,local,people,taskRows,feed,callLog,w,range,owner])
  const hour=new Date().getHours(),greet=hour<12?'Good morning':hour<17?'Good afternoon':'Good evening'
  const kpis=[
   {label:t.metrics[0],value:String(m.inRange.length),note:`${m.delta>=0?'+':''}${m.delta}% vs previous`,up:m.delta>=0,spark:m.weeks(()=>1),go:()=>go('leads')},
   {label:t.metrics[1],value:compact.format(m.open.reduce((n,l)=>n+l.value,0)),note:`${m.open.length} open`,up:true,spark:m.weeks(l=>l.stage!==m.last?l.value:0),go:()=>go('deals')},
   {label:m.last,value:compact.format(m.won.reduce((n,l)=>n+l.value,0)),note:`${m.won.length} ${m.won.length===1?'record':'records'}`,up:true,spark:m.weeks(l=>l.stage===m.last?l.value:0),go:()=>go('leads')},
-  {label:'Calls made',value:String(m.calls),note:`in last ${range} days`,up:true,spark:m.weeks(l=>m.called.has(l.id)?1:0),go:()=>go('telecalling')},
+  {label:'Calls made',value:String(m.calls),note:`in last ${range} days`,up:true,spark:m.callWeeks,go:()=>go('telecalling')},
  ]
  const stageMax=Math.max(...d.stages.map(s=>d.leads.filter(l=>l.stage===s).length),1)
  const canCall=d.modules.includes('voice')
@@ -81,7 +88,7 @@ export function Home({go,openLead,create,onAI}:{go:(page:string,id?:string)=>voi
   <section className="hm-hero" aria-label="Today">
    <div className="hm-hero-main">
     <span className="hm-eyebrow">{greet}, {live?live.session.user.name.split(' ')[0]:'Aarav'}</span>
-    <h2>{m.callNext.length} {m.callNext.length===1?'person':'people'} to call{m.todayCount?` and ${m.todayCount} ${m.todayCount===1?'appointment':'appointments'} today`:' today'}.</h2>
+    <h2>{m.toCall} {m.toCall===1?'person':'people'} to call{m.todayCount?` and ${m.todayCount} ${m.todayCount===1?'appointment':'appointments'} today`:' today'}.</h2>
     <p>{m.overdue?`${m.overdue} overdue ${m.overdue===1?'task needs':'tasks need'} attention first.`:'Nothing overdue. A clean slate.'}</p>
     <div className="hm-hero-actions">
      {canCall&&<Button leadingIcon={RiPhoneFill} onClick={()=>go('telecalling')}>Start calling</Button>}
@@ -107,8 +114,8 @@ export function Home({go,openLead,create,onAI}:{go:(page:string,id?:string)=>voi
     {!m.callNext.length&&<p className="hm-empty">Nobody is waiting for a call.</p>}
     <ol className="hm-people">{m.callNext.map((l,i)=><li key={l.id}>
      <button type="button" className="hm-person" onClick={()=>openLead(l.id)}><Avatar name={l.name} index={i}/><span><strong>{l.name}</strong><small>{l.stage} · {l.source}{m.called.has(l.id)?'':' · not called yet'}</small></span></button>
-     <span className={`hm-heat ${l.intent>=75?'is-hot':''}`}>{l.intent}</span>
-     {canCall&&<button type="button" className="hm-call" aria-label={`Call ${l.name}`} onClick={()=>go('telecalling')}><RiPhoneFill size={15}/></button>}
+     {!live&&<span className={`hm-heat ${l.intent>=75?'is-hot':''}`}>{l.intent}</span>}
+     {canCall&&<button type="button" className="hm-call" aria-label={`Call ${l.name}`} onClick={()=>go('telecalling','call-'+l.id)}><RiPhoneFill size={15}/></button>}
     </li>)}</ol>
    </section>
 

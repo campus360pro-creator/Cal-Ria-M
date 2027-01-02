@@ -20,7 +20,7 @@ export const STRIPES=['#e6398a','#1b9fd8','#7ab83c','#f2b705']
 export const CHARGES='After GST'
 
 export const plain=new Intl.NumberFormat('en-IN',{maximumFractionDigits:2})
-export const offerDate=(at=new Date())=>at.toLocaleDateString('en-GB')
+export const offerDate=(day?:string)=>(day?new Date(day+'T12:00:00'):new Date()).toLocaleDateString('en-GB')
 export const words=(amount:number)=>'Rupees '+amountInWords(amount).replace(/ rupees/,'').replace(/(^|[\s-])([a-z])/g,(_,a:string,b:string)=>a+b.toUpperCase()).replace(/\bAnd\b/g,'and')
  .replace(/(Twenty|Thirty|Forty|Fifty|Sixty|Seventy|Eighty|Ninety) (One|Two|Three|Four|Five|Six|Seven|Eight|Nine)\b/g,'$1-$2').replace(/(Thousand|Lakh|Crore) ((?:One|Two|Three|Four|Five|Six|Seven|Eight|Nine) Hundred)(?= Only)/,'$1 and $2')
 
