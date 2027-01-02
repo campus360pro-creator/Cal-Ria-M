@@ -456,6 +456,8 @@
 :is(.quote-paper,.quote-thumb).tpl[data-theme=prestige] .tpl-thankyou span{text-transform:uppercase}
 :is(.quote-paper,.quote-thumb).tpl[data-theme=prestige] .tpl-thankyou p{display:grid;text-align:end;margin:0}
 .tpl-check{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--color-text-secondary)}
+/* 24px: the smallest target WCAG 2.2 allows next to other controls. */
+.tpl-check input{inline-size:24px;block-size:24px}
 :is(.quote-paper,.quote-thumb).tpl[data-theme=simple] .paper-lines thead th{color:#111}
 :is(.quote-paper,.quote-thumb).tpl[data-theme=simple] .paper-lines :is(th:first-child,td[data-col=name]){inline-size:28%}
 :is(.quote-paper,.quote-thumb).tpl[data-theme=simple] .paper-lines .paper-detail,:is(.quote-paper,.quote-thumb).tpl[data-theme=simple] .paper-lines td[data-col=spec] small{font-size:inherit;color:#222}

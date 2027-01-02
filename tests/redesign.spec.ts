@@ -8,7 +8,7 @@ const routes = [
  ['intelligence','Lead intelligence'], ['research','Research studio'], ['agents','Agent studio'],
  ['voice','Voice studio'], ['automation','Automation studio'], ['knowledge','Knowledge base'],
  ['qualification','Lead qualification'], ['telecalling','Calls'], ['quotes/new','create your quotation'],
- ['quotes/templates','Quotation templates'], ['quotes/price-books','Price books'], ['quotes/approvals','Quotations'],
+ ['quotes/templates','Quotation setup'], ['quotes/price-books','Quotation setup'], ['quotes/approvals','Quotations'],
  ['projects','Delivery'], ['owner-assistant','WhatsApp owner assistant'], ['memory','Business memory'],
  ['commercial','Subscription and usage'], ['security-controls','Security and data'], ['settings','Settings'], ['admin','Administration']
 ]
