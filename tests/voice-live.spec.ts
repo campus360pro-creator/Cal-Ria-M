@@ -138,9 +138,8 @@ test('teach the agent, talk to it, see the reply time and fill the gap',async({p
  for(const part of ['Sri Test Ply','We sell plywood.','9 am to 7 pm','The greeting is in Telugu'])expect(told).toContain(part)
  await expect.poll(()=>engine.answers).toBeGreaterThanOrEqual(2)
  await expect.poll(()=>engine.phone).toContain('invalid')
- // The mood shows while the call runs, and the note did not hang anything up.
- await expect(page.getByRole('status',{name:"Caller's mood"})).toContainText('Interested')
- await expect(page.getByRole('status',{name:"Caller's mood"})).toContainText('Asked about delivery')
+ // The mood is not shown while the call runs, and the silent note did not hang anything up.
+ await expect(page.getByRole('status',{name:"Caller's mood"})).toHaveCount(0)
  await page.waitForTimeout(500)
  await shot(page,'call')
  await page.getByRole('button',{name:'End call'}).click()
@@ -165,7 +164,7 @@ test('teach the agent, talk to it, see the reply time and fill the gap',async({p
  expect(audio.seconds).toBeGreaterThan(8)
  expect(audio.loudSeconds).toBeGreaterThan(3)
  await expect.poll(()=>player.evaluate((el:HTMLAudioElement)=>Number.isFinite(el.duration))).toBe(true)
- await expect(page.getByRole('heading',{name:"Caller's mood"})).toBeVisible()
+ await expect(page.getByRole('heading',{name:"Caller's mood"})).toHaveCount(0)
  await expect(page.getByText('Not a valid number')).toBeVisible()
  // Deleting asks first, removes the sound and keeps the conversation.
  await page.getByRole('button',{name:'Delete recording'}).click()

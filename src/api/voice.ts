@@ -17,6 +17,16 @@ export type TestCallResult = Req<'voiceTestCallFinish'>
 
 const LEVELS = ['none','view','edit','manage']
 
+/** iPhone photos. Most browsers cannot open them, so they are turned into JPG here, before they are sent. */
+const HEIC=/\.(heic|heif)$/i
+async function asJpeg(file:File){
+ try{
+  const {heicTo}=await import('heic-to')
+  const jpeg=await heicTo({blob:file,type:'image/jpeg',quality:0.9})
+  return new File([jpeg],file.name.replace(HEIC,'.jpg'),{type:'image/jpeg'})
+ }catch{throw Error('This iPhone photo could not be opened. Save it as JPG and try again.')}
+}
+
 /** The calling agent of the signed-in business unit. Null in demo mode. */
 export function useVoice(){
  const live = useLive(), client = useQueryClient()
@@ -36,14 +46,15 @@ export function useVoice(){
   loading:setup.isPending||knowledge.isPending||calls.isPending,error:setup.error??knowledge.error??calls.error,
   saveProfile:(profile:VoiceProfile) => run(api('PUT',`${base}/settings/voice_profile`,{body:{value:profile}})),
   /** Text of a file or photo, for a person to check before it is saved. */
-  read:async(file:File) => {
+  read:async(picked:File) => {
+   const file=HEIC.test(picked.name)?await asJpeg(picked):picked
    const photo = PHOTO.test(file.name)
    return api<Res<'voiceKnowledgeRead'>>('POST',`${voice}/knowledge/read`,{body:{fileName:photo?file.name.replace(PHOTO,'.jpg'):file.name,data:await asBase64(photo?await smallPhoto(file):file)}})
   },
   addKnowledge:(body:KnowledgeInput) => run(api<VoiceKnowledge>('POST',`${voice}/knowledge`,{body})),
   updateKnowledge:(k:VoiceKnowledge,body:KnowledgeInput) => run(api<VoiceKnowledge>('PUT',`${voice}/knowledge/${k.id}`,{ifMatch:k.rowVersion,body})),
   removeKnowledge:(id:string) => run(api('DELETE',`${voice}/knowledge/${id}`)),
-  startCall:(language:VoiceLanguage) => api<Res<'voiceTestCallStart'>>('POST',`${voice}/test-calls`,{body:{language}}),
+  startCall:(language:VoiceLanguage,leadId?:string) => api<Res<'voiceTestCallStart'>>('POST',`${voice}/test-calls`,{body:{language,leadId}}),
   /** Where this one call connects to; works once. */
   checkPhone:(callId:string,number:string) => api<Res<'voiceTestCallPhone'>>('POST',`${voice}/test-calls/${callId}/phone`,{body:{number}}),
   connectCall:(callId:string) => api<CallAddress>('POST',`${voice}/test-calls/${callId}/connect`),

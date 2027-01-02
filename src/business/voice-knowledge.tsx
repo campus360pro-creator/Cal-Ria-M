@@ -1,6 +1,6 @@
 'use client'
 import {useRef,useState} from 'react'
-import {RiAddLine,RiUploadCloud2Line} from '@remixicon/react'
+import {RiImageAddLine,RiAddLine,RiUploadCloud2Line} from '@remixicon/react'
 import {Chip} from '@/components/base/badges/chip'
 import {Button} from '@/components/base/buttons/button'
 import {Input} from '@/components/base/input/input'
@@ -9,7 +9,7 @@ import type {KnowledgeInput,Voice,VoiceKnowledge} from '../api/voice'
 import {Empty,Feedback,Section,useFeedback} from './ui'
 import {PropertyContext} from './voice-context'
 
-const FILES='.pdf,.docx,.xlsx,.csv,.txt,.md,.png,.jpg,.jpeg,.webp',MAX_BYTES=10*1024*1024
+const FILES='.pdf,.docx,.xlsx,.csv,.txt,.md,.png,.jpg,.jpeg,.webp,.heic,.heif',MAX_BYTES=10*1024*1024,PHOTOS='.png,.jpg,.jpeg,.webp,.heic,.heif',MAX_PHOTOS=8
 const number=(n:number)=>n.toLocaleString('en-IN')
 /** A source being written: a new one, an existing one, or the text just read from a file. */
 export type KnowledgeDraft=KnowledgeInput&{source?:VoiceKnowledge;hint?:string}
@@ -17,7 +17,7 @@ export const blankKnowledge=(title=''):KnowledgeDraft=>({title,text:'',fileName:
 
 /** What the calling agent may tell callers. */
 export function KnowledgeTab({voice,draft,setDraft,notify}:{voice:Voice;draft:KnowledgeDraft|null;setDraft:(draft:KnowledgeDraft|null)=>void;notify:(text:string)=>void}){
- const feedback=useFeedback(),picker=useRef<HTMLInputElement>(null),[reading,setReading]=useState('')
+ const feedback=useFeedback(),picker=useRef<HTMLInputElement>(null),camera=useRef<HTMLInputElement>(null),[reading,setReading]=useState('')
  const used=voice.setup?.knowledgeChars??0,limit=voice.setup?.knowledgeLimit??1
  const read=(file:File)=>feedback.run(async()=>{
   if(file.size>MAX_BYTES)throw Error('Use a file of at most 10 MB.')
@@ -26,6 +26,21 @@ export function KnowledgeTab({voice,draft,setDraft,notify}:{voice:Voice;draft:Kn
    const r=await voice.read(file)
    const hint=[r.fromImage&&'This was read from a picture. Compare every price and number with the original.',r.truncated&&`Only the first ${number(limit)} characters fit. Split the rest into another source.`].filter(Boolean).join(' ')
    setDraft({title:file.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').slice(0,160),text:r.text,fileName:file.name.slice(0,200),inUse:true,hint})
+  }finally{setReading('')}
+ })
+ /** Several photos of one thing, such as the pages of a brochure, become one source. */
+ const readPhotos=(files:File[])=>feedback.run(async()=>{
+  if(files.length>MAX_PHOTOS)throw Error(`Choose at most ${MAX_PHOTOS} photos at a time.`)
+  if(files.some(file=>file.size>MAX_BYTES))throw Error('Use photos of at most 10 MB each.')
+  const texts:string[]=[]
+  try{
+   for(const [i,file] of files.entries()){
+    setReading(files.length>1?`photo ${i+1} of ${files.length}`:file.name)
+    texts.push((await voice.read(file)).text)
+   }
+   const all=texts.join('\n\n'),first=files[0]!.name
+   const hint=['This was read from a picture. Compare every price and number with the original.',all.length>limit&&`Only the first ${number(limit)} characters fit. Split the rest into another source.`].filter(Boolean).join(' ')
+   setDraft({title:first.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').slice(0,160),text:all.slice(0,limit),fileName:first.slice(0,200),inUse:true,hint})
   }finally{setReading('')}
  })
  const save=()=>feedback.run(async()=>{
@@ -46,9 +61,10 @@ export function KnowledgeTab({voice,draft,setDraft,notify}:{voice:Voice;draft:Kn
  </div></Section>
  return <div className="flex flex-col gap-4">
   <Feedback error={feedback.error} busy={false}/>
-  {voice.canEdit&&<Section title="Add context" sub="Property sites, your projects, PDF, Word, Excel, CSV, text files or photos. You check the text before the agent uses it."><div className="business-form">
+  {voice.canEdit&&<Section title="Add context" sub="Property sites, your projects, PDF, Word, Excel, CSV, text files or photos, including iPhone HEIC. You check the text before the agent uses it."><div className="business-form">
    <input ref={picker} type="file" accept={FILES} className="sr-only" aria-label="Knowledge file" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void read(file)}}/>
-   <div className="flex flex-wrap gap-2"><Button leadingIcon={RiUploadCloud2Line} disabled={feedback.busy} onClick={()=>picker.current?.click()}>Upload a file</Button><Button variant="secondary" leadingIcon={RiAddLine} disabled={feedback.busy} onClick={()=>setDraft(blankKnowledge())}>Write it yourself</Button></div>
+   <input ref={camera} type="file" multiple accept={PHOTOS} className="sr-only" aria-label="Knowledge photos" onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value='';if(files.length)void readPhotos(files)}}/>
+   <div className="flex flex-wrap gap-2"><Button leadingIcon={RiUploadCloud2Line} disabled={feedback.busy} onClick={()=>picker.current?.click()}>Upload a file</Button><Button variant="secondary" leadingIcon={RiImageAddLine} disabled={feedback.busy} onClick={()=>camera.current?.click()}>Add photos</Button><Button variant="secondary" leadingIcon={RiAddLine} disabled={feedback.busy} onClick={()=>setDraft(blankKnowledge())}>Write it yourself</Button></div>
    {reading&&<p role="status">Reading {reading}…</p>}
    <PropertyContext voice={voice} setDraft={setDraft}/>
    <p className="muted">Leave out customers’ personal details. Photos and scanned pages are read by an AI service; the files themselves are not kept.</p>
